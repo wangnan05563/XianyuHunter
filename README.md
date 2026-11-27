@@ -350,7 +350,7 @@ XianyuHunter/
 ├── config/                     # 配置文件（config / eval / menu_registry / param_rules）
 ├── tests/                      # 后端测试（pytest）
 ├── scripts/                    # 启动 / 构建 / 部署 / 发布脚本（.bat / .ps1 / .py）
-├── docs/                       # 项目文档（需求 / 设计 / 迭代记录 / 维护报告）
+├── docs/                       # 核心文档 / 未实现 PRD / DEMO（过程文档已归档）
 ├── assets/                     # 品牌资源（应用图标 / GitHub 社交预览图）
 ├── data/                       # 运行时数据（SQLite / 浏览器档案 / 日志，gitignore）
 ├── pyproject.toml              # Python 项目配置
