@@ -113,20 +113,23 @@ XianyuHunter 当前版本为 `0.4.x`，最近发布 `v0.4.20261127.2`。系统�
 
 ### 2.1 调研方法与边界
 
-- 时间：2026-11-28（star / fork / open issues 均为当日快照，后续会变化）。
+- 时间：2026-11-28（star / fork / 开放 Issue 均为当日快照，后续会变化）。
 - 入口：GitHub 仓库搜索 + 精确仓库名核验；排除 fork 镜像、教程仓库、明显停更项目。
 - 证据：README、顶层目录/关键文件、Open Issues 标题与正文；**未做逐行代码审计、未做性能压测**。
+- 口径：star / fork 来自仓库 REST API；开放 Issue 来自 Search API 的 `is:issue is:open`，**不含 Pull Request**。仓库字段 `open_issues_count` 同时包含 Issue 与 PR，仅作交叉核对，不作为 Issue 风险口径。
 - 样本：5 个代表项目，覆盖监控、卖家自动化、轻量 Agent、本地控制台、桌面+移动五条路线。
 
 ### 2.2 样本总览
 
-| 项目 | 规模（2026-11-28） | 技术栈 | 产品定位 | 关键能力 |
+| 项目 | 规模（2026-11-28；开放 Issue 不含 PR） | 技术栈 | 产品定位 | 关键能力 |
 |---|---:|---|---|---|
-| [Usagi-org/ai-goofish-monitor](https://github.com/Usagi-org/ai-goofish-monitor) | 21,131★ / 3,380 forks / 68 open issues | Python、Playwright、AI、FastAPI、Vite/React、SQLite、Docker | 闲鱼监控 + AI 筛选 + 通知 | 多任务并发、自然语言建任务、AI 多模态分析、包邮/发布时间/省市区筛选、ntfy/企微/Bark/Telegram/Webhook、Cron、账号与代理轮换、价格历史、桌面启动器、Chrome 登录态扩展 |
-| [zhinianboke/xianyu-auto-reply](https://github.com/zhinianboke/xianyu-auto-reply) | 8,438★ / 2,123 forks / 78 open issues | Python、FastAPI、React、MySQL、Redis、Playwright、WebSocket | 卖家侧全栈自动化平台 | 多账号、自动回复、AI 回复、在线聊天、自动发货、商品发布、订单/评价、权限/余额、通知、定时任务、日志、远程接口、Android 客户端 |
-| [shaxiu/XianyuAutoAgent](https://github.com/shaxiu/XianyuAutoAgent) | 9,820★ / 1,714 forks / 58 open issues | Python、LLM、Prompt、上下文管理 | 轻量 AI 客服值守 | 上下文记忆、LLM 提示词 + 规则路由、议价/技术/客服多专家、阶梯降价、网络搜索 |
-| [tristanwqy/GooFish-AIMonitor](https://github.com/tristanwqy/GooFish-AIMonitor) | 46★ / 6 forks / 3 open issues | Python 3.12、FastAPI、APScheduler、Playwright、SQLAlchemy、React 18、Vite、SQLite、Docker | 本地优先的监控控制台 | 关键词/价格/城市/成色监控、LLM 逐条把关、收藏商品降价提醒、售出/下架识别、邮件/CSV、五套配色、Mac/Windows 安装包、独立应用窗口、内置 Chromium、离线可用 |
-| [ruoxingzhi/Xianyu-Hunter-Pro](https://github.com/ruoxingzhi/Xianyu-Hunter-Pro) | 7★（调研日快照，小样本） | Python、FastAPI、SQLite、Chromium Profile、浏览器扩展、uni-app Android、可选 ONNX CLIP | Windows 本地监控 + Android 伴随端 | 关键词/价格/排除词/匹配模式、每条规则最多 10 张参考图、账号心跳/登录态/运行时长、管理后台、Android 一次性配对码、本地视觉筛选、单文件启动器 |
+| [Usagi-org/ai-goofish-monitor](https://github.com/Usagi-org/ai-goofish-monitor) | 21,133★ / 3,383 forks / 47 open issues | Python、Playwright、AI、FastAPI、Vite/React、SQLite、Docker | 闲鱼监控 + AI 筛选 + 通知 | 多任务并发、自然语言建任务、AI 多模态分析、包邮/发布时间/省市区筛选、ntfy/企微/Bark/Telegram/Webhook、Cron、账号与代理轮换、价格历史、桌面启动器、Chrome 登录态扩展 |
+| [zhinianboke/xianyu-auto-reply](https://github.com/zhinianboke/xianyu-auto-reply) | 8,439★ / 2,124 forks / 46 open issues | Python、FastAPI、React、MySQL、Redis、Playwright、WebSocket | 卖家侧全栈自动化平台 | 多账号、自动回复、AI 回复、在线聊天、自动发货、商品发布、订单/评价、权限/余额、通知、定时任务、日志、远程接口、Android 客户端 |
+| [shaxiu/XianyuAutoAgent](https://github.com/shaxiu/XianyuAutoAgent) | 9,820★ / 1,714 forks / 40 open issues | Python、LLM、Prompt、上下文管理 | 轻量 AI 客服值守 | 上下文记忆、LLM 提示词 + 规则路由、议价/技术/客服多专家、阶梯降价、网络搜索 |
+| [tristanwqy/GooFish-AIMonitor](https://github.com/tristanwqy/GooFish-AIMonitor) | 46★ / 6 forks / 2 open issues | Python 3.12、FastAPI、APScheduler、Playwright、SQLAlchemy、React 18、Vite、SQLite、Docker | 本地优先的监控控制台 | 关键词/价格/城市/成色监控、LLM 逐条把关、收藏商品降价提醒、售出/下架识别、邮件/CSV、五套配色、Mac/Windows 安装包、独立应用窗口、内置 Chromium、离线可用 |
+| [ruoxingzhi/Xianyu-Hunter-Pro](https://github.com/ruoxingzhi/Xianyu-Hunter-Pro) | 7★ / 0 forks / 0 open issues（调研日快照，小样本） | Python、FastAPI、SQLite、Chromium Profile、浏览器扩展、uni-app Android、可选 ONNX CLIP | Windows 本地监控 + Android 伴随端 | 关键词/价格/排除词/匹配模式、每条规则最多 10 张参考图、账号心跳/登录态/运行时长、管理后台、Android 一次性配对码、本地视觉筛选、单文件启动器 |
+
+> 交叉核对：上述仓库当日 `open_issues_count`（含 PR）依次为 69 / 76 / 58 / 3 / 0；与表内 Issue-only 数量分开记录，避免统计口径漂移。
 
 ### 2.3 五维对比
 
@@ -184,7 +187,7 @@ XianyuHunter 当前版本为 `0.4.x`，最近发布 `v0.4.20261127.2`。系统�
 | ai-goofish | #550 AI 分析 prompt 携带卖家完整评级与商品历史、分析客户端无超时；#533 Windows failure guard 写盘 `PermissionError`；#546 PATCH 任务会重置账号绑定、搜索页含区间价商品导致整页丢弃；#543 任务列表展示风控熔断并支持手动解除；#530 账号封控 | AI 输入最小化、超时与降级；任务更新不可产生隐式副作用；熔断要可见可解除；账号风险要进入主界面 |
 | auto-reply | #375 卡券路由缺少 owner 校验，任何成员可读/改他人卡券；#358/#374 账号离线、风控、接口“挤爆了”；#363 同一条消息重复通知；#356 自动回复默认“全部账号”导致新增规则提示未选账号 | 所有写接口做 owner/租户校验；通知去重；默认作用域必须显式；多账号操作要有确认 |
 | AutoAgent | #115 希望尽快有 Web 管理界面；#112 WebSocket 连接错误 5 秒重连；#111 `FAIL_SYS_USER_VALIDATE`；#108 RAG 知识库 | 没有管理台就没有运营；消息通道要有重连/健康状态；登录态错误要可诊断；知识库是加分项 |
-| GooFish | 开放 Issue 少（3 个），但功能面窄、社区小 | 本地优先体验值得学；但不要只做“监控”，要把决策与执行闭环做深 |
+| GooFish | 开放 Issue 少（2 个），但功能面窄、社区小 | 本地优先体验值得学；但不要只做“监控”，要把决策与执行闭环做深 |
 | Hunter-Pro | 社区规模小（7★），Issue 少，功能深度有限 | 桌面+移动+视觉模型组合可参考；但三期不能被“全端”拖慢 |
 
 ### 2.4 三类路线与差异化
@@ -858,7 +861,7 @@ graph TD
 - https://github.com/tristanwqy/GooFish-AIMonitor
 - https://github.com/ruoxingzhi/Xianyu-Hunter-Pro
 
-> star/fork/open issues 为调研日快照；Issue 编号仅用于说明共性风险，不代表对项目整体评价。
+> star/fork 为调研日仓库 API 快照；开放 Issue 为 Search API `is:issue is:open` 快照（不含 PR）。Issue 编号仅用于说明共性风险，不代表对项目整体评价。
 
 ### 11.2 本项目参考文档
 
