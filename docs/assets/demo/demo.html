@@ -261,6 +261,8 @@ html[data-theme="dark"] .thumb{filter:saturate(.85) brightness(.8)}
 .cover-badge{position:absolute;left:10px;top:10px;z-index:3;display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.88);backdrop-filter:blur(10px);color:#4a361f;border-radius:6px;padding:4px 6px;font-size:9px;font-weight:750}
 .cover-heart{position:absolute;right:10px;top:10px;z-index:3;width:27px;height:27px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(20,17,13,.3);color:#fff;display:grid;place-items:center;backdrop-filter:blur(8px)}
 .cover-heart:hover{background:rgba(255,106,0,.8)}
+.cover-heart.active{background:rgba(197,59,53,.94);border-color:rgba(255,255,255,.75)}
+.cover-heart.active svg{fill:currentColor}
 .cover-time{position:absolute;left:12px;bottom:10px;z-index:3;font-size:9px;color:rgba(255,255,255,.9);display:flex;align-items:center;gap:4px;text-shadow:0 1px 3px rgba(0,0,0,.3)}
 .card-body{padding:13px 14px 14px}
 .card-title{border:0;padding:0;margin:0;background:transparent;color:inherit;text-align:left;width:100%;font-size:13.5px;line-height:1.4;font-weight:750;height:38px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;letter-spacing:-.1px;border-radius:3px}
@@ -458,6 +460,8 @@ html[data-theme="dark"] .thumb{filter:saturate(.85) brightness(.8)}
 .bubble .proposal{border:1px solid var(--line);border-radius:9px;padding:9px;margin-top:9px;background:var(--surface-2)}
 .proposal-title{font-size:10px;font-weight:800;display:flex;align-items:center;gap:5px}
 .proposal-desc{font-size:9px;color:var(--muted);line-height:1.5;margin-top:3px}
+.proposal.done{border-color:color-mix(in srgb,var(--green) 30%,var(--line));background:var(--green-soft)}
+.proposal.done .proposal-title{color:var(--green-ink)}
 .proposal-actions{display:flex;gap:6px;margin-top:8px}
 .typing{display:flex;gap:4px;align-items:center;padding:3px 2px}
 .typing i{width:5px;height:5px;border-radius:50%;background:var(--brand);animation:blink 1.1s infinite}
@@ -852,8 +856,8 @@ html[data-theme="dark"] .thumb{filter:saturate(.85) brightness(.8)}
                     <div class="action-foot"><button class="btn xs primary" data-action="approve" data-id="x1c">批准</button><button class="btn xs" data-action="ignore" data-id="x1c">忽略</button><span class="action-time">8 分钟前</span></div>
                   </div>
                   <div class="action-item">
-                    <div class="action-top"><i class="action-priority amber"></i><div><div class="action-title">「猎人二号」登录态将在 6 小时后过期</div><div class="action-desc">健康度 74，建议现在续期；可先尝试自动修复。</div></div></div>
-                    <div class="action-foot"><button class="btn xs" data-action="self-heal" data-id="acc2">去处理</button><span class="action-time">21 分钟前</span></div>
+                    <div class="action-top"><i class="action-priority amber"></i><div><div class="action-title" id="overviewHealTitle">「猎人二号」登录态将在 6 小时后过期</div><div class="action-desc" id="overviewHealDesc">健康度 74，建议现在续期；可先尝试自动修复。</div></div></div>
+                    <div class="action-foot"><button class="btn xs" id="overviewHealBtn" data-action="self-heal" data-id="acc2">去处理</button><span class="action-time">21 分钟前</span></div>
                   </div>
                   <div class="action-item">
                     <div class="action-top"><i class="action-priority red"></i><div><div class="action-title">价格提醒：DDR5 套条跌破 ¥520</div><div class="action-desc">已低于你设置的 ¥550，同款近 7 日仍在缓慢下行。</div></div></div>
@@ -874,8 +878,8 @@ html[data-theme="dark"] .thumb{filter:saturate(.85) brightness(.8)}
                   </div>
                   <div class="health-line">
                     <div class="health-avatar">二</div>
-                    <div style="flex:1"><div class="health-name">猎人二号 · 备用</div><div class="health-desc">心跳延迟 · 1 个任务绑定</div><div class="health-bar"><i class="warn" style="width:74%"></i></div></div>
-                    <div class="health-score warn">74</div>
+                    <div style="flex:1"><div class="health-name">猎人二号 · 备用</div><div class="health-desc" id="overviewAcc2Desc">心跳延迟 · 1 个任务绑定</div><div class="health-bar"><i class="warn" id="overviewAcc2Bar" style="width:74%"></i></div></div>
+                    <div class="health-score warn" id="overviewAcc2Score">74</div>
                   </div>
                 </div>
               </div>
@@ -913,10 +917,10 @@ html[data-theme="dark"] .thumb{filter:saturate(.85) brightness(.8)}
           </div>
         </div>
         <div class="summary-strip">
-          <div class="summary-item"><div class="summary-icon"><svg class="icon"><use href="#i-target"/></svg></div><div><div class="summary-num">6</div><div class="summary-label">待决策机会</div></div></div>
+          <div class="summary-item"><div class="summary-icon"><svg class="icon"><use href="#i-target"/></svg></div><div><div class="summary-num" id="oppPendingCount">6</div><div class="summary-label">待决策机会</div></div></div>
           <div class="summary-item"><div class="summary-icon green"><svg class="icon"><use href="#i-wallet"/></svg></div><div><div class="summary-num">¥1,420</div><div class="summary-label">预计可省</div></div></div>
-          <div class="summary-item"><div class="summary-icon blue"><svg class="icon"><use href="#i-eye"/></svg></div><div><div class="summary-num">2</div><div class="summary-label">观察中</div></div></div>
-          <div class="summary-item"><div class="summary-icon amber"><svg class="icon"><use href="#i-alert"/></svg></div><div><div class="summary-num">1</div><div class="summary-label">需人工核验</div></div></div>
+          <div class="summary-item"><div class="summary-icon blue"><svg class="icon"><use href="#i-eye"/></svg></div><div><div class="summary-num" id="oppWatchCount">2</div><div class="summary-label">观察中</div></div></div>
+          <div class="summary-item"><div class="summary-icon amber"><svg class="icon"><use href="#i-alert"/></svg></div><div><div class="summary-num" id="oppRiskCount">1</div><div class="summary-label">需人工核验</div></div></div>
         </div>
         <div class="panel filter-panel">
           <div class="filter-group"><span class="filter-label">任务</span><select class="select-mini" aria-label="任务筛选"><option>全部任务</option><option>ThinkPad 捡漏</option><option>相机 · 索尼</option><option>显卡 · 4070</option></select></div>
@@ -943,10 +947,10 @@ html[data-theme="dark"] .thumb{filter:saturate(.85) brightness(.8)}
           </div>
         </div>
         <div class="task-summary">
-          <div class="summary-item"><div class="summary-icon green"><svg class="icon"><use href="#i-play"/></svg></div><div><div class="summary-num">3</div><div class="summary-label">运行中</div></div></div>
-          <div class="summary-item"><div class="summary-icon amber"><svg class="icon"><use href="#i-pause"/></svg></div><div><div class="summary-num">1</div><div class="summary-label">已暂停</div></div></div>
-          <div class="summary-item"><div class="summary-icon blue"><svg class="icon"><use href="#i-refresh"/></svg></div><div><div class="summary-num">2</div><div class="summary-label">演练模式</div></div></div>
-          <div class="summary-item"><div class="summary-icon"><svg class="icon"><use href="#i-clock"/></svg></div><div><div class="summary-num">14:35</div><div class="summary-label">下一轮调度</div></div></div>
+          <div class="summary-item"><div class="summary-icon green"><svg class="icon"><use href="#i-play"/></svg></div><div><div class="summary-num" id="taskRunningCount">3</div><div class="summary-label">运行中</div></div></div>
+          <div class="summary-item"><div class="summary-icon amber"><svg class="icon"><use href="#i-pause"/></svg></div><div><div class="summary-num" id="taskPausedCount">1</div><div class="summary-label">已暂停</div></div></div>
+          <div class="summary-item"><div class="summary-icon blue"><svg class="icon"><use href="#i-refresh"/></svg></div><div><div class="summary-num" id="taskDryCount">1</div><div class="summary-label">演练模式</div></div></div>
+          <div class="summary-item"><div class="summary-icon"><svg class="icon"><use href="#i-clock"/></svg></div><div><div class="summary-num" id="taskNextSchedule">14:35</div><div class="summary-label">下一轮调度</div></div></div>
         </div>
         <div class="task-list" id="taskList"></div>
       </section>
@@ -1197,7 +1201,7 @@ const $ = (sel, root=document) => root.querySelector(sel);
 const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
 const money = n => '¥' + Number(n).toLocaleString('zh-CN');
 const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const state = { page:'overview', theme:'light', paused:false, unread:3, range:30, modalTimer:null, healTimer:null, chatBusy:false };
+const state = { page:'overview', theme:'light', paused:false, pausedTasks:null, unread:3, range:30, aiAlertLine:550, modalTimer:null, healTimer:null, chatBusy:false };
 
 /* ========== 数据 ========== */
 const opportunities = [
@@ -1208,12 +1212,13 @@ const opportunities = [
   { id:'phone', title:'iPhone 15 Pro 256G 原色钛金属 电池 91%', short:'iPhone 15 Pro 256G', price:4680, market:5250, profit:360, score:78, sellerScore:72, seller:'个人自用 · 信用良好', sellerItems:11, time:'1 小时前', status:'需核验', statusClass:'risk', kind:'phone', tags:['电池 91%','有锁?','需核验'], marketSamples:58, low:4520, city:'广州 · 天河', reason:'价格有吸引力，但卖家近 30 天在售 11 件；职业卖家识别采用 Sigmoid 渐进扣分，还需结合发布频率与类目集中度判断。描述缺少保修与维修记录。', risks:['卖家在售 11 件，需结合 30 天发布数与类目集中度核验','未说明是否有锁/维修'] },
   { id:'headphone', title:'索尼 WH-1000XM5 降噪耳机 黑色', short:'索尼 WH-1000XM5', price:1180, market:1450, profit:180, score:90, sellerScore:93, seller:'个人闲置 · 信用极好', sellerItems:2, time:'1 小时前', status:'观察', statusClass:'watch', kind:'headphone', tags:['箱说全','耳罩完好','可面交'], marketSamples:41, low:1120, city:'成都 · 高新', reason:'低于同款中位价 18.6%，但同类商品近期供给增加，建议压价至 ¥1,100 再出手。', risks:['需确认耳罩是否老化','建议试听降噪'] }
 ];
+opportunities.forEach(o => { o.favorite=false; o.ignored=false; });
 
 const tasks = [
-  { id:'t1', title:'ThinkPad 捡漏 · 北京', keyword:'ThinkPad X1 Carbon 2021 / X1C 2021', price:'¥2,800 – ¥3,500', mode:'半自动', status:'running', dry:false, health:98, discovered:128, evaluated:42, bought:1, next:'14:35:20', steps:['采集','去重','评估','决策','执行'], now:3 },
-  { id:'t2', title:'相机 · 索尼 A7 系列', keyword:'索尼 A7M3 / A7C / A7M4', price:'¥6,000 – ¥7,200', mode:'演练', status:'running', dry:true, health:92, discovered:86, evaluated:31, bought:0, next:'14:36:05', steps:['采集','去重','评估','演练','报告'], now:4 },
-  { id:'t3', title:'显卡 · RTX 4070 Super', keyword:'4070 Super 金属大师 / 星曜', price:'¥3,600 – ¥4,100', mode:'全自动', status:'paused', dry:false, health:76, discovered:54, evaluated:18, bought:0, next:'已暂停', steps:['采集','去重','评估','风控','执行'], now:1, risk:true },
-  { id:'t4', title:'内存条 · DDR5 6000', keyword:'DDR5 6000 16G×2 海力士', price:'¥450 – ¥600', mode:'半自动', status:'running', dry:false, health:95, discovered:203, evaluated:88, bought:2, next:'14:34:40', steps:['采集','去重','评估','决策','执行'], now:4 }
+  { id:'t1', title:'ThinkPad 捡漏 · 北京', keyword:'ThinkPad X1 Carbon 2021 / X1C 2021', price:'¥2,800 – ¥3,500', min:2800, max:3500, freq:'每 90 秒', template:'笔记本 · 个人自用优先', mode:'半自动', status:'running', dry:false, health:98, discovered:128, evaluated:42, bought:1, next:'14:35:20', steps:['采集','去重','评估','决策','执行'], now:3 },
+  { id:'t2', title:'相机 · 索尼 A7 系列', keyword:'索尼 A7M3 / A7C / A7M4', price:'¥6,000 – ¥7,200', min:6000, max:7200, freq:'每 90 秒', template:'相机 · 低快门优先', mode:'半自动', status:'running', dry:true, health:92, discovered:86, evaluated:31, bought:0, next:'14:36:05', steps:['采集','去重','评估','演练','报告'], now:4 },
+  { id:'t3', title:'显卡 · RTX 4070 Super', keyword:'4070 Super 金属大师 / 星曜', price:'¥3,600 – ¥4,100', min:3600, max:4100, freq:'每 90 秒', template:'显卡 · 无拆无修优先', mode:'全自动', status:'paused', dry:false, health:76, discovered:54, evaluated:18, bought:0, next:'已暂停', steps:['采集','去重','评估','风控','执行'], now:1, risk:true },
+  { id:'t4', title:'内存条 · DDR5 6000', keyword:'DDR5 6000 16G×2 海力士', price:'¥450 – ¥600', min:450, max:600, freq:'每 90 秒', template:'自定义监控', mode:'半自动', status:'running', dry:false, health:95, discovered:203, evaluated:88, bought:2, next:'14:34:40', steps:['采集','去重','评估','决策','执行'], now:4 }
 ];
 
 const accounts = [
@@ -1261,7 +1266,8 @@ function syncPauseUI(){
   $('#pauseBtn').setAttribute('aria-pressed', state.paused ? 'true':'false');
   const use = $('#pauseBtn use'); if(use) use.setAttribute('href', state.paused ? '#i-play' : '#i-pause');
   $('#livePill').classList.toggle('paused', state.paused);
-  $('#liveText').textContent = state.paused ? '全局已暂停' : '2 在线 · 1 关注';
+  const online=accounts.filter(a=>a.status==='在线').length, attention=accounts.filter(a=>a.state==='warn').length;
+  $('#liveText').textContent = state.paused ? '全局已暂停' : `${online} 在线 · ${attention} 关注`;
   $('#pauseBanner').classList.toggle('hidden', !state.paused);
   $('#globalSwitch')?.classList.toggle('on', state.paused);
   $('#globalSwitch')?.setAttribute('aria-pressed', state.paused ? 'true':'false');
@@ -1269,8 +1275,19 @@ function syncPauseUI(){
   else if($('#circuitTag')) $('#circuitTag').textContent = '未触发';
 }
 function togglePause(){
-  state.paused = !state.paused;
-  syncPauseUI();
+  if(state.paused){
+    tasks.forEach(t=>{
+      const previous=state.pausedTasks?.find(item=>item.id===t.id);
+      if(previous?.status==='running'){ t.status='running'; t.next=previous.next; }
+      else { t.status='paused'; t.next='已暂停'; }
+    });
+    state.pausedTasks=null;
+  }else{
+    state.pausedTasks=tasks.map(t=>({id:t.id,status:t.status,next:t.next}));
+    tasks.forEach(t=>{ t.status='paused'; t.next='已暂停'; });
+  }
+  state.paused=!state.paused;
+  syncPauseUI(); renderTasks();
   toast(state.paused ? '已全局暂停：采集、评估与执行已停止' : '已恢复运行，排队任务将按顺序继续');
 }
 
@@ -1278,7 +1295,7 @@ function togglePause(){
 function thumb(kind){ return `<div class="thumb ${kind}"><svg viewBox="0 0 64 64"><use href="#i-${kind}"/></svg></div>`; }
 function renderOverview(){
   const el = $('#overviewOpps');
-  el.innerHTML = opportunities.slice(0,4).map(o => `
+  el.innerHTML = opportunities.filter(o=>!o.ignored).slice(0,4).map(o => `
     <div class="opp-row" data-opp="${o.id}" role="button" tabindex="0" aria-label="查看 ${escapeHtml(o.short)} 详情">
       ${thumb(o.kind)}
       <div style="min-width:0"><div class="opp-title">${escapeHtml(o.title)}</div><div class="opp-meta"><span class="tag ${o.statusClass==='risk'?'red':o.statusClass==='watch'?'amber':'green'}">${o.status}</span><span>${escapeHtml(o.city)}</span><span>·</span><span>${escapeHtml(o.time)}</span></div></div>
@@ -1293,17 +1310,17 @@ function renderOverview(){
   });
 }
 function renderOppGrid(){
-  $('#oppGrid').innerHTML = opportunities.map(o => `
+  $('#oppGrid').innerHTML = opportunities.filter(o=>!o.ignored).map(o => `
     <article class="opp-card" data-opp="${o.id}">
       <div class="cover ${o.kind}">
         <span class="cover-badge"><svg class="icon icon-sm"><use href="#i-spark"/></svg>${o.score>=90?'AI 强推荐':'值得关注'}</span>
-          <button class="cover-heart" data-action="favorite" data-id="${o.id}" aria-label="收藏 ${escapeHtml(o.short)}"><svg class="icon icon-sm"><use href="#i-heart"/></svg></button>
+          <button class="cover-heart ${o.favorite?'active':''}" data-action="favorite" data-id="${o.id}" aria-label="${o.favorite?'取消收藏':'收藏'} ${escapeHtml(o.short)}" aria-pressed="${o.favorite}"><svg class="icon icon-sm"><use href="#i-heart"/></svg></button>
         <svg viewBox="0 0 64 64"><use href="#i-${o.kind}"/></svg>
         <span class="cover-time"><svg class="icon icon-sm"><use href="#i-clock"/></svg>${o.time} · ${o.city}</span>
       </div>
       <div class="card-body">
         <button class="card-title" data-action="view-opp" data-id="${o.id}" aria-label="查看 ${escapeHtml(o.short)} 详情">${escapeHtml(o.title)}</button>
-        <div class="card-meta"><span>${escapeHtml(o.seller)}</span><span>·</span><span>在售 ${o.sellerItems} 件</span></div>
+        <div class="card-meta"><span>${escapeHtml(o.seller)}</span><span>·</span><span>在售 ${o.sellerItems} 件</span><span class="tag ${o.statusClass==='risk'?'red':o.statusClass==='watch'?'amber':'green'}">${o.status}</span></div>
         <div class="card-price-row"><div class="card-price"><span class="rmb">¥</span>${o.price.toLocaleString('zh-CN')}</div><div class="card-market">同款中位<strong>${money(o.market)}</strong></div></div>
         <div class="profit-chip"><svg class="icon icon-sm"><use href="#i-wallet"/></svg>预计可省 ${money(o.profit)}</div>
         <div class="card-tags">${o.tags.map(t=>`<span class="tag ${t.includes('需')?'amber':t.includes('自用')||t.includes('箱说')?'green':''}">${escapeHtml(t)}</span>`).join('')}</div>
@@ -1315,6 +1332,12 @@ function renderOppGrid(){
     card.addEventListener('click', e => { if(e.target.closest('button')) return; openOpp(card.dataset.opp); });
   });
 }
+function renderOpportunitySummary(){
+  const visible=opportunities.filter(o=>!o.ignored);
+  $('#oppPendingCount').textContent=visible.length;
+  $('#oppWatchCount').textContent=visible.filter(o=>o.statusClass==='watch').length;
+  $('#oppRiskCount').textContent=visible.filter(o=>o.statusClass==='risk').length;
+}
 
 /* ========== 任务渲染 ========== */
 function renderTasks(){
@@ -1324,7 +1347,7 @@ function renderTasks(){
         <div class="task-icon"><svg class="icon"><use href="#i-target"/></svg></div>
         <div style="min-width:0;flex:1">
           <div class="task-title">${escapeHtml(t.title)} <span class="status-tag ${t.status==='paused'?'watch':t.risk?'risk':'info'}">${t.status==='paused'?'已暂停':'运行中'}</span>${t.dry?'<span class="tag amber">演练模式</span>':''}</div>
-          <div class="task-sub"><span><svg class="icon icon-sm"><use href="#i-search"/></svg>${escapeHtml(t.keyword)}</span><span><svg class="icon icon-sm"><use href="#i-wallet"/></svg>${t.price}</span><span><svg class="icon icon-sm"><use href="#i-clock"/></svg>每 90 秒</span></div>
+          <div class="task-sub"><span><svg class="icon icon-sm"><use href="#i-search"/></svg>${escapeHtml(t.keyword)}</span><span><svg class="icon icon-sm"><use href="#i-wallet"/></svg>${escapeHtml(t.price)}</span><span><svg class="icon icon-sm"><use href="#i-clock"/></svg>${escapeHtml(t.freq)}</span><span>${escapeHtml(t.template)}</span></div>
         </div>
         <div class="task-right"><div class="switch-wrap"><span>演练</span><button class="switch ${t.dry?'dry':''}" data-action="toggle-task-dry" data-id="${t.id}" aria-label="切换 ${escapeHtml(t.title)} 演练模式" aria-pressed="${t.dry}"><i></i></button></div><button class="icon-btn" style="width:28px;height:28px" data-action="task-menu" data-id="${t.id}" aria-label="更多任务操作"><svg class="icon icon-sm"><use href="#i-more"/></svg></button></div>
       </div>
@@ -1333,10 +1356,15 @@ function renderTasks(){
         <div class="task-stat"><div class="v">${t.discovered}</div><div class="k">已发现</div></div>
         <div class="task-stat"><div class="v">${t.evaluated}</div><div class="k">已评估</div></div>
         <div class="task-stat"><div class="v">${t.bought}</div><div class="k">已执行</div></div>
-        <div class="task-stat"><div class="v">${t.mode}</div><div class="k">执行模式</div></div>
+        <div class="task-stat"><div class="v">${escapeHtml(t.mode)}</div><div class="k">执行模式</div></div>
       </div>
       <div class="task-foot"><span class="next"><svg class="icon icon-sm"><use href="#i-clock"/></svg>下次 <strong>${t.next}</strong></span><span class="health ${t.health<85?'warn':''}"><i class="dot"></i>健康 ${t.health}</span><span class="spacer"></span><button class="btn" data-action="task-pause" data-id="${t.id}">${t.status==='paused'?'恢复':'暂停'}</button><button class="btn" data-action="task-history" data-id="${t.id}">执行回放</button></div>
     </article>`).join('');
+  $('#taskRunningCount').textContent=tasks.filter(t=>t.status==='running').length;
+  $('#taskPausedCount').textContent=tasks.filter(t=>t.status==='paused').length;
+  $('#taskDryCount').textContent=tasks.filter(t=>t.dry).length;
+  const times=tasks.filter(t=>t.status==='running').map(t=>t.next).filter(next=>/^\d{2}:\d{2}/.test(next)).sort();
+  $('#taskNextSchedule').textContent=times[0]?.slice(0,5)||'—';
 }
 
 /* ========== 账号渲染 ========== */
@@ -1360,6 +1388,21 @@ function renderAccounts(){
       <div class="account-tags">${a.tags.map(t=>`<span class="tag ${t.includes('延迟')||t.includes('过期')?'amber':t.includes('正常')?'green':''}">${escapeHtml(t)}</span>`).join('')}</div>
       <div class="account-foot"><span class="bind">本地档案 · 不云端同步</span><span class="spacer"></span><button class="btn" data-action="diagnose" data-id="${a.id}">诊断</button>${a.health>0?`<button class="btn ${a.state==='warn'?'primary':''}" data-action="self-heal" data-id="${a.id}">${a.state==='warn'?'一键自愈':'续期'}</button>`:''}</div>
     </article>`).join('');
+}
+function syncAccountOverview(){
+  const a=accounts.find(item=>item.id==='acc2'); if(!a) return;
+  $('#overviewAcc2Desc').textContent=`${a.state==='ok'?'在线':'心跳延迟'} · ${a.tasks} 个任务绑定`;
+  $('#overviewAcc2Bar').style.width=`${a.health}%`;
+  $('#overviewAcc2Bar').classList.toggle('warn',a.state==='warn');
+  $('#overviewAcc2Score').textContent=a.health;
+  $('#overviewAcc2Score').classList.toggle('warn',a.state==='warn');
+  const resolved=a.state==='ok'&&a.health>=89;
+  $('#overviewHealTitle').textContent=resolved?'「猎人二号」登录态已刷新':'「猎人二号」登录态将在 6 小时后过期';
+  $('#overviewHealDesc').textContent=resolved?`健康度 ${a.health}，Cookie 与心跳正常；自愈已完成。`:`健康度 ${a.health}，建议现在续期；可先尝试自动修复。`;
+  const btn=$('#overviewHealBtn');
+  btn.textContent=resolved?'查看诊断':'去处理';
+  btn.dataset.action=resolved?'accounts':'self-heal';
+  if(resolved) btn.removeAttribute('data-id'); else btn.dataset.id='acc2';
 }
 
 /* ========== 收件箱渲染 ========== */
@@ -1588,27 +1631,45 @@ function openNewTask(){
     `<button class="btn" data-close="modal">取消</button><button class="btn primary" data-action="create-task"><svg class="icon icon-sm"><use href="#i-plus"/></svg>创建并演练</button>`);
 }
 function openSelfHeal(id,returnFocus){
-  const a = accounts.find(x=>x.id===id) || accounts[1];
+  const a = accounts.find(x=>x.id===id); if(!a) return;
+  const beforeHealth=a.health, afterHealth=Math.max(beforeHealth,89);
   const steps = ['读取账号档案与最近心跳','合并 Cookie 分层并刷新有效期','重新注入浏览器上下文','验证搜索与消息通道','更新健康分并解除任务降速'];
-  openModal('登录态自愈', `${a.name} · 健康度 ${a.health} · 优先尝试无感修复`, `
+  openModal('登录态自愈', `${a.name} · 健康度 ${beforeHealth} · 优先尝试无感修复`, `
     <div class="self-heal-steps" id="healSteps">${steps.map((s,i)=>`<div class="dry-step" data-step="${i}"><span class="idx">${i+1}</span><span class="txt">${s}</span><span class="st">等待</span></div>`).join('')}</div>
-    <div class="heal-result hidden" id="healResult">自愈完成：健康度 ${a.health} → 89，心跳恢复正常；未要求重新扫码。</div>`,
+    <div class="heal-result hidden" id="healResult"></div>`,
     `<button class="btn" data-close="modal">稍后处理</button><button class="btn primary hidden" id="healDoneBtn" data-close="modal">完成</button>`,returnFocus);
   let i=0;
   const tick=()=>{
-    const rows = $$('.dry-step');
+    const root=$('#healSteps'); if(!root) return;
+    const rows = $$('.dry-step',root);
     rows.forEach((r,idx)=>{ r.classList.remove('active'); if(idx<i){r.classList.add('done'); r.querySelector('.st').textContent='通过';} });
     if(i<rows.length){ rows[i].classList.add('active'); rows[i].querySelector('.st').textContent='进行中'; state.healTimer=setTimeout(()=>{i++;tick();},620); }
     else {
-      $('#healResult').classList.remove('hidden'); $('#healDoneBtn').classList.remove('hidden');
-      const acc = accounts.find(x=>x.id===id); if(acc){ acc.health=89; acc.status='在线'; acc.state='ok'; acc.tags=['已自愈','Cookie 有效','心跳正常']; renderAccounts(); }
-      toast('自愈完成：健康度 74 → 89');
+      const result=afterHealth===beforeHealth?`续期完成：健康度维持 ${beforeHealth}，Cookie 与心跳已刷新；未要求重新扫码。`:`自愈完成：健康度 ${beforeHealth} → ${afterHealth}，心跳恢复正常；未要求重新扫码。`;
+      $('#healResult').textContent=result; $('#healResult').classList.remove('hidden'); $('#healDoneBtn').classList.remove('hidden');
+      a.health=afterHealth; a.status='在线'; a.state='ok'; a.cookie='2 小时 18 分'; a.last='刚刚'; a.tags=['已自愈','Cookie 有效','心跳正常'];
+      renderAccounts(); syncAccountOverview(); syncPauseUI();
+      const note=inbox.find(n=>n.id==='n2');
+      if(note){ note.title='猎人二号登录态已刷新'; note.desc=`健康度 ${afterHealth}；Cookie 与心跳正常，自愈已完成。`; note.actions=[['查看诊断','accounts','']]; renderInbox(); }
+      toast(afterHealth===beforeHealth?`续期完成：健康度维持 ${beforeHealth}`:`自愈完成：健康度 ${beforeHealth} → ${afterHealth}`);
     }
   };
   setTimeout(tick,140);
 }
 function showReport(id){
-  const o = opportunities.find(x=>x.id===id) || opportunities[0];
+  const task=tasks.find(t=>t.id===id);
+  if(task){
+    const title=task.dry?'任务演练回放 · 可回放':'任务执行回放 · 可回放';
+    openModal(title, `${escapeHtml(task.title)} · ${new Date().toLocaleString('zh-CN')}`, `
+      <div class="dry-summary" style="margin-top:0">${task.steps.length} 个环节 · 已发现 ${task.discovered} · 已评估 ${task.evaluated} · 已执行 ${task.bought} · ${task.dry?'未产生真实订单':'执行记录为演示数据'}</div>
+      <div class="dry-steps" style="margin-top:12px">
+        ${task.steps.map((s,i)=>`<div class="dry-step done"><span class="idx">✓</span><span class="txt">${escapeHtml(s)}：通过</span><span class="st">演示记录</span></div>`).join('')}
+      </div>
+      <div class="risk-box" style="margin-top:12px;background:var(--surface-2);border-color:var(--line)"><div class="risk-line" style="color:var(--muted)"><svg class="icon icon-sm"><use href="#i-eye"/></svg><span>回放按任务「${escapeHtml(task.title)}」生成；诊断包不含 Cookie 与个人信息。</span></div></div>`,
+      `<button class="btn" data-close="modal">关闭</button><button class="btn primary" data-action="download-report" data-id="${task.id}">导出诊断包</button>`);
+    return;
+  }
+  const o = opportunities.find(x=>x.id===id); if(!o) return;
   openModal('演练报告 · 可回放', `${o.short} · ${new Date().toLocaleString('zh-CN')}`, `
     <div class="dry-summary" style="margin-top:0">5 个环节全部通过 · 总耗时 4.8 秒 · 未产生订单 · 未占用额度</div>
     <div class="dry-steps" style="margin-top:12px">
@@ -1706,6 +1767,7 @@ document.addEventListener('click', e => {
   const actionBtn = e.target.closest('[data-action]');
   if(actionBtn){
     const action = actionBtn.dataset.action, id = actionBtn.dataset.id;
+    if(pageMeta[action]){ go(action); return; }
     if(action==='toggle-pause'){ togglePause(); return; }
     if(action==='toggle-theme'){ toggleTheme(); return; }
     if(action==='new-task'){ openNewTask(); return; }
@@ -1717,9 +1779,13 @@ document.addEventListener('click', e => {
       openConfirm(id,returnFocus);
       return;
     }
-    if(action==='confirm-buy'){ closeModal(); toast('已加入执行队列；提交前会再次复核'); return; }
+    if(action==='confirm-buy'){
+      const o=opportunities.find(x=>x.id===id);
+      if(o){ o.status='已加入队列'; o.statusClass='watch'; renderOverview(); renderOppGrid(); renderOpportunitySummary(); }
+      closeModal(); toast('演示状态已更新：已加入执行队列；不会真实下单'); return;
+    }
     if(action==='show-report'||action==='report'){ showReport(id); return; }
-    if(action==='download-report'){ closeModal(); toast('诊断包已生成：仅含脱敏步骤与耗时'); return; }
+    if(action==='download-report'){ closeModal(); toast('演示环境：未实际下载文件；回放数据为模拟'); return; }
     if(action==='self-heal'){
       const drawerOpen=$('#drawer').classList.contains('show'), returnFocus=layers.drawer.returnFocus;
       closeDrawer(!drawerOpen); layers.drawer.returnFocus=null;
@@ -1729,38 +1795,72 @@ document.addEventListener('click', e => {
     if(action==='diagnose'){ toast('诊断完成：登录态正常，心跳延迟 42 分钟'); return; }
     if(action==='diagnose-all'){ toast('3 个账号诊断完成：2 个正常，1 个需关注'); return; }
     if(action==='import-cookie'){ toast('导入入口已打开；演示环境不读取真实文件'); return; }
-    if(action==='toggle-switch'||action==='toggle-task-dry'){
+    if(action==='toggle-task-dry'){
+      const t=tasks.find(x=>x.id===id);
+      if(t){ t.dry=!t.dry; renderTasks(); toast(t.dry?'已开启演练模式：不会真实下单':'已关闭演练模式'); }
+      return;
+    }
+    if(action==='toggle-switch'){
       const sw = actionBtn.classList.contains('switch') ? actionBtn : actionBtn.closest('.switch');
-      if(sw){ sw.classList.toggle('on'); sw.classList.toggle('dry', action==='toggle-task-dry'); sw.setAttribute('aria-pressed', sw.classList.contains('on')||sw.classList.contains('dry')); const on = sw.classList.contains('on')||sw.classList.contains('dry'); toast(action==='toggle-task-dry' ? (on?'已开启演练模式：不会真实下单':'已关闭演练模式') : (on?'提醒已开启':'提醒已关闭')); }
+      if(sw){ sw.classList.toggle('on'); sw.setAttribute('aria-pressed', sw.classList.contains('on')?'true':'false'); const on=sw.classList.contains('on'); toast(on?'提醒已开启':'提醒已关闭'); }
       return;
     }
     if(action==='task-pause'){
-      const t = tasks.find(x=>x.id===id); if(t){ t.status = t.status==='paused'?'running':'paused'; t.next = t.status==='paused'?'已暂停':'14:35:20'; renderTasks(); toast(t.status==='paused'?'任务已暂停':'任务已恢复'); }
+      if(state.paused){ toast('全局暂停中，请先恢复全局运行'); return; }
+      const t = tasks.find(x=>x.id===id);
+      if(t){
+        if(t.status==='paused'){ t.status='running'; t.next=t.resumeNext||'14:35:20'; delete t.resumeNext; }
+        else { t.resumeNext=t.next; t.status='paused'; t.next='已暂停'; }
+        renderTasks(); toast(t.status==='paused'?'任务已暂停':'任务已恢复');
+      }
       return;
     }
     if(action==='pause-all-tasks'){ tasks.forEach(t=>{t.status='paused';t.next='已暂停';}); renderTasks(); toast('全部任务已暂停'); return; }
     if(action==='task-history'){ showReport(id); return; }
-    if(action==='task-menu'){ toast('任务操作：复制、导出、查看日志'); return; }
+    if(action==='task-menu'){ toast('演示环境：任务操作菜单为模拟提示'); return; }
     if(action==='create-task'){
-      const title = $('#ntTitle')?.value || '新建任务';
-      tasks.unshift({id:'t'+Date.now(), title, keyword:$('#ntKeyword')?.value||'关键词', price:'¥2,800 – ¥3,500', mode:'半自动', status:'running', dry:true, health:96, discovered:0, evaluated:0, bought:0, next:'2 分钟后', steps:['采集','去重','评估','演练','报告'], now:0});
-      closeModal(); go('tasks'); renderTasks(); toast('任务已创建，已自动进入演练模式');
+      const title=($('#ntTitle')?.value||'').trim()||'新建任务';
+      const keyword=($('#ntKeyword')?.value||'').trim()||'关键词';
+      const min=Number($('#ntMin')?.value), max=Number($('#ntMax')?.value);
+      if(!Number.isFinite(min)||!Number.isFinite(max)||min<0||max<min){ toast('请输入有效的最低/最高价格'); return; }
+      const freq=$('#ntFreq')?.value||'每 90 秒', mode=$('#ntMode')?.value||'半自动（推荐）', template=$('#ntTemplate')?.value||'自定义监控';
+      const nextByFreq={'每 90 秒':'90 秒后','每 3 分钟':'3 分钟后','每 10 分钟':'10 分钟后'};
+      tasks.unshift({id:'t'+Date.now(), title, keyword, price:`${money(min)} – ${money(max)}`, min, max, freq, template, mode, status:state.paused?'paused':'running', dry:true, health:96, discovered:0, evaluated:0, bought:0, next:state.paused?'已暂停':(nextByFreq[freq]||'稍后'), steps:['采集','去重','评估','演练','报告'], now:0});
+      closeModal(); go('tasks'); renderTasks(); toast(state.paused?'任务已创建并保持暂停':'任务已创建，已自动进入演练模式');
       return;
     }
     if(action==='mark-all-read'){ markAllRead(); return; }
     if(action==='view-price'){ go('price'); return; }
     if(action==='set-alert'){ toast('提醒设置已打开：可在价格情报页调整'); go('price'); return; }
-    if(action==='export-brief'||action==='export-price'){ toast('已生成简报：数据来自本机快照'); return; }
-    if(action==='view-evidence'){ toast('价格证据卡已生成：含样本量与快照时间'); return; }
-    if(action==='refresh-opps'){ toast('已刷新：新增 1 个机会'); return; }
-    if(action==='favorite'){ toast('已加入观察列表'); return; }
-    if(action==='ignore'){ toast('已忽略该机会，可在筛选器中恢复'); return; }
+    if(action==='export-brief'||action==='export-price'){ toast('演示环境：未实际导出文件；数据来自本机快照'); return; }
+    if(action==='view-evidence'){ toast('演示环境：证据卡为模拟预览'); return; }
+    if(action==='refresh-opps'){ toast('演示环境：刷新完成，未新增真实数据'); return; }
+    if(action==='favorite'){
+      const o=opportunities.find(x=>x.id===id);
+      if(o){ o.favorite=!o.favorite; actionBtn.classList.toggle('active',o.favorite); actionBtn.setAttribute('aria-pressed',String(o.favorite)); actionBtn.setAttribute('aria-label',`${o.favorite?'取消收藏':'收藏'} ${o.short}`); toast(o.favorite?'已加入观察列表':'已取消收藏'); }
+      return;
+    }
+    if(action==='ignore'){
+      const o=opportunities.find(x=>x.id===id);
+      if(o){ o.ignored=true; renderOverview(); renderOppGrid(); renderOpportunitySummary(); toast('已从演示队列移除；刷新页面可恢复'); }
+      return;
+    }
     if(action==='open-settings'){ toast('设置中心：三期将收敛为 6 个主入口'); return; }
     if(action==='open-help'){ toast('诊断中心：可导出脱敏诊断包'); return; }
     if(action==='profile'){ toast('本地用户 · 数据不离开这台电脑'); return; }
     if(action==='send-chat'){ sendChat(); return; }
-    if(action==='ai-confirm'){ toast('提案已确认写入：提醒线 ¥500'); return; }
-    if(action==='ai-cancel'){ toast('提案已取消，未写入任何配置'); return; }
+    if(action==='ai-confirm'){
+      state.aiAlertLine=500;
+      const proposal=actionBtn.closest('.proposal');
+      if(proposal){ proposal.classList.add('done'); proposal.querySelector('.proposal-desc').textContent='已写入演示状态：任务「内存条 · DDR5 6000」提醒线 ¥500 · 影响 1 个商品'; proposal.querySelector('.proposal-actions').innerHTML='<span class="tag green">已写入演示状态</span>'; }
+      const note=inbox.find(n=>n.id==='n3'); if(note){ note.desc='提醒线已调整为 ¥500；同款近 7 日仍在缓慢下行。'; renderInbox(); }
+      toast('演示状态已更新：提醒线 ¥500'); return;
+    }
+    if(action==='ai-cancel'){
+      const proposal=actionBtn.closest('.proposal');
+      if(proposal){ proposal.classList.add('done'); proposal.querySelector('.proposal-desc').textContent='提案已取消，未写入任何配置。'; proposal.querySelector('.proposal-actions').innerHTML='<span class="tag amber">已取消</span>'; }
+      toast('提案已取消，未写入任何配置'); return;
+    }
     if(action==='toast'){ toast('周报已生成'); return; }
   }
 });
@@ -1798,7 +1898,7 @@ const initialPage = new URLSearchParams(location.search).get('page');
 const initialTheme = new URLSearchParams(location.search).get('theme');
 let savedTheme = 'light'; try{ savedTheme = localStorage.getItem('xh-demo-theme') || 'light'; }catch(e){}
 setTheme(initialTheme === 'dark' ? 'dark' : savedTheme === 'dark' ? 'dark' : 'light');
-renderOverview(); renderOppGrid(); renderTasks(); renderAccounts(); renderInbox(); syncPauseUI();
+renderOverview(); renderOppGrid(); renderOpportunitySummary(); renderTasks(); renderAccounts(); syncAccountOverview(); renderInbox(); syncPauseUI();
 if(initialPage && pageMeta[initialPage]) go(initialPage);
 setTimeout(()=>drawPriceChart(30), 50);
 </script>
