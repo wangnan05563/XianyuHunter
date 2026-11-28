@@ -27,7 +27,8 @@
 
 详见 [requirements/README.md](./requirements/README.md)。当前保留：
 
-- [PRD-竞品对标优化-20261010.md](./requirements/PRD-竞品对标优化-20261010.md)：状态「待评审」，P0 四件套尚未评审 / 排期。
+- [XianyuHunter三期 PRD.md](./requirements/XianyuHunter三期%20PRD.md)：状态「待评审，范围冻结中」，三期“可信自动化 / 价格情报 / 决策工作台”主线。
+- [PRD-竞品对标优化-20261010.md](./requirements/PRD-竞品对标优化-20261010.md)：状态「部分落地，待收口」，P0 四件套已有代码与页面，剩余统一入口与评审项。
 - [PRD-UX优化-20261018.md](./requirements/PRD-UX优化-20261018.md)：大部分 FR 已落地，保留用于追踪剩余 P2 与决策门条目。
 - [闲鱼IM-WebSocket协议评估-20261110.md](./requirements/闲鱼IM-WebSocket协议评估-20261110.md)：IM 能力的前置协议评估，尚未实现。
 - [打包体积优化评估报告-20261102.md](./requirements/打包体积优化评估报告-20261102.md)：发布体积基线、构成与优化依据。
@@ -35,6 +36,7 @@
 
 ## 4. DEMO 素材
 
+- [assets/demo/demo.html](./assets/demo/demo.html)：三期「猎手驾驶舱」单文件高保真 DEMO，内嵌 CSS/JS、无外部依赖，支持 `?page=` 与 `?theme=dark` 直达页面。
 - [assets/product-shots/](./assets/product-shots/README.md)：12 张产品截图，覆盖任务、商品、评估、价格策略、订单、通知、移动端、客服、反爬、数据库等页面。
 - [assets/brand/xianyu-hunter-brand.json](./assets/brand/xianyu-hunter-brand.json)：品牌色、字号与语义 token。
 - [XianyuHunter-产品介绍.docx](./XianyuHunter-产品介绍.docx)：对外介绍文档，可直接用于演示或合作沟通。
