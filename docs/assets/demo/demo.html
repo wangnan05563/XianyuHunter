@@ -346,11 +346,13 @@ html[data-theme="dark"] .thumb{filter:saturate(.85) brightness(.8)}
 .range-btn{border:0;background:var(--surface);color:var(--muted);height:27px;padding:0 9px;font-size:10px}
 .range-btn.active{background:var(--ink);color:var(--surface)}
 .chart-wrap{padding:8px 12px 12px 18px;position:relative;overflow-x:auto}
+.chart-empty{min-height:258px;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7;background:var(--surface-2);border:1px dashed var(--line-strong);border-radius:10px}
 #priceChart{width:100%;min-width:720px;height:258px}
 #priceChart .chart-grid{stroke:var(--line);stroke-width:1}
 #priceChart .chart-label{fill:var(--muted);font-size:10px;font-family:var(--sans)}
 #priceChart .chart-line{fill:none;stroke:var(--brand);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #priceChart .chart-psych{stroke:var(--ink-2);stroke-width:1;stroke-dasharray:4 5;opacity:.7}
+#priceChart .chart-hist{stroke:var(--green);stroke-width:1;stroke-dasharray:3 5;opacity:.55}
 #priceChart .chart-drop{fill:var(--red);opacity:.55}
 #priceChart .chart-now-line{stroke:var(--brand);stroke-width:1;opacity:.25}
 #priceChart .chart-now{fill:var(--brand)}
@@ -964,37 +966,37 @@ html[data-theme="dark"] .thumb{filter:saturate(.85) brightness(.8)}
         </div>
         <div class="price-stats">
           <div class="price-stat"><div class="k">当前价格 <svg class="icon icon-sm"><use href="#i-eye"/></svg></div><div class="v">¥3,280</div><div class="s down">较昨日 −¥120</div><div class="accent"><svg class="icon"><use href="#i-wallet"/></svg></div></div>
-          <div class="price-stat"><div class="k">历史最低 <svg class="icon icon-sm"><use href="#i-trend"/></svg></div><div class="v">¥3,180</div><div class="s">2026-11-19 · 本机快照</div><div class="accent green"><svg class="icon"><use href="#i-chart"/></svg></div></div>
+          <div class="price-stat"><div class="k" id="priceLowLabel">所选区间最低 <svg class="icon icon-sm"><use href="#i-trend"/></svg></div><div class="v" id="priceLowValue">¥3,280</div><div class="s" id="priceLowDate">2026-11-28 · 本机采集快照</div><div class="accent green"><svg class="icon"><use href="#i-chart"/></svg></div></div>
           <div class="price-stat"><div class="k">同款在售中位价</div><div class="v">¥3,940</div><div class="s">46 个有效样本</div><div class="accent blue"><svg class="icon"><use href="#i-tag"/></svg></div></div>
           <div class="price-stat"><div class="k">价格可信度</div><div class="v">92<small>/100</small></div><div class="s up">样本充足 · 7 日更新</div><div class="accent amber"><svg class="icon"><use href="#i-shield"/></svg></div></div>
         </div>
         <div class="panel chart-panel">
           <div class="panel-head">
-            <div><div class="panel-title"><svg class="icon"><use href="#i-chart"/></svg>价格走势与心理价</div><div class="panel-sub">跌价点自动标注 · 虚线为你的心理价 ¥3,300</div></div>
+            <div><div class="panel-title"><svg class="icon"><use href="#i-chart"/></svg>价格走势与心理价</div><div class="panel-sub" id="priceChartSubtitle" aria-live="polite">2026-10-30 至 2026-11-28 · 30 个采集点 · 区间最低 ¥3,280</div></div>
             <div class="chart-toolbar">
               <div class="range-toggle" aria-label="时间范围">
-                <button class="range-btn" data-range="7">7 天</button><button class="range-btn active" data-range="30">30 天</button><button class="range-btn" data-range="90">90 天</button>
+                <button class="range-btn" data-range="7" aria-pressed="false">7 天</button><button class="range-btn active" data-range="30" aria-pressed="true">30 天</button><button class="range-btn" data-range="90" aria-pressed="false">90 天</button>
               </div>
               <button class="btn sm" data-action="view-evidence"><svg class="icon icon-sm"><use href="#i-copy"/></svg>证据卡</button>
             </div>
           </div>
-          <div class="chart-wrap"><svg id="priceChart" viewBox="0 0 1200 258" role="img" aria-label="商品近 30 天价格走势图"></svg></div>
+          <div class="chart-wrap"><svg id="priceChart" viewBox="0 0 1200 258" role="img" aria-label="商品近 30 天采集价走势图"></svg><div class="chart-empty" id="priceChartEmpty" role="status" hidden>暂无足够采集样本，暂不展示价格走势与区间最低结论。</div></div>
           <div class="chart-legend">
             <span class="legend-line"><i></i>采集价（在售价）</span>
             <span class="legend-line"><i class="dash"></i>心理价 ¥3,300</span>
-            <span class="legend-line"><i class="green"></i>历史最低 ¥3,180</span>
+            <span class="legend-line"><i class="green"></i><span id="priceLowLegend">区间最低 ¥3,280</span></span>
             <span style="margin-left:auto">最后更新：今天 14:28</span>
           </div>
         </div>
         <div class="price-bottom">
           <div class="panel benchmark-panel">
-            <div class="panel-head"><div><div class="panel-title"><svg class="icon"><use href="#i-tag"/></svg>市场基准</div><div class="panel-sub">同款、相近配置、近 30 天在售样本</div></div><span class="tag green">可信</span></div>
+            <div class="panel-head"><div><div class="panel-title"><svg class="icon"><use href="#i-tag"/></svg>市场基准</div><div class="panel-sub" id="priceBenchmarkSubtitle">所选区间 30 天 · 同款在售采集样本</div></div><span class="tag green">可信</span></div>
             <div class="panel-body" style="padding-top:5px">
               <div class="bench-row"><div class="b-label">当前价所处分位</div><div class="b-value">12%<small>低于 88% 的同款在售</small></div></div>
               <div class="bar-track"><i style="width:12%"></i></div>
               <div class="bench-row" style="margin-top:12px"><div class="b-label">同款中位价</div><div class="b-value">¥3,940<small>46 个样本 · 剔除异常价</small></div></div>
-              <div class="bench-row"><div class="b-label">近 7 日最低</div><div class="b-value">¥3,180<small>11 月 19 日 · 已售出</small></div></div>
-              <div class="bench-row"><div class="b-label">价格趋势</div><div class="b-value" style="color:var(--green-ink)">缓降<small>近 30 日 −8.4%</small></div></div>
+              <div class="bench-row"><div class="b-label" id="priceBenchmarkLowLabel">所选区间最低</div><div class="b-value"><span id="priceBenchmarkLow">¥3,280</span><small id="priceBenchmarkLowDate">2026-11-28 · 采集快照</small></div></div>
+              <div class="bench-row"><div class="b-label">价格趋势</div><div class="b-value" style="color:var(--green-ink)"><span id="priceTrendValue">下降</span><small id="priceTrendDetail">近 30 日 −19.6%</small></div></div>
               <div class="confidence-note"><svg class="icon icon-sm"><use href="#i-alert"/></svg><span>基准来自你本机采集到的同款在售商品，不代表平台成交价；样本不足时会降级显示并标注可信度。</span></div>
             </div>
           </div>
@@ -1003,7 +1005,7 @@ html[data-theme="dark"] .thumb{filter:saturate(.85) brightness(.8)}
             <div class="panel-body" style="padding-top:5px">
               <div class="alert-list">
                 <div class="alert-row"><div class="alert-icon"><svg class="icon icon-sm"><use href="#i-bell"/></svg></div><div><div class="alert-title">跌破心理价 ¥3,300</div><div class="alert-sub">当前 ¥3,280 · 已触发 · 今天 14:28</div></div><div class="alert-right"><span class="alert-price">¥3,280</span><button class="switch small on" data-action="toggle-switch" aria-label="启用提醒" aria-pressed="true"><i></i></button></div></div>
-                <div class="alert-row"><div class="alert-icon" style="background:var(--blue-soft);color:var(--blue)"><svg class="icon icon-sm"><use href="#i-trend"/></svg></div><div><div class="alert-title">跌破历史最低 ¥3,180</div><div class="alert-sub">未触发 · 距离 ¥100</div></div><div class="alert-right"><button class="switch small on" data-action="toggle-switch" aria-label="启用提醒" aria-pressed="true"><i></i></button></div></div>
+                <div class="alert-row"><div class="alert-icon" style="background:var(--blue-soft);color:var(--blue)"><svg class="icon icon-sm"><use href="#i-trend"/></svg></div><div><div class="alert-title" id="priceAlertLow">跌破区间最低 ¥3,280</div><div class="alert-sub" id="priceAlertLowSub">当前 ¥3,280 · 已达到区间最低 · 今天 14:28</div></div><div class="alert-right"><button class="switch small on" data-action="toggle-switch" aria-label="启用提醒" aria-pressed="true"><i></i></button></div></div>
                 <div class="alert-row"><div class="alert-icon" style="background:var(--green-soft);color:var(--green)"><svg class="icon icon-sm"><use href="#i-clock"/></svg></div><div><div class="alert-title">每 6 小时汇总一次</div><div class="alert-sub">避免通知轰炸 · 仅推送到行动中心</div></div><div class="alert-right"><button class="switch small" data-action="toggle-switch" aria-label="启用汇总" aria-pressed="false"><i></i></button></div></div>
               </div>
               <div class="evidence-card">
@@ -1472,37 +1474,67 @@ function sparkline(o){
 const priceSeries = {
   7:[3980,3920,3860,3760,3740,3400,3280],
   30:[4080,4120,4050,3980,4020,3950,3880,3910,3820,3780,3840,3760,3690,3720,3650,3580,3610,3520,3480,3510,3420,3450,3380,3400,3340,3360,3300,3320,3290,3280],
-  90:[4250,4210,4180,4200,4150,4100,4120,4060,4020,3990,4040,3980,3960,3910,3940,3890,3860,3900,3840,3800,3820,3770,3740,3760,3700,3680,3720,3650,3610,3640,3580,3550,3590,3520,3480,3510,3440,3410,3450,3380,3350,3390,3320,3300,3340,3290,3270,3300,3260,3230,3260,3210,3180,3210,3190,3220,3170,3200,3180,3150,3180,3160,3190,3140,3160,3130,3150,3120,3140,3110,3130,3100,3120,3090,3110,3080,3100,3070,3090,3060,3080,3050,3070,3040,3060,3030,3050,3020,3040,3010,3030,3000,3280]
+  90:[4200,4150,4100,4120,4060,4020,3990,4040,3980,3960,3910,3940,3890,3860,3900,3840,3800,3820,3770,3740,3760,3700,3680,3720,3650,3610,3640,3580,3550,3590,3520,3480,3510,3440,3410,3450,3380,3350,3390,3320,3300,3340,3290,3270,3300,3260,3230,3260,3210,3180,3210,3190,3220,3170,3200,3180,3150,3180,3160,3190,3140,3160,3130,3150,3120,3140,3110,3130,3100,3120,3090,3110,3080,3100,3070,3090,3060,3080,3050,3070,3040,3060,3030,3050,3020,3040,3010,3030,3000,3280]
 };
+function priceDate(range,index){
+  const d=new Date(2026,10,28); d.setDate(d.getDate()-(range-1-index));
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function showPriceUnavailable(range,vals){
+  const svg=$('#priceChart'), empty=$('#priceChartEmpty');
+  svg.setAttribute('hidden',''); svg.innerHTML=''; empty.hidden=false;
+  empty.textContent=vals.length ? `样本不足：所选区间仅有 ${vals.length} 个有效采集点，暂不展示走势、区间最低与趋势结论。` : '暂无采集样本：无法生成价格走势，请先运行一次采集。样本不足时会明确降级，不使用静态历史值补齐。';
+  $('#priceChartSubtitle').textContent=`近 ${range} 天 · ${vals.length} 个采集点 · 数据不足，已降级`;
+  $('#priceLowLabel').textContent='所选区间最低'; $('#priceLowValue').textContent='—'; $('#priceLowDate').textContent='样本不足，暂不判断';
+  $('#priceLowLegend').textContent='区间最低 —'; $('#priceBenchmarkSubtitle').textContent=`所选区间 ${range} 天 · 样本不足`;
+  $('#priceBenchmarkLowLabel').textContent='所选区间最低'; $('#priceBenchmarkLow').textContent='—'; $('#priceBenchmarkLowDate').textContent='暂不判断';
+  $('#priceTrendValue').textContent='暂不判断'; $('#priceTrendValue').style.color='var(--muted)'; $('#priceTrendDetail').textContent='有效采集点不足 3 个';
+  $('#priceAlertLow').textContent=`跌破近 ${range} 天区间最低`; $('#priceAlertLowSub').textContent='样本不足，暂不判断';
+  svg.setAttribute('aria-label',`商品近 ${range} 天采集价数据不足，暂不展示走势与区间最低。`);
+}
 function drawPriceChart(range){
-  const svg = $('#priceChart'); if(!svg) return;
-  const vals = priceSeries[range] || priceSeries[30];
-  const W=1200,H=258, ml=58,mr=24,mt=18,mb=38;
-  const min = Math.min(...vals,3150)-40, max = Math.max(...vals,4150)+40;
-  const x = i => ml + i*((W-ml-mr)/(vals.length-1));
-  const y = v => mt + (max-v)/(max-min)*(H-mt-mb);
-  const pts = vals.map((v,i)=>[x(i),y(v)]);
-  const line = pts.map((p,i)=>`${i?'L':'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
-  const area = `M${pts[0][0]} ${H-mb} L${pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' L')} L${pts[pts.length-1][0]} ${H-mb} Z`;
-  const grid = [0,1,2,3,4].map(i=>{ const gy=mt+i*(H-mt-mb)/4; const val=Math.round(max-(max-min)*i/4); return `<line x1="${ml}" y1="${gy}" x2="${W-mr}" y2="${gy}" class="chart-grid"/><text x="${ml-9}" y="${gy+3}" class="chart-label" text-anchor="end">¥${val.toLocaleString('zh-CN')}</text>`; }).join('');
-  const xLabels = [0,Math.round((vals.length-1)/4),Math.round((vals.length-1)/2),Math.round((vals.length-1)*3/4),vals.length-1].map(i=>{
-    const d = new Date(2026,10,28); d.setDate(d.getDate() - (range - 1 - i)); const label = `${d.getMonth()+1}-${String(d.getDate()).padStart(2,'0')}`;
+  const svg=$('#priceChart'); if(!svg) return;
+  range=Number(range);
+  const vals=[7,30,90].includes(range) && Array.isArray(priceSeries[range]) ? priceSeries[range] : [];
+  if(vals.length<3 || vals.some(v=>!Number.isFinite(v))){ showPriceUnavailable(range,vals); return; }
+  const start=priceDate(range,0), end=priceDate(range,range-1);
+  const low=Math.min(...vals), lowIndex=vals.indexOf(low), lowDate=priceDate(range,range-vals.length+lowIndex);
+  const change=(vals[vals.length-1]-vals[0])/vals[0]*100, direction=change<0?'下降':change>0?'上升':'持平';
+  $('#priceChartSubtitle').textContent=`${start} 至 ${end} · ${vals.length} 个采集点 · 区间最低 ${money(low)}`;
+  $('#priceLowValue').textContent=money(low); $('#priceLowDate').textContent=`${lowDate} · 本机采集快照`;
+  $('#priceLowLegend').textContent=`区间最低 ${money(low)}`; $('#priceBenchmarkSubtitle').textContent=`所选区间 ${range} 天 · 同款在售采集样本`;
+  $('#priceBenchmarkLow').textContent=money(low); $('#priceBenchmarkLowDate').textContent=`${lowDate} · 采集快照`;
+  $('#priceTrendValue').textContent=direction; $('#priceTrendValue').style.color=change<0?'var(--green-ink)':change>0?'var(--red-ink)':'var(--muted)';
+  $('#priceTrendDetail').textContent=`近 ${range} 日 ${change<0?'−':change>0?'+':''}${Math.abs(change).toFixed(1)}%`;
+  $('#priceAlertLow').textContent=`跌破区间最低 ${money(low)}`;
+  $('#priceAlertLowSub').textContent=vals[vals.length-1]<=low?`当前 ${money(vals[vals.length-1])} · 已达到区间最低 · 今天 14:28`:`当前 ${money(vals[vals.length-1])} · 未触发 · 距离 ${money(vals[vals.length-1]-low)}`;
+  svg.removeAttribute('hidden'); $('#priceChartEmpty').hidden=true;
+  svg.setAttribute('aria-label',`ThinkPad X1 Carbon 2021 近 ${range} 天采集价走势，${start} 至 ${end}，${vals.length} 个采集点，区间最低 ${money(low)}（${lowDate}）。采集价为在售价，不代表成交价。`);
+  const W=1200,H=258,ml=58,mr=24,mt=18,mb=38;
+  const pad=Math.max(40,(Math.max(...vals)-low)*.12),min=low-pad,max=Math.max(...vals)+pad;
+  const x=i=>ml+i*((W-ml-mr)/(vals.length-1)),y=v=>mt+(max-v)/(max-min)*(H-mt-mb);
+  const pts=vals.map((v,i)=>[x(i),y(v)]);
+  const line=pts.map((p,i)=>`${i?'L':'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+  const area=`M${pts[0][0]} ${H-mb} L${pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' L')} L${pts[pts.length-1][0]} ${H-mb} Z`;
+  const grid=[0,1,2,3,4].map(i=>{const gy=mt+i*(H-mt-mb)/4,val=Math.round(max-(max-min)*i/4);return `<line x1="${ml}" y1="${gy}" x2="${W-mr}" y2="${gy}" class="chart-grid"/><text x="${ml-9}" y="${gy+3}" class="chart-label" text-anchor="end">¥${val.toLocaleString('zh-CN')}</text>`;}).join('');
+  const xLabels=[0,Math.round((vals.length-1)/4),Math.round((vals.length-1)/2),Math.round((vals.length-1)*3/4),vals.length-1].map(i=>{
+    const label=priceDate(range,range-vals.length+i).slice(5);
     return `<text x="${x(i)}" y="${H-14}" class="chart-label" text-anchor="middle">${label}</text>`;
   }).join('');
-  const psy = y(3300);
-  svg.innerHTML = `<defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".18"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs>
+  const psy=y(3300),lowAnchor=lowIndex>vals.length*.7?'end':'start',lowX=x(lowIndex)+(lowAnchor==='end'?-8:8);
+  svg.innerHTML=`<defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".18"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs>
     ${grid}
+    <line x1="${ml}" y1="${y(low)}" x2="${W-mr}" y2="${y(low)}" class="chart-hist"/>
     <line x1="${ml}" y1="${psy}" x2="${W-mr}" y2="${psy}" class="chart-psych"/>
     <text x="${W-mr}" y="${psy-7}" class="chart-label" text-anchor="end">心理价 ¥3,300</text>
     <path d="${area}" fill="url(#areaGrad)"/>
     <path d="${line}" class="chart-line"/>
-    ${pts.filter((_,i)=>i>0 && vals[i]<vals[i-1]).map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.7" class="chart-drop"/>`).join('')}
+    ${pts.filter((_,i)=>i>0&&vals[i]<vals[i-1]).map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.7" class="chart-drop"/>`).join('')}
     <line x1="${pts[pts.length-1][0]}" y1="${mt}" x2="${pts[pts.length-1][0]}" y2="${H-mb}" class="chart-now-line"/>
     <circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="10" class="chart-pulse"/>
-    <circle cx="${pts[pts.length-1][0]}" cy="${pts[pts.length-1][1]}" r="4.2" class="chart-now"/>
-    <g transform="translate(${pts[pts.length-1][0]-62},${pts[pts.length-1][1]-34})"><rect width="58" height="22" rx="6" class="chart-bubble"/><text x="29" y="14" text-anchor="middle" class="chart-bubble-text">¥3,280</text></g>
-    <line x1="${ml}" y1="${psy}" x2="${ml}" y2="${psy}" class="chart-hist"/>
-    <text x="${ml}" y="${y(3180)-6}" class="chart-label" text-anchor="start">最低 ¥3,180</text>
+    <circle cx="${pts[pts.length-1][0]}" cy="${pts[vals.length-1][1]}" r="4.2" class="chart-now"/>
+    <g transform="translate(${pts[pts.length-1][0]-62},${pts[pts.length-1][1]-34})"><rect width="58" height="22" rx="6" class="chart-bubble"/><text x="29" y="14" text-anchor="middle" class="chart-bubble-text">${money(vals[vals.length-1])}</text></g>
+    <text x="${lowX}" y="${y(low)-7}" class="chart-label" text-anchor="${lowAnchor}">区间最低 ${money(low)}</text>
     ${xLabels}`;
 }
 
@@ -1759,7 +1791,7 @@ $('#themeBtn')?.addEventListener('click', toggleTheme);
 $('#commandTrigger')?.addEventListener('click', openCmd);
 $('#chatInput')?.addEventListener('keydown', e => { if(e.key==='Enter') sendChat(); });
 $$('.suggestion').forEach(b => b.addEventListener('click', () => sendChat(b.dataset.q)));
-$$('.range-btn').forEach(b => b.addEventListener('click', () => { $$('.range-btn').forEach(x=>x.classList.remove('active')); b.classList.add('active'); state.range=Number(b.dataset.range); drawPriceChart(state.range); }));
+$$('.range-btn').forEach(b => b.addEventListener('click', () => { $$('.range-btn').forEach(x=>{x.classList.remove('active');x.setAttribute('aria-pressed','false');}); b.classList.add('active'); b.setAttribute('aria-pressed','true'); state.range=Number(b.dataset.range); drawPriceChart(state.range); }));
 
 /* ========== 初始化 ========== */
 const initialPage = new URLSearchParams(location.search).get('page');
