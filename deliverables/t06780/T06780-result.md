@@ -73,6 +73,6 @@ FR-24 要求免打扰期间的通知不只被计数，而要按小时/天合并�
 
 ## 本次回写
 
-- 独立提交：`185d757f3f94299fbaf2c1eaf36f80069be8d5b3`（19 files changed，1223 insertions，20 deletions）。
-- `mtask_link_git_commit {taskNo:T06780, commits:["185d757..."]}` 返回 `linked=1 skipped=0 resolved=1`。
+- 实现提交：`185d757f3f94299fbaf2c1eaf36f80069be8d5b3`（19 files changed，1223 insertions，20 deletions）。
+- `mtask_link_git_commit` 已关联实现提交与交付文档提交，返回 `linked=2 skipped=0 resolved=2`。
 - 已建立 T06780 执行会话并 `progress start`；本文件回传后执行 `progress done` 与 `done`（不传 verified，保持 false）。
