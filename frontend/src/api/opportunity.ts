@@ -48,6 +48,99 @@ export interface OpportunityView {
   updated_at: string
 }
 
+export interface OpportunityPricePoint {
+  at: string | null
+  price: number | null
+  source: string
+}
+
+export interface OpportunityPriceTrend {
+  window_days: number
+  sample_size: number
+  as_of: string
+  points: OpportunityPricePoint[]
+  min_price: number | null
+  max_price: number | null
+  avg_price: number | null
+  latest_price: number | null
+  change_pct: number | null
+  note: string
+}
+
+export interface OpportunityBenchmark {
+  sample_size: number
+  window_days: number
+  as_of: string
+  median_price: number | null
+  low_price: number | null
+  high_price: number | null
+  p25_price: number | null
+  p75_price: number | null
+  delta_pct: number | null
+  note: string
+}
+
+export interface OpportunitySeller {
+  id: string
+  nick?: string | null
+  credit_score?: number | null
+  register_days?: number
+  on_sale_count?: number
+  sold_count?: number
+  post_count_30d?: number
+  bad_review_count?: number
+  in_blacklist?: number
+  last_visited?: string | null
+}
+
+export interface OpportunityDimension {
+  key: 'professional' | 'credit' | 'dispute' | 'price'
+  label: string
+  score: number | null
+  weight: number
+  available: boolean
+  factors: string[]
+}
+
+export interface OpportunityRisk {
+  level: string
+  label: string
+  reasons: string[]
+  suggested_action: string
+}
+
+export interface OpportunityTrailEvent {
+  at: string | null
+  type: string
+  title: string
+  detail: string
+}
+
+export interface OpportunityPeer {
+  item_id: string
+  title: string
+  price: number
+  score: number
+  status: OpportunityStatus
+  status_label: string
+  thumb_url?: string | null
+  price_diff_pct: number | null
+}
+
+export interface OpportunityDetail extends OpportunityItem {
+  description: string
+  seller_id: string | null
+  images: string[]
+  seller: OpportunitySeller | null
+  seller_dimensions: OpportunityDimension[]
+  price_trend: OpportunityPriceTrend
+  benchmark: OpportunityBenchmark
+  risk: OpportunityRisk
+  decision_trail: OpportunityTrailEvent[]
+  similar: OpportunityPeer[]
+  generated_at: string
+}
+
 export interface OpportunityQueue {
   items: OpportunityItem[]
   total: number
@@ -99,6 +192,10 @@ export const opportunityApi = {
       `/api/opportunities/${encodeURIComponent(itemId)}/status`,
       { status, note },
     ).then((r) => r.data),
+
+  detail: (itemId: string) =>
+    client.get<OpportunityDetail>(`/api/opportunities/${encodeURIComponent(itemId)}/detail`)
+      .then((r) => r.data),
 
   listViews: () =>
     client.get<{ views: OpportunityView[] }>('/api/opportunities/views').then((r) => r.data.views),

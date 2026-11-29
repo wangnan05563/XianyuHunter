@@ -5,6 +5,7 @@ import { opportunityApi, type OpportunityItem, type OpportunityQueue, type Oppor
 import { taskApi } from '../../api/task'
 import type { TaskOption } from '../../api/types'
 import { DsButton, DsCard, DsEmptyState, DsStatus, DsTable } from '../../design-system'
+import OpportunityDetailDrawer from './OpportunityDetailDrawer'
 import './OpportunitiesPage.css'
 
 const STATUS_OPTIONS: Array<{ value: OpportunityStatus | ''; label: string }> = [
@@ -38,25 +39,36 @@ function money(value: number | null | undefined): string {
   return `¥${value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-function OpportunityActions({ item, onChange }: {
+function OpportunityActions({ item, onChange, onOpenDetail }: {
   readonly item: OpportunityItem
   readonly onChange: (item: OpportunityItem, status: 'pending' | 'observing') => void
+  readonly onOpenDetail: (item: OpportunityItem) => void
 }) {
+  const detailButton = (
+    <DsButton size="small" onClick={() => onOpenDetail(item)}>查看证据</DsButton>
+  )
   if (item.status === 'pending') {
     return (
-      <DsButton size="small" onClick={() => onChange(item, 'observing')}>
-        加入观察
-      </DsButton>
+      <div className="opp-actions">
+        {detailButton}
+        <DsButton size="small" onClick={() => onChange(item, 'observing')}>加入观察</DsButton>
+      </div>
     )
   }
   if (item.status === 'observing') {
     return (
-      <DsButton size="small" type="primary" ghost onClick={() => onChange(item, 'pending')}>
-        恢复待决策
-      </DsButton>
+      <div className="opp-actions">
+        {detailButton}
+        <DsButton size="small" type="primary" ghost onClick={() => onChange(item, 'pending')}>恢复待决策</DsButton>
+      </div>
     )
   }
-  return <span className="opp-actions-hint">{item.status_reason}</span>
+  return (
+    <div className="opp-actions">
+      {detailButton}
+      <span className="opp-actions-hint">{item.status_reason}</span>
+    </div>
+  )
 }
 
 export default function OpportunitiesPage() {
@@ -73,6 +85,7 @@ export default function OpportunitiesPage() {
   const [qInput, setQInput] = useState('')
   const [q, setQ] = useState('')
   const [selectedView, setSelectedView] = useState<string>('')
+  const [detailItemId, setDetailItemId] = useState<string | null>(null)
   const [tasks, setTasks] = useState<TaskOption[]>([])
   const [saveOpen, setSaveOpen] = useState(false)
   const [saveName, setSaveName] = useState('')
@@ -246,7 +259,11 @@ export default function OpportunitiesPage() {
       title: '操作',
       key: 'actions',
       render: (_: unknown, item: OpportunityItem) => (
-        <OpportunityActions item={item} onChange={handleStatusChange} />
+        <OpportunityActions
+          item={item}
+          onChange={handleStatusChange}
+          onOpenDetail={(target) => setDetailItemId(target.item_id)}
+        />
       ),
     },
   ]
@@ -362,13 +379,24 @@ export default function OpportunitiesPage() {
                 <p className="opp-reason">{item.status_reason}</p>
                 <footer className="opp-card__footer">
                   <span>首见 {item.first_seen ? new Date(item.first_seen).toLocaleDateString('zh-CN') : '—'}</span>
-                  <OpportunityActions item={item} onChange={handleStatusChange} />
+                  <OpportunityActions
+                    item={item}
+                    onChange={handleStatusChange}
+                    onOpenDetail={(target) => setDetailItemId(target.item_id)}
+                  />
                 </footer>
               </article>
             ))}
           </div>
         )}
       </DsCard>
+
+      <OpportunityDetailDrawer
+        itemId={detailItemId}
+        open={Boolean(detailItemId)}
+        onClose={() => setDetailItemId(null)}
+        onSelectItem={(nextItemId) => setDetailItemId(nextItemId)}
+      />
 
       <Modal
         title="保存机会视图"

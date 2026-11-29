@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import json
 import tempfile
 from datetime import timedelta
 from pathlib import Path
@@ -18,7 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from xianyu_hunter.config import Settings
-from xianyu_hunter.infra.db_models import _utcnow
+from xianyu_hunter.infra.db_models import PriceHistoryRow, _utcnow
 from xianyu_hunter.infra.repository import Repository
 from xianyu_hunter.web.app import app
 from xianyu_hunter.web.deps import get_container
@@ -82,20 +83,24 @@ def _seed_task(repo: Repository, max_price: float = 200.0, user_id: str = "defau
 
 
 def _seed_item(repo: Repository, item_id: str, *, price: float, first_seen=None, is_sold: int = 0,
-               title: str = "", user_id: str = "default", task_id: str = "t1") -> None:
+               title: str = "", user_id: str = "default", task_id: str = "t1",
+               seller_id: str | None = None) -> None:
     repo.upsert_item({
         "id": item_id, "task_id": task_id, "title": title or f"商品-{item_id}", "price": price,
         "first_seen": first_seen or _now(), "last_seen": first_seen or _now(),
         "is_sold": is_sold, "user_id": user_id,
         "want_cnt": 5, "view_cnt": 100,
+        **({"seller_id": seller_id} if seller_id else {}),
     })
 
 
 def _seed_eval(repo: Repository, item_id: str, *, risk_level: str, score: int, created_at=None,
-               user_id: str = "default") -> None:
+               user_id: str = "default", dimension_scores: dict | None = None) -> None:
     repo.save_evaluation({
         "item_id": item_id, "score": score, "risk_level": risk_level,
         "created_at": created_at or _now(), "user_id": user_id,
+        **({"dimension_scores": json.dumps(dimension_scores, ensure_ascii=False)}
+           if dimension_scores is not None else {}),
     })
 
 
@@ -241,3 +246,79 @@ def test_saved_view_name_conflict_overwrites(client: TestClient, tmp_repo: Repos
 def test_unknown_status_and_sort_rejected(client: TestClient) -> None:
     assert client.get("/api/opportunities?status=nope", headers=_auth_headers()).status_code == 400
     assert client.get("/api/opportunities?sort=nope", headers=_auth_headers()).status_code == 400
+
+
+def _seed_detail(repo: Repository) -> None:
+    _seed_task(repo, max_price=200.0)
+    repo.upsert_seller({
+        "id": "s1", "nick": "老卖家", "credit_score": 720, "register_days": 1800,
+        "on_sale_count": 3, "sold_count": 42, "post_count_30d": 2,
+        "bad_review_count": 0, "in_blacklist": 0,
+    })
+    _seed_item(repo, "i_pending", price=100.0, seller_id="s1")
+    _seed_eval(
+        repo, "i_pending", risk_level="low", score=90,
+        dimension_scores={"professional": 85, "credit": 90, "dispute": 80, "price": 95},
+    )
+    for item_id, price in (("i_peer_a", 110.0), ("i_peer_b", 130.0)):
+        _seed_item(repo, item_id, price=price, seller_id="s1")
+        _seed_eval(repo, item_id, risk_level="low", score=80)
+    _seed_item(repo, "i_high", price=70.0, seller_id="s1")
+    _seed_eval(repo, "i_high", risk_level="high", score=20)
+    with repo.engine.begin() as conn:
+        conn.execute(PriceHistoryRow.__table__.insert().values([
+            {"item_id": "i_pending", "price": 120.0, "source": "collect",
+             "captured_at": _now() - timedelta(days=3), "user_id": "default"},
+            {"item_id": "i_pending", "price": 110.0, "source": "collect",
+             "captured_at": _now() - timedelta(days=2), "user_id": "default"},
+            {"item_id": "i_pending", "price": 100.0, "source": "collect",
+             "captured_at": _now() - timedelta(days=1), "user_id": "default"},
+        ]))
+
+
+def test_opportunity_detail_aggregates_evidence(client: TestClient, tmp_repo: Repository) -> None:
+    _seed_detail(tmp_repo)
+    resp = client.get("/api/opportunities/i_pending/detail", headers=_auth_headers())
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+
+    assert data["item_id"] == "i_pending"
+    assert data["status"] == "pending"
+    assert data["price"] == 100.0
+    assert data["price_trend"]["sample_size"] == 3
+    assert data["price_trend"]["min_price"] == 100.0
+    assert data["price_trend"]["max_price"] == 120.0
+    assert data["price_trend"]["latest_price"] == 100.0
+    assert data["price_trend"]["points"][-1]["at"]
+    assert data["benchmark"]["sample_size"] == 2
+    assert data["benchmark"]["median_price"] == 120.0
+    assert data["benchmark"]["delta_pct"] == -16.7
+    assert data["benchmark"]["as_of"]
+
+    dimensions = data["seller_dimensions"]
+    assert [d["key"] for d in dimensions] == ["professional", "credit", "dispute", "price"]
+    assert [d["score"] for d in dimensions] == [85, 90, 80, 95]
+    assert all(d["factors"] for d in dimensions)
+    assert data["risk"]["level"] == "low"
+    assert "批量决策" in data["risk"]["suggested_action"]
+    assert data["decision_trail"]
+    assert all(event["at"] for event in data["decision_trail"])
+
+    assert data["similar"]
+    assert {peer["item_id"] for peer in data["similar"]} == {"i_peer_a", "i_peer_b"}
+    assert all(peer["price_diff_pct"] is not None for peer in data["similar"])
+
+
+def test_opportunity_detail_high_risk_and_user_isolation(client: TestClient, tmp_repo: Repository) -> None:
+    _seed_detail(tmp_repo)
+    high = client.get("/api/opportunities/i_high/detail", headers=_auth_headers())
+    assert high.status_code == 200, high.text
+    high_data = high.json()
+    assert high_data["status"] == "needs_review"
+    assert high_data["risk"]["level"] == "high"
+    assert high_data["risk"]["suggested_action"]
+
+    _seed_item(tmp_repo, "i_other_detail", price=10.0, user_id="other", task_id="t_other")
+    _seed_eval(tmp_repo, "i_other_detail", risk_level="low", score=99, user_id="other")
+    assert client.get("/api/opportunities/i_other_detail/detail", headers=_auth_headers()).status_code == 404
+    assert client.get("/api/opportunities/no_such_item/detail", headers=_auth_headers()).status_code == 404

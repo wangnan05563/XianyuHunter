@@ -11,6 +11,7 @@ vi.mock('../../../api/opportunity', () => ({
   opportunityApi: {
     list: vi.fn(),
     updateStatus: vi.fn(),
+    detail: vi.fn(),
     saveView: vi.fn(),
     deleteView: vi.fn(),
   },
@@ -54,6 +55,60 @@ const QUEUE = {
   generated_at: '2026-11-29T00:00:00',
 }
 
+const DETAIL = {
+  ...QUEUE.items[0],
+  description: '国行整机，电池循环 30 次。',
+  seller_id: 's1',
+  images: [],
+  seller: { id: 's1', nick: '老卖家', credit_score: 720, register_days: 1800, in_blacklist: 0 },
+  price_trend: {
+    window_days: 30,
+    sample_size: 2,
+    as_of: '2026-11-29T00:00:00',
+    points: [
+      { at: '2026-11-27T00:00:00', price: 9500, source: 'collect' },
+      { at: '2026-11-29T00:00:00', price: 9000, source: 'collect' },
+    ],
+    min_price: 9000,
+    max_price: 9500,
+    avg_price: 9250,
+    latest_price: 9000,
+    change_pct: -5.3,
+    note: '近 30 天 2 个快照',
+  },
+  benchmark: {
+    window_days: 30,
+    sample_size: 4,
+    as_of: '2026-11-29T00:00:00',
+    median_price: 9200,
+    low_price: 8800,
+    high_price: 9600,
+    p25_price: 9000,
+    p75_price: 9400,
+    delta_pct: -2.2,
+    note: '同任务近 30 天 4 个样本',
+  },
+  seller_dimensions: [
+    { key: 'professional', label: '专业度', score: 85, weight: 30, available: true, factors: ['在售 3 件', '30 天发布 2 条'] },
+    { key: 'credit', label: '信用', score: 90, weight: 30, available: true, factors: ['信用分 720'] },
+    { key: 'dispute', label: '纠纷', score: 80, weight: 25, available: true, factors: ['差评 0 条'] },
+    { key: 'price', label: '价格', score: 95, weight: 15, available: true, factors: ['当前价 9000 元'] },
+  ],
+  risk: {
+    level: 'low',
+    label: '低风险',
+    reasons: ['四维评分与价格均达到机会阈值'],
+    suggested_action: '可进入批量决策；出手前核对卖家最近评价与发货地',
+  },
+  decision_trail: [
+    { at: '2026-11-28T00:00:00', type: 'discovered', title: '进入采集池', detail: '任务首次发现' },
+  ],
+  similar: [
+    { item_id: 'i2', title: 'MacBook Pro 13', price: 8800, score: 80, status: 'pending', status_label: '待决策', price_diff_pct: -2.2 },
+  ],
+  generated_at: '2026-11-29T00:00:00',
+}
+
 function renderPage() {
   return render(
     <AntdApp>
@@ -64,7 +119,7 @@ function renderPage() {
   )
 }
 
-describe('机会中心（T06774）', () => {
+describe('机会中心（T06774-T06775）', () => {
   beforeEach(() => {
     vi.mocked(opportunityApi.list).mockReset().mockResolvedValue(QUEUE as never)
     vi.mocked(opportunityApi.updateStatus).mockReset().mockResolvedValue({
@@ -72,6 +127,7 @@ describe('机会中心（T06774）', () => {
     })
     vi.mocked(opportunityApi.saveView).mockReset()
     vi.mocked(opportunityApi.deleteView).mockReset()
+    vi.mocked(opportunityApi.detail).mockReset().mockResolvedValue(DETAIL as never)
     vi.mocked(taskApi.options).mockReset().mockResolvedValue({ items: [{ id: 't1', name: 'Mac 采集', keyword: 'mac' }], count: 1 })
   })
 
@@ -110,5 +166,23 @@ describe('机会中心（T06774）', () => {
     await userEvent.type(screen.getByPlaceholderText('例如：只看待决策高可省'), '高可省')
     await userEvent.click(screen.getByRole('button', { name: /^保\s*存$/ }))
     await waitFor(() => expect(opportunityApi.saveView).toHaveBeenCalledWith('高可省', expect.objectContaining({ status: 'pending' })))
+  })
+
+  it('查看证据打开抽屉，展示价格样本、卖家维度与风险建议', async () => {
+    renderPage()
+    await screen.findByText('MacBook Pro 14')
+    await userEvent.click(screen.getByRole('button', { name: '查看证据' }))
+
+    expect(await screen.findByText('价格走势')).toBeInTheDocument()
+    expect(opportunityApi.detail).toHaveBeenCalledWith('i1')
+    expect(screen.getByText(/近 30 天 · 2 个快照/)).toBeInTheDocument()
+    expect(screen.getByText(/近 30 天 · 4 个在售样本/)).toBeInTheDocument()
+    expect(screen.getByText('卖家四维评分')).toBeInTheDocument()
+    expect(screen.getByText(/可进入批量决策/)).toBeInTheDocument()
+    expect(screen.getByText('决策轨迹')).toBeInTheDocument()
+    expect(screen.getByText('类似商品')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByText('专业度'))
+    expect(screen.getByText('在售 3 件')).toBeInTheDocument()
   })
 })

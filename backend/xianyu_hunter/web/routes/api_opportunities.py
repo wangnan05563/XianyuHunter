@@ -2,6 +2,7 @@
 
 端点：
 - GET    /api/opportunities                 机会队列（筛选/排序/分页/保存视图）
+- GET    /api/opportunities/{item_id}/detail 机会详情（价格/基准/卖家/风险/轨迹/同类）
 - PATCH  /api/opportunities/{item_id}/status 人工状态（待决策/观察）
 - GET    /api/opportunities/views            保存视图列表
 - POST   /api/opportunities/views            保存/覆盖视图
@@ -21,7 +22,8 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
+from statistics import median
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -34,6 +36,8 @@ from sqlalchemy import text as sa_text
 from xianyu_hunter.container import Container
 from xianyu_hunter.domain.order import OrderStatus
 from xianyu_hunter.infra.db_models import (
+    EvaluationRow,
+    OrderRow,
     OpportunityStateRow,
     OpportunityViewRow,
     _utcnow,
@@ -71,6 +75,34 @@ _MISSED_AFTER_DAYS = 30
 # 评分低于 70 不直接给「批准」，先进入需核验，避免低可信度机会被批量批准
 _REVIEW_SCORE_THRESHOLD = 70
 
+_RISK_LABELS = {
+    "low": "低风险",
+    "medium": "中风险",
+    "high": "高风险",
+    "extreme": "极高风险",
+    "unknown": "数据不足",
+}
+_RISK_ACTIONS = {
+    "low": "可进入批量决策；出手前核对卖家最近评价与发货地",
+    "medium": "先核验卖家近 30 天在售与差评，再决定是否出价",
+    "high": "建议暂不交易；先索取更多实拍与维修记录，必要时拉黑",
+    "extreme": "建议立即放弃这笔交易，并拉黑/举报该卖家",
+    "unknown": "数据不足，先补采卖家主页与商品详情再评估",
+}
+_DIMENSION_META = (
+    ("professional", "专业度", 30),
+    ("credit", "信用", 30),
+    ("dispute", "纠纷", 25),
+    ("price", "价格", 15),
+)
+_ORDER_STATUS_LABELS = {
+    "pending_pay": "待付款",
+    "takeover_pending": "待接管",
+    "succeeded": "已成功",
+    "failed": "失败",
+    "cancelled": "已取消",
+}
+
 
 class OpportunityStatusUpdate(BaseModel):
     status: Literal["pending", "observing"]
@@ -88,7 +120,8 @@ def _resolve_user_id(request: Request) -> str:
 
 def _latest_eval_sql() -> str:
     return """
-        SELECT e.item_id, e.score, e.risk_level, e.created_at AS evaluated_at
+        SELECT e.item_id, e.score, e.risk_level, e.created_at AS evaluated_at,
+               e.dimension_scores, e.reject_reasons
         FROM evaluations e
         WHERE e.user_id = :uid
           AND e.id = (
@@ -134,6 +167,49 @@ _QUEUE_SQL = f"""
     LEFT JOIN opportunity_states s ON s.item_id = i.id AND s.user_id = :uid
     WHERE i.user_id = :uid
       AND l.risk_level = 'low'
+"""
+
+_DETAIL_SQL = f"""
+    WITH latest AS ({_latest_eval_sql()})
+    SELECT
+        i.id AS item_id,
+        i.title,
+        i.price,
+        i.thumb_url,
+        i.image_urls,
+        i.description,
+        i.region,
+        i.want_cnt,
+        i.view_cnt,
+        i.first_seen,
+        i.last_seen,
+        i.sold_detected_at,
+        i.is_sold,
+        i.task_id,
+        i.seller_id,
+        t.name AS task_name,
+        t.max_price,
+        l.score,
+        l.risk_level,
+        l.dimension_scores,
+        l.reject_reasons,
+        l.evaluated_at,
+        s.status AS override_status,
+        s.note AS override_note,
+        s.updated_at AS override_updated_at,
+        CASE WHEN EXISTS (
+            SELECT 1 FROM orders o
+            WHERE o.item_id = i.id
+              AND o.user_id = :uid
+              AND o.type = 'real'
+              AND o.status IN (:pending_pay, :takeover_pending, :succeeded)
+        ) THEN 1 ELSE 0 END AS has_active_order
+    FROM items i
+    JOIN latest l ON l.item_id = i.id
+    LEFT JOIN tasks t ON t.id = i.task_id AND t.user_id = :uid
+    LEFT JOIN opportunity_states s ON s.item_id = i.id AND s.user_id = :uid
+    WHERE i.user_id = :uid AND i.id = :item_id
+    LIMIT 1
 """
 
 
@@ -291,6 +367,344 @@ def _get_view(container: Container, user_id: str, view_id: str) -> dict[str, Any
     except json.JSONDecodeError:
         filters = {}
     return {"id": row["id"], "name": row["name"], "filters": filters, "updated_at": row["updated_at"]}
+
+
+def _iso_time(value: Any) -> str | None:
+    parsed = _as_naive_utc(value)
+    if parsed is not None:
+        return parsed.isoformat(timespec="seconds")
+    return str(value) if value else None
+
+
+def _money(value: Any) -> float | None:
+    if value is None:
+        return None
+    try:
+        return round(float(value), 2)
+    except (TypeError, ValueError):
+        return None
+
+
+def _pct(value: float | None) -> float | None:
+    return round(value, 1) if value is not None else None
+
+
+def _percentile(sorted_values: list[float], ratio: float) -> float:
+    if not sorted_values:
+        return 0.0
+    if len(sorted_values) == 1:
+        return sorted_values[0]
+    position = (len(sorted_values) - 1) * ratio
+    lower = int(position)
+    upper = min(lower + 1, len(sorted_values) - 1)
+    weight = position - lower
+    return sorted_values[lower] * (1 - weight) + sorted_values[upper] * weight
+
+
+def _price_benchmark(
+    container: Container, user_id: str, item: dict[str, Any], now: datetime
+) -> dict[str, Any]:
+    """同任务近 30 天在售样本的价格基准，样本量与窗口时间一并返回。"""
+    task_id = item.get("task_id")
+    cutoff = now - timedelta(days=30)
+    peers = [
+        row for row in _query_rows(container, user_id)
+        if row.get("task_id") == task_id
+        and row.get("item_id") != item.get("item_id")
+        and (_as_naive_utc(row.get("last_seen")) or now) >= cutoff
+    ]
+    prices = sorted(
+        p for p in (_money(row.get("price")) for row in peers)
+        if p is not None and p > 0
+    )
+    current = _money(item.get("price"))
+    if not prices or current is None:
+        return {
+            "sample_size": len(prices),
+            "window_days": 30,
+            "as_of": now.isoformat(timespec="seconds"),
+            "median_price": None,
+            "low_price": None,
+            "high_price": None,
+            "p25_price": None,
+            "p75_price": None,
+            "delta_pct": None,
+            "note": "同款近 30 天在售样本不足，暂不形成价格结论",
+        }
+    median_price = round(median(prices), 2)
+    delta_pct = round((current - median_price) / median_price * 100.0, 1) if median_price else None
+    return {
+        "sample_size": len(prices),
+        "window_days": 30,
+        "as_of": now.isoformat(timespec="seconds"),
+        "median_price": median_price,
+        "low_price": round(prices[0], 2),
+        "high_price": round(prices[-1], 2),
+        "p25_price": round(_percentile(prices, 0.25), 2),
+        "p75_price": round(_percentile(prices, 0.75), 2),
+        "delta_pct": delta_pct,
+        "note": (
+            f"同任务近 30 天 {len(prices)} 个在售样本的中位价 "
+            f"{median_price:.2f} 元，当前价{'低' if (delta_pct or 0) < 0 else '高'} "
+            f"{abs(delta_pct or 0):.1f}%"
+        ),
+    }
+
+
+def _price_trend(container: Container, user_id: str, item: dict[str, Any], now: datetime) -> dict[str, Any]:
+    history = container.repo.list_price_history(item["item_id"], days=30, user_id=user_id)
+    points = [
+        {
+            "at": _iso_time(row.get("captured_at")),
+            "price": _money(row.get("price")),
+            "source": row.get("source") or "collect",
+        }
+        for row in history
+        if _money(row.get("price")) is not None
+    ]
+    if not points:
+        fallback_at = _iso_time(item.get("last_seen")) or now.isoformat(timespec="seconds")
+        points = [{
+            "at": fallback_at,
+            "price": _money(item.get("price")),
+            "source": "item",
+        }]
+    prices = [point["price"] for point in points if point["price"] is not None]
+    first_price = prices[0] if prices else None
+    last_price = prices[-1] if prices else None
+    change_pct = (
+        round((last_price - first_price) / first_price * 100.0, 1)
+        if first_price and last_price is not None else None
+    )
+    return {
+        "window_days": 30,
+        "sample_size": len(points),
+        "as_of": now.isoformat(timespec="seconds"),
+        "points": points,
+        "min_price": round(min(prices), 2) if prices else None,
+        "max_price": round(max(prices), 2) if prices else None,
+        "avg_price": round(sum(prices) / len(prices), 2) if prices else None,
+        "latest_price": round(last_price, 2) if last_price is not None else None,
+        "change_pct": change_pct,
+        "note": (
+            f"近 30 天 {len(points)} 个快照，最低 {min(prices):.2f} 元、最高 {max(prices):.2f} 元"
+            if prices else "尚无价格快照"
+        ),
+    }
+
+
+def _seller_dimensions(item: dict[str, Any], seller: dict[str, Any] | None, scores: dict[str, int]) -> list[dict[str, Any]]:
+    seller = seller or {}
+    current = _money(item.get("price"))
+    target = _money(item.get("max_price"))
+    factors: dict[str, list[str]] = {
+        "professional": [
+            f"在售 {seller.get('on_sale_count') or 0} 件",
+            f"30 天发布 {seller.get('post_count_30d') or 0} 条",
+            f"已售 {seller.get('sold_count') or 0} 件",
+        ],
+        "credit": [
+            f"信用分 {seller.get('credit_score') if seller.get('credit_score') is not None else '未知'}",
+            f"注册 {seller.get('register_days') or 0} 天",
+        ],
+        "dispute": [
+            f"差评 {seller.get('bad_review_count') or 0} 条",
+            f"黑名单 {'是' if seller.get('in_blacklist') else '否'}",
+        ],
+        "price": [
+            f"当前价 {current:.2f} 元" if current is not None else "当前价未知",
+            f"目标价 {target:.2f} 元" if target is not None else "未设目标价",
+        ],
+    }
+    if current is not None and target is not None and target > 0:
+        gap = (current - target) / target * 100.0
+        factors["price"].append(f"{'低于' if gap < 0 else '高于'}目标价 {abs(gap):.1f}%")
+    rows = []
+    for key, label, weight in _DIMENSION_META:
+        score = scores.get(key)
+        rows.append({
+            "key": key,
+            "label": label,
+            "score": int(score) if isinstance(score, (int, float)) else None,
+            "weight": weight,
+            "factors": factors[key],
+            "available": score is not None,
+        })
+    return rows
+
+
+def _risk_block(item: dict[str, Any], seller: dict[str, Any] | None) -> dict[str, Any]:
+    level = item.get("risk_level") or "unknown"
+    reasons = item.get("reject_reasons") or []
+    if isinstance(reasons, str):
+        try:
+            reasons = json.loads(reasons)
+        except json.JSONDecodeError:
+            reasons = [reasons]
+    if not isinstance(reasons, list):
+        reasons = [str(reasons)]
+    if level == "low" and not reasons:
+        reasons = ["四维评分与价格均达到机会阈值"]
+    if seller and seller.get("in_blacklist"):
+        level = "extreme" if level in ("low", "medium", "unknown") else level
+        reasons = [*reasons, "卖家在本地黑名单中"]
+    return {
+        "level": level,
+        "label": _RISK_LABELS.get(level, level),
+        "reasons": reasons,
+        "suggested_action": _RISK_ACTIONS.get(level, _RISK_ACTIONS["unknown"]),
+    }
+
+
+def _decision_trail(
+    container: Container, user_id: str, item: dict[str, Any], now: datetime
+) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    first_seen = _iso_time(item.get("first_seen"))
+    if first_seen:
+        events.append({
+            "at": first_seen,
+            "type": "discovered",
+            "title": "进入采集池",
+            "detail": f"任务「{item.get('task_name') or '未关联任务'}」首次发现",
+        })
+    with container.repo.engine.connect() as conn:
+        evals = conn.execute(
+            select(EvaluationRow.id, EvaluationRow.score, EvaluationRow.risk_level, EvaluationRow.created_at)
+            .where(EvaluationRow.user_id == user_id, EvaluationRow.item_id == item["item_id"])
+            .order_by(EvaluationRow.created_at.desc(), EvaluationRow.id.desc())
+            .limit(4)
+        ).mappings().all()
+    for ev in reversed(evals):
+        events.append({
+            "at": _iso_time(ev["created_at"]),
+            "type": "evaluation",
+            "title": f"评估 {int(ev['score'] or 0)} 分",
+            "detail": f"风险等级：{_RISK_LABELS.get(ev['risk_level'], ev['risk_level'] or '未知')}",
+        })
+    if item.get("override_status"):
+        events.append({
+            "at": _iso_time(item.get("override_updated_at")) or first_seen,
+            "type": "status",
+            "title": f"人工标记：{_STATUS_LABELS.get(item['override_status'], item['override_status'])}",
+            "detail": item.get("override_note") or "无备注",
+        })
+    with container.repo.engine.connect() as conn:
+        orders = conn.execute(
+            select(OrderRow.id, OrderRow.status, OrderRow.price, OrderRow.type, OrderRow.created_at)
+            .where(OrderRow.user_id == user_id, OrderRow.item_id == item["item_id"])
+            .order_by(OrderRow.created_at.desc())
+            .limit(4)
+        ).mappings().all()
+    for order in reversed(orders):
+        kind = "演练" if order["type"] == "dry_run" else "真实"
+        events.append({
+            "at": _iso_time(order["created_at"]),
+            "type": "order",
+            "title": f"{kind}订单 {_ORDER_STATUS_LABELS.get(order['status'], order['status'])}",
+            "detail": f"成交价 {_money(order['price']) or 0:.2f} 元 · 订单 {order['id']}",
+        })
+    if item.get("is_sold"):
+        events.append({
+            "at": _iso_time(item.get("sold_detected_at")) or _iso_time(item.get("last_seen")) or now.isoformat(timespec="seconds"),
+            "type": "sold",
+            "title": "商品已售出",
+            "detail": "后续不可再执行，仅保留复盘价值",
+        })
+    events.sort(key=lambda event: event["at"] or "")
+    return events
+
+
+def _similar_items(
+    container: Container, user_id: str, item: dict[str, Any], now: datetime
+) -> list[dict[str, Any]]:
+    current = _money(item.get("price"))
+    peers = [
+        row for row in _query_rows(container, user_id)
+        if row.get("task_id") == item.get("task_id") and row.get("item_id") != item.get("item_id")
+    ]
+    result = []
+    for row in peers:
+        projected = _project(row, now)
+        peer_price = projected["price"]
+        diff = round((peer_price - current) / current * 100.0, 1) if current else None
+        result.append({
+            "item_id": projected["item_id"],
+            "title": projected["title"],
+            "price": peer_price,
+            "score": projected["score"],
+            "status": projected["status"],
+            "status_label": projected["status_label"],
+            "thumb_url": projected.get("thumb_url"),
+            "price_diff_pct": diff,
+        })
+    result.sort(key=lambda peer: abs(peer["price_diff_pct"] or 9999))
+    return result[:6]
+
+
+@router.get("/{item_id}/detail")
+def get_opportunity_detail(
+    item_id: str,
+    request: Request,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """机会详情聚合：一次返回价格、基准、卖家、风险、轨迹与同类样本。"""
+    user_id = _resolve_user_id(request)
+    with container.repo.engine.connect() as conn:
+        row = conn.execute(sa_text(_DETAIL_SQL), {
+            "uid": user_id,
+            "item_id": item_id,
+            **_ACTIVE_ORDER_PARAMS,
+        }).mappings().first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="机会不存在或尚未完成评估")
+    item = dict(row)
+    now = _utcnow().replace(tzinfo=None)
+    seller = container.repo.get_seller(item["seller_id"]) if item.get("seller_id") else None
+    if seller:
+        seller = {
+            key: value for key, value in seller.items()
+            if key in {
+                "id", "nick", "credit_score", "register_days", "on_sale_count", "sold_count",
+                "post_count_30d", "bad_review_count", "in_blacklist", "last_visited",
+            }
+        }
+        seller["last_visited"] = _iso_time(seller.get("last_visited"))
+    risk = _risk_block(item, seller)
+    projected = _project(item, now)
+    if risk["level"] != "low" and projected["status"] in ("pending", "observing", "needs_review"):
+        projected["status"] = "needs_review"
+        projected["status_label"] = _STATUS_LABELS["needs_review"]
+        projected["status_reason"] = f"最新评估为 {risk['label']}，未进入机会队列"
+    dimension_scores = item.get("dimension_scores") or {}
+    if isinstance(dimension_scores, str):
+        try:
+            dimension_scores = json.loads(dimension_scores)
+        except json.JSONDecodeError:
+            dimension_scores = {}
+    if not isinstance(dimension_scores, dict):
+        dimension_scores = {}
+    images: list[str] = []
+    try:
+        parsed_images = json.loads(item.get("image_urls") or "[]")
+        if isinstance(parsed_images, list):
+            images = [str(url) for url in parsed_images if url]
+    except (json.JSONDecodeError, TypeError):
+        images = []
+    return {
+        **projected,
+        "description": item.get("description") or "",
+        "seller_id": item.get("seller_id"),
+        "images": images,
+        "seller": seller,
+        "seller_dimensions": _seller_dimensions(item, seller, dimension_scores),
+        "price_trend": _price_trend(container, user_id, item, now),
+        "benchmark": _price_benchmark(container, user_id, item, now),
+        "risk": risk,
+        "decision_trail": _decision_trail(container, user_id, item, now),
+        "similar": _similar_items(container, user_id, item, now),
+        "generated_at": now.isoformat(timespec="seconds"),
+    }
 
 
 @router.get("")
