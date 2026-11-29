@@ -16,6 +16,8 @@ const TaskList = lazyRetry(() => import('./pages/Tasks/TaskList'))
 const TaskEditor = lazyRetry(() => import('./pages/Tasks/TaskEditor'))
 const TaskDetail = lazyRetry(() => import('./pages/Tasks/TaskDetail'))
 const ItemList = lazyRetry(() => import('./pages/Items/ItemList'))
+// 四期机会中心：统一机会队列（排序可解释、状态流、保存视图）
+const OpportunitiesPage = lazyRetry(() => import('./pages/Opportunities/OpportunitiesPage'))
 const Orders = lazyRetry(() => import('./pages/Orders/Orders'))
 const Evaluations = lazyRetry(() => import('./pages/Evaluations/index'))
 const Timeline = lazyRetry(() => import('./pages/Timeline'))
@@ -101,7 +103,7 @@ export default function App() {
             <Route index element={<LazyRoute><Dashboard /></LazyRoute>} />
             <Route path="overview" element={<Navigate to="/" replace />} />
             <Route path="dashboard" element={<Navigate to="/" replace />} />
-            <Route path="opportunities" element={<LazyRoute><ItemList /></LazyRoute>} />
+            <Route path="opportunities" element={<LazyRoute><OpportunitiesPage /></LazyRoute>} />
             <Route path="price" element={<LazyRoute><PriceDashboard /></LazyRoute>} />
             <Route path="accounts" element={<LazyRoute><AntiCrawl /></LazyRoute>} />
             <Route path="inbox" element={<LazyRoute><Notifications /></LazyRoute>} />

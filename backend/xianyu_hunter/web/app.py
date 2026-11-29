@@ -51,6 +51,7 @@ from xianyu_hunter.web.routes import (
     api_menu,  # 菜单配置：用户级菜单可见性/排序（/api/menu）
     api_notifications,
     api_notifier,
+    api_opportunities,  # opportunities：统一机会队列（FR-02）
     api_orders,
     api_param_calculator,  # 参数计算器：任务/配置参数校验与建议
     api_prompts,
@@ -590,6 +591,7 @@ def create_app() -> FastAPI:
         (api_about, "router"),               # about：版本信息 + 检查更新
         (api_anticrawl, "router"),           # anticrawl：反爬登录管理
         (api_notifications, "router"),       # notifications：通知中心
+        (api_opportunities, "router"),        # opportunities：统一机会队列
         (api_items, "router"),               # items：商品数据
         (api_ai, "router"),                  # ai：自然语言建任务
         (api_ai_deep, "router"),             # ai-deep：深度多模态分析

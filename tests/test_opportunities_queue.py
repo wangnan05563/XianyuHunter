@@ -1,0 +1,243 @@
+"""统一机会队列 API 契约测试（FR-02）
+
+覆盖：
+1. 只投影最新 low 评估，同商品不重复；
+2. 状态优先级：执行订单 > 已售/过期 > 观察 > 评分/价格不达标 > 待决策；
+3. 排序可解释，rank_score = 可省 × 可信度 × 新鲜度；
+4. 状态变更后 GET 立即反映；
+5. 保存视图可创建、列表、套用、删除；
+6. 用户隔离。
+"""
+from __future__ import annotations
+
+import tempfile
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from xianyu_hunter.config import Settings
+from xianyu_hunter.infra.db_models import _utcnow
+from xianyu_hunter.infra.repository import Repository
+from xianyu_hunter.web.app import app
+from xianyu_hunter.web.deps import get_container
+
+_TEST_TOKEN = "test-token-opportunities"
+
+
+@pytest.fixture
+def tmp_repo() -> Repository:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+        repo = Repository(str(Path(d) / "test.db"))
+        yield repo
+        repo.engine.dispose()
+
+
+@pytest.fixture
+def client(tmp_repo: Repository, monkeypatch) -> TestClient:
+    test_settings = Settings(web_token=_TEST_TOKEN)
+
+    def _fake_settings():
+        return test_settings
+
+    monkeypatch.setattr("xianyu_hunter.config.get_settings", _fake_settings)
+    monkeypatch.setattr("xianyu_hunter.web.app.get_settings", _fake_settings, raising=False)
+
+    class _FakeContainer:
+        def __init__(self, repo):
+            self.repo = repo
+
+            class _EmptyNotifierHub:
+                notifiers = []
+
+            self.notifier_hub = _EmptyNotifierHub()
+
+            class _EmptyCollector:
+                browser = None
+
+            self.collector = _EmptyCollector()
+
+    fake = _FakeContainer(tmp_repo)
+    app.dependency_overrides[get_container] = lambda: fake
+    yield TestClient(app, raise_server_exceptions=False)
+    app.dependency_overrides.clear()
+
+
+def _auth_headers() -> dict[str, str]:
+    return {"Authorization": f"Bearer {_TEST_TOKEN}"}
+
+
+def _now():
+    return _utcnow()
+
+
+def _seed_task(repo: Repository, max_price: float = 200.0, user_id: str = "default",
+               task_id: str = "t1") -> None:
+    repo.upsert_task({
+        "id": task_id, "name": "机会任务", "keyword": "k", "max_price": max_price,
+        "cron": "*/1 * * * *", "use_cron": 0, "interval_seconds": 60.0,
+        "mode": "confirm", "status": "running", "user_id": user_id,
+    })
+
+
+def _seed_item(repo: Repository, item_id: str, *, price: float, first_seen=None, is_sold: int = 0,
+               title: str = "", user_id: str = "default", task_id: str = "t1") -> None:
+    repo.upsert_item({
+        "id": item_id, "task_id": task_id, "title": title or f"商品-{item_id}", "price": price,
+        "first_seen": first_seen or _now(), "last_seen": first_seen or _now(),
+        "is_sold": is_sold, "user_id": user_id,
+        "want_cnt": 5, "view_cnt": 100,
+    })
+
+
+def _seed_eval(repo: Repository, item_id: str, *, risk_level: str, score: int, created_at=None,
+               user_id: str = "default") -> None:
+    repo.save_evaluation({
+        "item_id": item_id, "score": score, "risk_level": risk_level,
+        "created_at": created_at or _now(), "user_id": user_id,
+    })
+
+
+def _seed_order(repo: Repository, item_id: str, *, status: str = "succeeded", user_id: str = "default") -> None:
+    repo.upsert_order({
+        "id": f"o-{item_id}", "item_id": item_id, "task_id": "t1",
+        "price": 100.0, "status": status, "type": "real",
+        "created_at": _now(), "user_id": user_id,
+    })
+
+
+def _seed_queue(repo: Repository) -> None:
+    _seed_task(repo)
+    # 待决策高收益：100 × 0.9 × 1 = 90
+    _seed_item(repo, "i_pending", price=100.0)
+    _seed_eval(repo, "i_pending", risk_level="low", score=90)
+    # 观察候选：80 × 0.8 × 1 = 64
+    _seed_item(repo, "i_observe", price=120.0)
+    _seed_eval(repo, "i_observe", risk_level="low", score=80)
+    # 需核验：评分 60，低于 70
+    _seed_item(repo, "i_review", price=150.0)
+    _seed_eval(repo, "i_review", risk_level="low", score=60)
+    # 已售：已错过
+    _seed_item(repo, "i_sold", price=50.0, is_sold=1)
+    _seed_eval(repo, "i_sold", risk_level="low", score=95)
+    # 已执行：真实成功订单优先于已售
+    _seed_item(repo, "i_exec", price=90.0, is_sold=1)
+    _seed_eval(repo, "i_exec", risk_level="low", score=85)
+    _seed_order(repo, "i_exec", status="succeeded")
+    # 超 30 天未决策：已错过
+    _seed_item(repo, "i_old", price=80.0, first_seen=_now() - timedelta(days=40))
+    _seed_eval(repo, "i_old", risk_level="low", score=88)
+    # 最新 high 覆盖旧 low：不入队
+    _seed_item(repo, "i_high", price=70.0)
+    _seed_eval(repo, "i_high", risk_level="low", score=90, created_at=_now() - timedelta(hours=3))
+    _seed_eval(repo, "i_high", risk_level="high", score=20, created_at=_now() - timedelta(hours=1))
+    # 多次 low：仍只出现一次，取最新评分 70
+    _seed_item(repo, "i_dup", price=100.0)
+    _seed_eval(repo, "i_dup", risk_level="low", score=80, created_at=_now() - timedelta(hours=2))
+    _seed_eval(repo, "i_dup", risk_level="low", score=70, created_at=_now() - timedelta(hours=1))
+    # 其他用户：不得出现
+    _seed_task(repo, user_id="other", task_id="t_other")
+    _seed_item(repo, "i_other", price=10.0, user_id="other", task_id="t_other")
+    _seed_eval(repo, "i_other", risk_level="low", score=99, user_id="other")
+
+
+def test_queue_projection_status_and_sort(client: TestClient, tmp_repo: Repository) -> None:
+    _seed_queue(tmp_repo)
+    resp = client.get("/api/opportunities", headers=_auth_headers())
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+
+    ids = [item["item_id"] for item in data["items"]]
+    assert "i_high" not in ids
+    assert "i_other" not in ids
+    assert ids.count("i_dup") == 1
+    # i_pending / i_observe / i_review / i_sold / i_exec / i_old / i_dup = 7
+    assert data["total"] == 7
+
+    by_id = {item["item_id"]: item for item in data["items"]}
+    assert by_id["i_pending"]["status"] == "pending"
+    assert by_id["i_observe"]["status"] == "pending"  # 尚未人工观察
+    assert by_id["i_review"]["status"] == "needs_review"
+    assert by_id["i_sold"]["status"] == "missed"
+    assert by_id["i_exec"]["status"] == "executed"
+    assert by_id["i_old"]["status"] == "missed"
+    assert by_id["i_dup"]["score"] == 70
+
+    # 默认综合排序按纯公式，已执行的高可省机会也会排在前面；
+    # 页面默认筛选「待决策」时，i_pending 的可省 100 × 0.9 × 1 = 90 应排第一。
+    pending_data = client.get("/api/opportunities?status=pending", headers=_auth_headers()).json()
+    assert pending_data["items"][0]["item_id"] == "i_pending"
+    factors = pending_data["items"][0]["sort_factors"]
+    assert factors["expected_saving"] == 100.0
+    assert factors["confidence"] == 0.9
+    assert factors["freshness"] > 0.99
+    assert round(factors["expected_saving"] * factors["confidence"] * factors["freshness"], 2) == 90.0
+    assert "rank_score" in data["sort"]["formula"] or "rank_score" in data["sort"]["formula"]
+    assert data["counts"]["pending"] == 3  # pending + observe(未人工) + dup
+    assert data["counts"]["executed"] == 1
+    assert data["counts"]["missed"] == 2
+    assert data["counts"]["needs_review"] == 1
+
+
+def test_status_update_is_real_time(client: TestClient, tmp_repo: Repository) -> None:
+    _seed_queue(tmp_repo)
+    resp = client.patch("/api/opportunities/i_observe/status",
+                        headers=_auth_headers(), json={"status": "observing", "note": "等价再等等"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["status_label"] == "观察"
+
+    data = client.get("/api/opportunities?status=observing", headers=_auth_headers()).json()
+    assert data["total"] == 1
+    assert data["items"][0]["item_id"] == "i_observe"
+    assert data["items"][0]["override_note"] == "等价再等等"
+    assert data["counts"]["observing"] == 1
+    assert data["counts"]["pending"] == 2
+
+    # 恢复待决策：删除覆盖，GET 立即回到 pending
+    client.patch("/api/opportunities/i_observe/status",
+                 headers=_auth_headers(), json={"status": "pending"})
+    data2 = client.get("/api/opportunities?status=pending", headers=_auth_headers()).json()
+    assert any(item["item_id"] == "i_observe" for item in data2["items"])
+
+
+def test_saved_views_apply_and_delete(client: TestClient, tmp_repo: Repository) -> None:
+    _seed_queue(tmp_repo)
+    created = client.post("/api/opportunities/views", headers=_auth_headers(), json={
+        "name": "只看高可省",
+        "filters": {"status": "pending", "sort": "saving"},
+    })
+    assert created.status_code == 200, created.text
+    view_id = created.json()["id"]
+
+    views = client.get("/api/opportunities/views", headers=_auth_headers()).json()["views"]
+    assert [v["name"] for v in views] == ["只看高可省"]
+
+    applied = client.get(f"/api/opportunities?view_id={view_id}", headers=_auth_headers()).json()
+    assert applied["filters"]["status"] == "pending"
+    assert applied["filters"]["sort"] == "saving"
+    assert applied["items"][0]["item_id"] == "i_pending"
+    assert all(item["status"] == "pending" for item in applied["items"])
+
+    deleted = client.delete(f"/api/opportunities/views/{view_id}", headers=_auth_headers())
+    assert deleted.status_code == 200
+    assert client.get("/api/opportunities/views", headers=_auth_headers()).json()["views"] == []
+
+
+def test_saved_view_name_conflict_overwrites(client: TestClient, tmp_repo: Repository) -> None:
+    _seed_queue(tmp_repo)
+    first = client.post("/api/opportunities/views", headers=_auth_headers(), json={
+        "name": "我的视图", "filters": {"status": "pending"},
+    }).json()
+    second = client.post("/api/opportunities/views", headers=_auth_headers(), json={
+        "name": "我的视图", "filters": {"status": "executed"},
+    }).json()
+    assert second["id"] == first["id"]
+    views = client.get("/api/opportunities/views", headers=_auth_headers()).json()["views"]
+    assert len(views) == 1
+    assert views[0]["filters"] == {"status": "executed"}
+
+
+def test_unknown_status_and_sort_rejected(client: TestClient) -> None:
+    assert client.get("/api/opportunities?status=nope", headers=_auth_headers()).status_code == 400
+    assert client.get("/api/opportunities?sort=nope", headers=_auth_headers()).status_code == 400

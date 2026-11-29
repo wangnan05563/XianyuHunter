@@ -843,7 +843,51 @@ class UserSessionEventRow(Base):
     )
 
 
+class OpportunityStateRow(Base):
+    """机会队列的人工状态覆盖（FR-02）
+
+    为什么单独建表而不是改 items：机会是 evaluations 的投影，状态属于用户决策，
+    不应污染商品采集数据。一个商品只允许一条覆盖状态（user_id + item_id 唯一）。
+    只存「观察」这类不能从订单/评估推导的状态；待决策/已执行/需核验/已错过由投影实时计算。
+    """
+    __tablename__ = "opportunity_states"
+    __table_args__ = (
+        UniqueConstraint("user_id", "item_id", name="uq_opportunity_state"),
+        Index("ix_opportunity_states_user_status", "user_id", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String, nullable=False, default="default", server_default="default")
+    item_id: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="observing")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, onupdate=_utcnow)
+
+
+class OpportunityViewRow(Base):
+    """机会队列保存视图（FR-02「支持保存视图」）
+
+    filters_json 存筛选/排序参数快照，打开视图时由 API 还原为查询条件；
+    同一用户下视图名唯一，方便覆盖同名视图。
+    """
+    __tablename__ = "opportunity_views"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_opportunity_view"),
+        Index("ix_opportunity_views_user", "user_id", "updated_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, nullable=False, default="default", server_default="default")
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    filters_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, onupdate=_utcnow)
+
+
 class StatsSnapshotRow(Base):
+
+
     """P4-3 预聚合快照表：存储 stats 接口的预计算 JSON 结果
 
     为什么需要：服务重启后 TTL 缓存丢失，首个请求需 ~300ms 冷启动。

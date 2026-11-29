@@ -63,6 +63,15 @@ export type {
   NotificationCategory,
 } from './notifications'
 export { itemApi } from './item'
+export { opportunityApi } from './opportunity'
+export type {
+  OpportunityItem,
+  OpportunityQueue,
+  OpportunityQueueParams,
+  OpportunitySort,
+  OpportunityStatus,
+  OpportunityView,
+} from './opportunity'
 export { templateApi } from './template'
 export type { TaskTemplate, TemplateCreateBody } from './template'
 export { exportApi } from './export'
