@@ -41,6 +41,7 @@ import {
   SlidersOutlined,
   NotificationOutlined,
 } from '@ant-design/icons'
+import { COCKPIT_ADVANCED_KEY, COCKPIT_ADVANCED_LABEL, COCKPIT_NAV } from '../constants/cockpitNav'
 // 合并 value 与 type 引入，避免 S3863 重复 import
 import {
   menuApi,
@@ -114,6 +115,12 @@ type AntMenuLeaf = { key: string; icon: ReactNode; label: string }
 type AntMenuItem =
   | (AntMenuLeaf & { children?: AntMenuLeaf[] })
   | { type: 'divider' }
+
+// 四期一级导航允许一层「高级设置」嵌套，旧分组作为其子节点继续保留
+export type CockpitMenuNode =
+  | AntMenuLeaf
+  | { type: 'divider' }
+  | { key: string; icon: ReactNode; label: string; children: CockpitMenuNode[] }
 
 // 模块级缓存：跨组件实例共享，避免路由切换重复请求
 // 为什么不用 React Context：菜单数据全局共享且不频繁变化，模块级缓存更简单
@@ -198,6 +205,89 @@ export function buildMenuItems(menus: MenuItem[], groups: MenuGroup[] = []): Ant
   }
 
   return result
+}
+
+function toCockpitNode(item: AntMenuItem): CockpitMenuNode {
+  if ('type' in item) return { type: 'divider' }
+  const base = { key: item.key, icon: item.icon, label: item.label }
+  if (item.children) {
+    return { ...base, children: item.children.map((child) => ({ ...child })) }
+  }
+  return base
+}
+
+/**
+ * 四期一级导航：7 个固定入口 + 一个「高级设置 / 维护」。
+ * 旧菜单一个都不删，只是从一级列表收进高级设置，避免菜单继续无限增长。
+ */
+export function buildCockpitMenuItems(
+  menus: MenuItem[],
+  groups: MenuGroup[] = [],
+): CockpitMenuNode[] {
+  const primaryPaths = new Set(COCKPIT_NAV.map((item) => item.path))
+  const legacyMenus = menus.filter((item) => !primaryPaths.has(item.path))
+  const legacyItems = buildMenuItems(legacyMenus, groups).map(toCockpitNode)
+
+  return [
+    ...COCKPIT_NAV.map((item) => ({
+      key: item.path,
+      icon: renderIcon(item.icon),
+      label: item.label,
+    })),
+    { type: 'divider' },
+    {
+      key: COCKPIT_ADVANCED_KEY,
+      icon: <SettingOutlined />,
+      label: COCKPIT_ADVANCED_LABEL,
+      children: legacyItems,
+    },
+  ]
+}
+
+/** 递归收集所有叶子 key：用于选中态的最长前缀匹配。 */
+export function flattenCockpitMenuKeys(items: readonly CockpitMenuNode[]): string[] {
+  const keys: string[] = []
+  for (const item of items) {
+    if ('type' in item) continue
+    if ('children' in item) {
+      keys.push(...flattenCockpitMenuKeys(item.children))
+    } else if (item.key) {
+      keys.push(item.key)
+    }
+  }
+  return keys
+}
+
+/** 递归找到当前路由所属的 SubMenu 祖先链：深链打开高级设置里的旧页面时也能自动展开。 */
+export function findCockpitOpenKeys(
+  items: readonly CockpitMenuNode[],
+  pathname: string,
+): string[] {
+  const walk = (nodes: readonly CockpitMenuNode[], parents: string[]): string[] | null => {
+    for (const item of nodes) {
+      if ('type' in item) continue
+      if ('children' in item) {
+        const found = walk(item.children, [...parents, item.key])
+        if (found) return found
+      } else if (item.key === pathname || pathname.startsWith(`${item.key}/`)) {
+        return parents
+      }
+    }
+    return null
+  }
+  return walk(items, []) ?? []
+}
+
+/** 命令面板与侧栏同源：一级 7 项 + 高级设置里的旧页面，去重后按 key 排序。 */
+export function buildCockpitCommandItems(menus: MenuItem[]): CommandItem[] {
+  const primaryPaths = new Set(COCKPIT_NAV.map((item) => item.path))
+  const primary = COCKPIT_NAV.map((item) => ({
+    key: item.path,
+    label: item.label,
+    icon: renderIcon(item.icon),
+  }))
+  const legacy = buildCommandItems(menus.filter((item) => !primaryPaths.has(item.path)))
+  return [...primary, ...legacy]
 }
 
 // 叶子菜单项 → antd item：顶层单项、SubMenu children、system 区三处同构，抽公共函数
@@ -287,8 +377,8 @@ export function useMenuConfig() {
     void fetchMenus(true)
   }, [fetchMenus])
 
-  // 预构建 antd Menu items 格式（分组标题与图标来自 registry 的 groups）
-  const menuItems = buildMenuItems(menus, groups)
+  // 预构建 Ant Design Menu items：一级 7 项 + 高级设置 / 维护（旧页面收口）
+  const menuItems = buildCockpitMenuItems(menus, groups)
 
   return { menus, groups, menuItems, loading, error, refresh }
 }

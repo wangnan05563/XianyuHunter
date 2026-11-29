@@ -30,7 +30,12 @@ import { openSheetWithNotification } from '../SheetWorkspace/sheetNotifications'
 import { requestNavigation } from '../../utils/navigationGuard'
 import { formatDateTime, formatDuration } from '../../utils/timeFormat'
 import { eventTypeLabel } from '../../constants/eventTypes'
-import { useMenuConfig, buildCommandItems } from '../../hooks/useMenuConfig'
+import {
+  useMenuConfig,
+  buildCockpitCommandItems,
+  flattenCockpitMenuKeys,
+  findCockpitOpenKeys,
+} from '../../hooks/useMenuConfig'
 import type { CommandItem } from '../../hooks/useMenuConfig'
 import { useNotificationModel, bellBadgeLabel, bellBadgeTip } from '../../hooks/useNotificationModel'
 import { buildAlertJumpTarget } from '../../utils/alertDeepLink'
@@ -227,13 +232,7 @@ export default function MainLayout() {
 
   // 所有 hooks 必须在条件性 return 之前调用，否则 React hooks 数量不一致会触发 Error #310
   // 动态菜单的叶子节点 key 列表：用于 selectedKey 匹配（高亮当前路由对应的菜单项）
-  const allLeafKeys = dynamicMenuItems.flatMap((item) => {
-    if ('type' in item) return [] // divider 无 key
-    if ('children' in item && Array.isArray(item.children)) {
-      return item.children.map((c) => c.key)
-    }
-    return item.key && item.key !== '/' ? [item.key] : []
-  })
+  const allLeafKeys = flattenCockpitMenuKeys(dynamicMenuItems)
   // 优先精确匹配，其次取最长前缀匹配（避免 /maintenance/db 误匹配到 /maintenance）
   const matchedKey =
     allLeafKeys.find((k) => k === location.pathname) ||
@@ -242,20 +241,11 @@ export default function MainLayout() {
       .sort((a, b) => b.length - a.length)[0]
   const selectedKey = matchedKey || '/'
 
-  // 根据当前路由计算应该自动展开的 SubMenu 分组
-  // 依赖 dynamicMenuItems：菜单加载后重新计算，确保首次渲染时 openKeys 能正确初始化
-  const autoOpenKeys = useMemo(() => {
-    const keys: string[] = []
-    for (const item of dynamicMenuItems) {
-      if ('type' in item) continue // divider
-      if ('children' in item && Array.isArray(item.children) && item.key) {
-        if (item.children.some((c) => location.pathname.startsWith(c.key))) {
-          keys.push(item.key)
-        }
-      }
-    }
-    return keys
-  }, [location.pathname, dynamicMenuItems])
+  // 根据当前路由计算应该自动展开的 SubMenu 分组（含「高级设置」里的旧页面深链）
+  const autoOpenKeys = useMemo(
+    () => findCockpitOpenKeys(dynamicMenuItems, location.pathname),
+    [location.pathname, dynamicMenuItems],
+  )
 
   // 受控 openKeys：首屏按当前路由展开所属分组，用户手动开合后不再被路由联动
   // 为什么不用 useEffect 全程联动 autoOpenKeys：sheet 切换/快捷键导航都会触发 URL 变化→
@@ -266,8 +256,8 @@ export default function MainLayout() {
     dynamicMenuItems.length > 0,
   )
 
-  // 命令面板导航项：与侧栏同源（/api/menu），不再维护第二张硬编码表
-  const commandItems = useMemo(() => buildCommandItems(menus), [menus])
+  // 命令面板导航项：一级 7 项 + 高级设置里的旧页面，与侧栏同源
+  const commandItems = useMemo(() => buildCockpitCommandItems(menus), [menus])
 
   // 面包屑：计算在 breadcrumb.ts 里（纯函数，可脱离 Router/antd 单测），此处只做渲染
   const crumbs = useMemo(

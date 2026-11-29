@@ -96,7 +96,16 @@ export default function App() {
           {/* 引导页独立路由，不嵌套在 MainLayout 中 */}
           <Route path="/onboarding" element={<LazyRoute><Onboarding /></LazyRoute>} />
           <Route path="/" element={<MainLayout />}>
+            {/* 四期一级 IA：总览 / 机会 / 任务 / 价格 / 账号 / 行动 / AI 副驾。
+                旧路径不删除，全部继续可达；新路径先承接既有能力，后续任务逐页替换。 */}
             <Route index element={<LazyRoute><Dashboard /></LazyRoute>} />
+            <Route path="overview" element={<Navigate to="/" replace />} />
+            <Route path="dashboard" element={<Navigate to="/" replace />} />
+            <Route path="opportunities" element={<LazyRoute><ItemList /></LazyRoute>} />
+            <Route path="price" element={<LazyRoute><PriceDashboard /></LazyRoute>} />
+            <Route path="accounts" element={<LazyRoute><AntiCrawl /></LazyRoute>} />
+            <Route path="inbox" element={<LazyRoute><Notifications /></LazyRoute>} />
+            <Route path="copilot" element={<LazyRoute><Chatbot /></LazyRoute>} />
             <Route path="tasks" element={<LazyRoute><TaskList /></LazyRoute>} />
             <Route path="tasks/new" element={<LazyRoute><TaskEditor /></LazyRoute>} />
             <Route path="tasks/:id/edit" element={<LazyRoute><TaskEditor /></LazyRoute>} />

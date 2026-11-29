@@ -1,6 +1,7 @@
 import { MENU_GROUP_LABELS, menuGroupByKey } from '../../api/menu'
 import type { MenuItem } from '../../api/menu'
 import { findSheetMeta } from '../SheetWorkspace/sheetRegistry'
+import { findCockpitNav } from '../../constants/cockpitNav'
 
 // 面包屑的一级结构（不含 JSX）：渲染层把 href 转 <Link>、current 转末级高亮，
 // 计算逻辑单独成函数便于脱离 antd/Router 上下文做单元测试
@@ -20,6 +21,23 @@ export type Crumb = {
 export function buildBreadcrumbs(pathname: string, menus: MenuItem[]): Crumb[] {
   const root: Crumb = { label: '首页', href: '/' }
   if (pathname === '/') return [{ ...root, current: true }]
+
+  // 四期一级入口优先匹配：新路径尚未进入旧 /api/menu 时也能给出正确名称。
+  // 旧详情页（如 /tasks/123）仍走旧菜单的“分组 > 列表 > 详情”，保留原有信息层级。
+  const cockpit = findCockpitNav(pathname)
+  const registeredInLegacyMenu = menus.some(
+    (m) => pathname === m.path || pathname.startsWith(`${m.path}/`),
+  )
+  if (cockpit && (pathname === cockpit.path || !registeredInLegacyMenu)) {
+    if (pathname === cockpit.path) {
+      return [root, { label: cockpit.label, current: true }]
+    }
+    const out = [root, { label: cockpit.label, href: cockpit.path }]
+    const tail = findSheetMeta(pathname)
+    const segments = pathname.split('/').filter(Boolean)
+    const lastSegment = segments.length > 0 ? segments[segments.length - 1] : pathname
+    return [...out, { label: tail?.title ?? lastSegment, current: true }]
+  }
 
   // 最长前缀匹配：/tasks/123 归到菜单项 /tasks，/logs/errors 归到自身
   const hit = menus
