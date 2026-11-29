@@ -56,6 +56,7 @@ from xianyu_hunter.web.routes import (
     api_param_calculator,  # 参数计算器：任务/配置参数校验与建议
     api_prompts,
     api_preferences,  # preferences：用户级偏好持久化（按 user_id 隔离）
+    api_risk,  # risk：全局三通道暂停（FR-05）
     api_stats,
     api_task_deps,
     api_task_links,
@@ -592,6 +593,7 @@ def create_app() -> FastAPI:
         (api_anticrawl, "router"),           # anticrawl：反爬登录管理
         (api_notifications, "router"),       # notifications：通知中心
         (api_opportunities, "router"),        # opportunities：统一机会队列
+        (api_risk, "router"),                 # risk：全局三通道暂停（FR-05）
         (api_items, "router"),               # items：商品数据
         (api_ai, "router"),                  # ai：自然语言建任务
         (api_ai_deep, "router"),             # ai-deep：深度多模态分析

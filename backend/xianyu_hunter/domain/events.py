@@ -41,6 +41,9 @@ class EventType(str, Enum):
     AUTH_COOKIE_SELF_HEAL = "auth.cookie_self_heal"
     # 系统
     SYSTEM_ERROR = "system.error"
+    # 全局运行暂停（FR-05）：采集/评估/执行分别暂停，状态广播到所有页面
+    RISK_PAUSED = "risk.paused"
+    RISK_RESUMED = "risk.resumed"
     # 维护（DB 实际存储的事件类型）
     MAINTENANCE_DATABASE = "maintenance.database"
     MAINTENANCE_LOGS = "maintenance.logs"
@@ -100,6 +103,8 @@ EVENT_SEVERITY: dict[EventType, str] = {
     EventType.MAINTENANCE_DATABASE: "info",  # 维护类事件，仅参考
     EventType.MAINTENANCE_LOGS: "info",
     EventType.MAINTENANCE_CACHE: "info",
+    EventType.RISK_PAUSED: "important",    # 全局暂停会停住业务，需尽快让用户看到
+    EventType.RISK_RESUMED: "info",
 }
 
 

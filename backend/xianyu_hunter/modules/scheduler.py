@@ -97,6 +97,36 @@ class TaskScheduler:
         # 为什么用 monotonic 而非 time.time：monotonic 不受系统时钟调整影响，
         # 适合测量相对时间间隔，避免 NTP 校时导致冷却期异常缩短或延长
         self._resume_cooldown: dict[str, float] = {}
+        # FR-05：全局采集暂停状态持有者；None 时保持旧的单任务行为（测试兼容）
+        self._risk_guard: Any | None = None
+
+    def set_risk_guard(self, risk_guard: Any | None) -> None:
+        """注入全局暂停守卫（Container 构造后调用一次）"""
+        self._risk_guard = risk_guard
+
+    def _assert_global_collect_active(self) -> None:
+        """全局采集暂停时阻断任何新启动/恢复。
+
+        为什么放在 start/resume 最前面而不是只依赖 Worker：
+        - start 会先做 Cookie/冷却期校验并创建后台 loop；若采集已暂停，
+          应该直接告诉用户「先恢复全局运行」，而不是先报 Cookie 或静默空转；
+        - resume 同理，恢复单个任务不能绕过整机安全阀。
+        """
+        if self._risk_guard is None:
+            return
+        try:
+            paused = bool(self._risk_guard.is_paused("collect"))
+        except Exception as exc:  # noqa: BLE001 - 状态读取异常不应阻断全部任务
+            logger.warning(f"[Scheduler] 读取全局采集暂停状态失败，按未暂停继续: {exc}")
+            return
+        if paused:
+            raise ResumeBlockedError(
+                "全局采集已暂停，请先在账号与风控页恢复全局运行后再启动/恢复任务"
+            )
+
+    def assert_global_collect_active(self) -> None:
+        """公开的全局采集暂停校验，供 API 在写 DB 前调用，避免先改 running 再回滚。"""
+        self._assert_global_collect_active()
 
     # ============== 注册 ==============
 
@@ -209,6 +239,20 @@ class TaskScheduler:
             "retry_after": None,
             "task_registered": task_id in self._workers,
         }
+        # 全局采集暂停优先于冷却期/ Cookie：用户需要先解除整机安全阀，
+        # 否则即使单任务恢复成功，Worker 也会在下一轮被拦住。
+        if self._risk_guard is not None:
+            try:
+                if self._risk_guard.is_paused("collect"):
+                    result.update(
+                        resume_blocked=True,
+                        reason_code="global_pause",
+                        user_hint="全局采集已暂停，请先在账号与风控页恢复全局运行",
+                    )
+                    return result
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(f"[Task {task_id}] 读取全局采集暂停状态失败，继续旧校验: {exc}")
+
         # 未注册任务：不阻断（DB 状态仍可改），但提示需重启服务
         if task_id not in self._workers:
             result["user_hint"] = "任务未注册到调度器，DB 状态将更新但需重启服务才生效"
@@ -258,6 +302,7 @@ class TaskScheduler:
             return
         # 启动前同样校验 Cookie + 冷却期：restart 流程会先 stop 再 start，
         # 若不校验 start，冷却期校验会被 restart 绕过
+        self._assert_global_collect_active()
         self._check_resume_allowed(task_id)
         h.stop_event.clear()
         h.pause_event.set()
@@ -291,6 +336,7 @@ class TaskScheduler:
         """恢复任务"""
         # 恢复前校验 Cookie + 冷却期：会话失效时自动暂停的任务，
         # 若不校验直接恢复会立即再次触发 RGV587 反爬检测
+        self._assert_global_collect_active()
         self._check_resume_allowed(task_id)
         h = self._require(task_id)
         h.pause_event.set()
@@ -371,6 +417,17 @@ class TaskScheduler:
         if not self._repo:
             logger.warning("[F-16] repo 未注入，无法触发依赖任务")
             return []
+
+        # FR-05：全局采集暂停时，依赖链也不允许自动激活下游任务。
+        if self._risk_guard is not None:
+            try:
+                if self._risk_guard.is_paused("collect"):
+                    logger.info(
+                        f"[F-16] 全局采集已暂停，跳过上游 {upstream_task_id} 的依赖任务激活"
+                    )
+                    return []
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(f"[F-16] 读取全局采集暂停状态失败，继续旧逻辑: {exc}")
 
         dependents = self._repo.list_dependent_tasks(upstream_task_id)
         activated: list[str] = []

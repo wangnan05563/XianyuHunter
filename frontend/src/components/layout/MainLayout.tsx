@@ -24,6 +24,9 @@ import type { AuthMe } from '../../api/types'
 import { useTheme } from '../../contexts/ThemeContext'
 import UserMenu from './UserMenu'
 import DryRunBanner from './DryRunBanner'
+import GlobalPauseBadge from './GlobalPauseBadge'
+import GlobalPauseBanner from './GlobalPauseBanner'
+import { GlobalPauseProvider } from '../../contexts/GlobalPauseContext'
 import { SheetWorkspace } from '../SheetWorkspace'
 import { useSheetStore } from '../../stores/sheetStore'
 import { openSheetWithNotification } from '../SheetWorkspace/sheetNotifications'
@@ -311,33 +314,35 @@ export default function MainLayout() {
   }
 
   return (
-    <LayoutContent
-      isDark={isDark}
-      onToggleTheme={toggle}
-      collapsed={collapsed}
-      setCollapsed={setCollapsed}
-      location={location}
-      schedulerRunning={schedulerRunning}
-      notif={notif}
-      cmdOpen={cmdOpen}
-      setCmdOpen={setCmdOpen}
-      cmdSearch={cmdSearch}
-      setCmdSearch={setCmdSearch}
-      cmdActive={cmdActive}
-      setCmdActive={setCmdActive}
-      breadcrumbItems={breadcrumbItems}
-      selectedKey={selectedKey}
-      openKeys={openKeys}
-      setOpenKeys={handleOpenKeysChange}
-      menuItems={dynamicMenuItems}
-      commandItems={commandItems}
-      menuError={menuError}
-      onRetryMenu={refreshMenus}
-      drawerOpen={drawerOpen}
-      setDrawerOpen={setDrawerOpen}
-      userInfo={userInfo}
-      onRefreshUserInfo={fetchUserInfo}
-    />
+    <GlobalPauseProvider>
+      <LayoutContent
+        isDark={isDark}
+        onToggleTheme={toggle}
+        collapsed={collapsed}
+        setCollapsed={setCollapsed}
+        location={location}
+        schedulerRunning={schedulerRunning}
+        notif={notif}
+        cmdOpen={cmdOpen}
+        setCmdOpen={setCmdOpen}
+        cmdSearch={cmdSearch}
+        setCmdSearch={setCmdSearch}
+        cmdActive={cmdActive}
+        setCmdActive={setCmdActive}
+        breadcrumbItems={breadcrumbItems}
+        selectedKey={selectedKey}
+        openKeys={openKeys}
+        setOpenKeys={handleOpenKeysChange}
+        menuItems={dynamicMenuItems}
+        commandItems={commandItems}
+        menuError={menuError}
+        onRetryMenu={refreshMenus}
+        drawerOpen={drawerOpen}
+        setDrawerOpen={setDrawerOpen}
+        userInfo={userInfo}
+        onRefreshUserInfo={fetchUserInfo}
+      />
+    </GlobalPauseProvider>
   )
 }
 
@@ -663,6 +668,8 @@ function LayoutContent({
               style={{ fontSize: 16, width: 28, height: 28 }}
               onClick={() => { setCmdOpen(true); setCmdSearch(''); setCmdActive(0) }}
             />
+            {/* FR-05：全局暂停状态灯，任一通道暂停时显示「已暂停」 */}
+            <GlobalPauseBadge />
             {/* 调度器状态指示灯：绿色=运行中，红色=已停止 */}
             <TipButton
               tip={schedulerTip(schedulerRunning)}
@@ -766,6 +773,7 @@ function LayoutContent({
         {/* flex 列：横幅按内容占高，SheetWorkspace 吃剩余高度——原 height:100% 会让横幅把底部裁掉约 40px */}
         <Content id="main-content" style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', flex: '1 1 auto', minHeight: 0, background: themeToken.colorBgLayout }}>
           {/* 全局「演练中」横幅（FR-C3-1）：存在 dry_run 运行任务时常驻提示，防误认为真实抢单 */}
+          <GlobalPauseBanner />
           <DryRunBanner />
           {/* SheetWorkspace 接管内容区：sheet 标签栏 + 单激活 sheet 内容
               内部已含 ErrorBoundary + Suspense + 懒加载，无需外层包裹 */}

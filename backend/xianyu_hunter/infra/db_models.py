@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from loguru import logger
 from sqlalchemy import (
     JSON,
+    Boolean,
     DateTime,
     Float,
     Index,
@@ -910,6 +911,22 @@ class OpportunityActionRow(Base):
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     request_id: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+
+
+class RuntimePauseRow(Base):
+    """全局运行暂停状态（FR-05）
+
+    一行一个阶段（collect/evaluate/execute），scope 是主键。为什么不用
+    user_id：FR-05 的“全局暂停”是整机安全阀，任何账号切换后都应保持同一
+    暂停状态；按用户拆分会让第二个账号绕过另一个账号的熔断/手动暂停。
+    """
+    __tablename__ = "runtime_pauses"
+
+    scope: Mapped[str] = mapped_column(String, primary_key=True)
+    paused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    updated_by: Mapped[str] = mapped_column(String, nullable=False, default="manual")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, onupdate=_utcnow)
 
 
 class StatsSnapshotRow(Base):

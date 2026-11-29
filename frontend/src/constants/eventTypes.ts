@@ -66,6 +66,9 @@ export const EVENT_TYPE_META: Record<string, EventTypeMeta> = {
   'im.degraded': { label: 'IM 降级运行', color: 'orange', icon: createElement(ExclamationCircleOutlined) },
   // 系统
   'system.error': { label: '系统错误', color: 'red', icon: createElement(CloseCircleOutlined) },
+  // 全局暂停（FR-05）
+  'risk.paused': { label: '全局暂停', color: 'orange', icon: createElement(ExclamationCircleOutlined) },
+  'risk.resumed': { label: '全局恢复', color: 'green', icon: createElement(CheckCircleOutlined) },
   // 维护（api_maintenance._log_cleanup_action 写 f"maintenance.{category}"）
   'maintenance.database': { label: '数据库维护', color: 'default', icon: createElement(ToolOutlined) },
   'maintenance.logs': { label: '日志清理', color: 'default', icon: createElement(ToolOutlined) },

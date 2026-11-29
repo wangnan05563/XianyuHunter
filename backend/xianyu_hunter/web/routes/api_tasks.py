@@ -603,6 +603,20 @@ async def control_task(
     if action not in valid:
         raise HTTPException(status_code=400, detail=f"未知 action: {action}")
     new_status = valid[action]
+    # FR-05：采集全局暂停时，resume/restart 不能先把 DB 改成 running 再被
+    # scheduler 拒绝；在写库前直接 400，前端看到的状态和实际一致。
+    # 不依赖 collector 是否存在：Web-only 容器没有浏览器，但调度器仍需被安全阀拦住。
+    if action in {"resume", "restart"}:
+        try:
+            checker = getattr(
+                getattr(container, "scheduler", None),
+                "assert_global_collect_active",
+                None,
+            )
+            if checker is not None:
+                checker()
+        except ResumeBlockedError as e:
+            raise HTTPException(status_code=400, detail=str(e))
     container.repo.update_task_status(task_id, new_status, user_id=user_id)
 
     # scheduler 模式下实时唤醒/暂停/停止内存对象，避免"必须重启才生效"痛点

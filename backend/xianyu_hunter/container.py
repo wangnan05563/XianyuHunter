@@ -31,6 +31,7 @@ from xianyu_hunter.modules.dedup import ItemDedup
 from xianyu_hunter.modules.evaluator import Evaluator
 from xianyu_hunter.modules.notifier import NotifierHub
 from xianyu_hunter.modules.price_strategy import PriceConfig, PriceStrategy
+from xianyu_hunter.modules.risk_guard import RiskGuard
 from xianyu_hunter.modules.scheduler import TaskScheduler
 from xianyu_hunter.modules.worker import TaskWorker
 
@@ -285,6 +286,9 @@ class Container:
     buyer: Optional[Buyer] = None
     notifier_hub: NotifierHub = field(default_factory=NotifierHub)
     scheduler: TaskScheduler = field(default_factory=TaskScheduler)
+    # FR-05：全局三通道暂停状态。与 browser 无关，Web-only 进程也必须有，
+    # 否则账号页看不到状态、API 任务启动也无法被安全阀拦住。
+    risk_guard: RiskGuard | None = None
     # 浏览器操作互斥锁：防止 Worker 和 live 端点并发使用同一浏览器实例
     # 并发使用会导致 TargetClosedError / Connection closed 等错误
     # 使用 PriorityBrowserLock 支持 live 端点高优先级获取锁
@@ -422,6 +426,7 @@ class Container:
             repo=self.repo,
             event_bus=self.event_bus,
             official_collect_fn=official_collect_fn,
+            risk_guard=self.risk_guard,
         )
 
 
@@ -444,6 +449,9 @@ def build_default_container(
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
     repo = Repository(db_path=str(db_path))
     bus = EventBus()
+    # FR-05：全局暂停必须独立于浏览器存在；先于 Buyer/Worker/Scheduler 构造，
+    # 再逐个注入，保证三条执行路径读同一份状态。
+    risk_guard = RiskGuard(repo=repo, event_bus=bus)
 
     # H-02 修复：Web 进程不需要浏览器，跳过 BrowserManager/AntiDetect/Collector/Buyer
     browser = None
@@ -492,6 +500,7 @@ def build_default_container(
                 # 保证用户在前端改完立即生效（与 takeover_timeout_min 同口径）
                 max_orders_per_day=buyer_cfg.max_orders_per_day,
             ),
+            risk_guard=risk_guard,
         )
 
     # dedup 接入 event_bus：降价检测（price_watch）在采集落库时需要发布
@@ -525,11 +534,14 @@ def build_default_container(
         price_strategy=price,
         evaluator=evaluator,
         buyer=buyer,
+        risk_guard=risk_guard,
         browser_lock=_browser_lock,
     )
     container.wire_notifier()
     # F-16：给 Scheduler 注入 repo，使其能触发依赖任务
     container.scheduler.set_repo(repo)
+    # FR-05：调度器启动/恢复/依赖激活都要先看全局采集暂停状态。
+    container.scheduler.set_risk_guard(risk_guard)
     # 智能客服子容器构造（在主容器就绪后，复用 repo.engine 和 event_bus）
     # 为什么放在末尾：chatbot 模块依赖 repo/engine/event_bus 等主容器资源，
     # 必须等主容器完全构造后才能注入；可选依赖缺失时返回 None 不影响主系统

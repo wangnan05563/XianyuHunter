@@ -97,6 +97,8 @@ class TaskWorker:
         # P1: 官方采集回调，对通过评估的商品做深度验证（提取评价/留言等爬虫无法获取的数据）
         # None 时跳过自动采集；container 构造时注入 startup._call_official_collect
         official_collect_fn: Any | None = None,
+        # FR-05：全局三通道暂停守卫；None 时保持旧行为（测试/独立 Worker 兼容）
+        risk_guard: Any | None = None,
     ):
         self.task = task
         self.collector = collector
@@ -112,6 +114,7 @@ class TaskWorker:
         # 导致 NotifierHub 永远收不到 EVAL_PASSED，订阅了也发不出通知
         self.event_bus = event_bus
         self.official_collect_fn = official_collect_fn
+        self.risk_guard = risk_guard
         # 上次落单时间（用于冷却）
         self._last_buy_at: float = 0.0
         # 连续采集失败计数器：达到 auto_collect_fail_pause_threshold 后暂停本轮采集
@@ -238,6 +241,18 @@ class TaskWorker:
         if saved > 0:
             logger.info(f"[Task {self.task.id}] 已写入 {saved} 条关联到 task_links")
 
+    def _global_phase_paused(self, scope: str) -> bool:
+        """FR-05：读取某条链路的全局暂停状态；读取失败不阻断旧流程。"""
+        if self.risk_guard is None:
+            return False
+        try:
+            return bool(self.risk_guard.is_paused(scope))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                f"[Task {self.task.id}] 读取全局{scope}暂停状态失败，按未暂停继续: {exc}"
+            )
+            return False
+
     async def run_once(self) -> RunResult:
         """执行一轮完整流水线
 
@@ -261,10 +276,29 @@ class TaskWorker:
         self._bargain_price_loaded = False
 
         try:
+            # FR-05：采集通道暂停时，本轮连搜索都不发起；返回正常结果而不是
+            # should_pause=True，避免把“全局暂停”误写成任务级会话失效暂停。
+            if self._global_phase_paused("collect"):
+                stats.finished_at = datetime.now(timezone.utc)
+                logger.info(
+                    f"[Task {self.task.id}] 全局采集已暂停，本轮不发起搜索"
+                )
+                return RunResult(stats=stats)
+
             # 1. 搜索阶段：超时/会话失效直接返回，调用方据 stats 决策
             items = await self._search_phase(stats)
             if items is None:
                 return RunResult(stats=stats, should_pause=True)
+
+            # FR-05 评估通道暂停：搜索已完成但不再进入详情/评估。
+            # 不写 task_links：PRD 的评估暂停语义是“新条目先不评估、不落业务表”，
+            # 保留搜索结果到下一轮重新搜索即可，避免 task_links 出现未评估的半成品。
+            if self._global_phase_paused("evaluate"):
+                stats.finished_at = datetime.now(timezone.utc)
+                logger.info(
+                    f"[Task {self.task.id}] 全局评估已暂停，本轮保留 {len(items)} 条搜索结果但不落库/评估"
+                )
+                return RunResult(stats=stats)
 
             # 2. 去重 + 限流：返回 None 表示本轮无可处理商品
             new_items = self._dedup_and_limit(items, stats)
@@ -1015,6 +1049,12 @@ class TaskWorker:
         if self._in_cooldown():
             logger.info(
                 f"[Task {self.task.id}] 冷却中，跳过 {detail.id}"
+            )
+            return None
+        # FR-05：执行通道暂停时不再发起新的 buy；已提交的平台订单保持原状态。
+        if self._global_phase_paused("execute"):
+            logger.info(
+                f"[Task {self.task.id}] 全局执行已暂停，跳过新的下单尝试 {detail.id}"
             )
             return None
 

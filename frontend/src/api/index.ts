@@ -72,6 +72,16 @@ export type {
   OpportunityStatus,
   OpportunityView,
 } from './opportunity'
+export { riskApi } from './risk'
+export type {
+  RiskScope,
+  RiskScopeState,
+  RiskScopeMeta,
+  RiskStatus,
+  RiskStatusResponse,
+  RiskPauseChange,
+  RiskPauseResponse,
+} from './risk'
 export { templateApi } from './template'
 export type { TaskTemplate, TemplateCreateBody } from './template'
 export { exportApi } from './export'

@@ -82,11 +82,21 @@ def get_status() -> dict[str, Any]:
 
 
 @router.post("/trigger")
-def trigger_batch() -> dict[str, Any]:
+def trigger_batch(container: Container = Depends(get_container)) -> dict[str, Any]:
     """手动触发一次批量采集
 
     返回 task_id（正整数）。如果调度器未启动或已有批次在运行，返回 409/503。
     """
+    # FR-05：全局采集暂停时，手动批量采集也不允许启动
+    guard = getattr(container, "risk_guard", None)
+    if guard is not None:
+        try:
+            if guard.is_paused("collect"):
+                raise HTTPException(status_code=409, detail="全局采集已暂停，请先在账号与风控页恢复")
+        except HTTPException:
+            raise
+        except Exception:  # noqa: BLE001
+            pass
     scheduler = _get_scheduler()
     if scheduler is None:
         raise HTTPException(

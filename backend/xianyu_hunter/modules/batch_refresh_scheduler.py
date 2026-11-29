@@ -182,6 +182,17 @@ class BatchRefreshScheduler:
         # 当前批次累积的错误消息（list[dict]，结束时序列化为 JSON 写入历史表）
         self._current_errors: list[dict] = []
 
+    def _global_collect_paused(self) -> bool:
+        """FR-05：批量采集属于“采集”通道，全局暂停时不再启动新批次。"""
+        guard = getattr(self._container, "risk_guard", None)
+        if guard is None:
+            return False
+        try:
+            return bool(guard.is_paused("collect"))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[BatchRefresh] 读取全局采集暂停状态失败，按未暂停继续: %s", exc)
+            return False
+
     def start(self, main_loop: asyncio.AbstractEventLoop) -> None:
         """启动定时调度
 
@@ -406,6 +417,11 @@ class BatchRefreshScheduler:
         # 队列，仅 remove_job 不能保证正在排队的回调被取消
         if not self._config.enabled:
             return
+        # FR-05：全局采集暂停时，定时批次不再启动；正在运行的批次由它自己的
+        # pause/stop 控制，避免全局开关粗暴打断写库。
+        if self._global_collect_paused():
+            logger.info("[BatchRefresh] 全局采集已暂停，跳过本次定时批次")
+            return
         if self._main_loop is None or self.is_running():
             return
         self._current_task_id += 1
@@ -607,6 +623,11 @@ class BatchRefreshScheduler:
                     f"{len(remaining)} 个未处理商品"
                 )
                 break
+
+            # FR-05：全局采集暂停时，已启动批次也在每个商品之间等待；
+            # 当前商品处理完才停，避免半截写库。全局恢复后自动续跑。
+            while self._global_collect_paused() and not self._stop_flag:
+                await asyncio.sleep(1.0)
 
             # 等待暂停恢复（暂停时 event 被 clear，wait 阻塞）
             await self._pause_event.wait()

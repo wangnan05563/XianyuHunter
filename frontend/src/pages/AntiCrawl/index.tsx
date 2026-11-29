@@ -35,6 +35,7 @@ import {
 import { anticrawlApi } from '../../api'
 import { formatDuration } from '../../utils/timeFormat'
 import { usePersistentState } from '../../hooks/usePersistentState'
+import GlobalPausePanel from './GlobalPausePanel'
 import type {
   StrategyEvaluation,
   SessionStatus,
@@ -876,6 +877,9 @@ export default function AntiCrawl() {
           统一管理登录策略、Token 续期会话、Cookie 分层、浏览器指纹与频率伪装
         </Text>
       </header>
+
+      {/* FR-05：全局暂停开关与三通道状态，账号与风控页是恢复入口 */}
+      <GlobalPausePanel />
 
       <Space style={{ marginBottom: 16 }}>
         <TipButton

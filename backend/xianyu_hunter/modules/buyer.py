@@ -80,12 +80,14 @@ class Buyer:
         event_bus: "EventBus | None" = None,
         config: BuyerConfig | None = None,
         selectors: type[SelectorRepo] = SelectorRepo,
+        risk_guard=None,
     ):
         self.browser = browser
         self.repo = repository
         self.bus = event_bus
         self.config = config or BuyerConfig()
         self.selectors = selectors
+        self.risk_guard = risk_guard
         # 串行锁：同账号同时只能落 1 单
         self._lock = asyncio.Lock()
         # 任务内幂等：记录本次进程内已下过单的 item_id
@@ -111,6 +113,34 @@ class Buyer:
             logger.warning("[Buyer] 读取 buyer.max_orders_per_day 失败，回落到实例配置快照")
             return int(getattr(self.config, "max_orders_per_day", 0) or 0)
 
+    def _global_execution_pause_result(self) -> BuyResult | None:
+        """FR-05：执行通道全局暂停时，直接拒绝新的下单尝试。
+
+        为什么在 buy 入口而不是在点击按钮前才检查：
+        - 入口检查能避免在锁内做导航/打开页面等有副作用的动作；
+        - 已提交到平台的订单不会被本方法改写，我们只是不再发起新的 buy；
+        - 锁内 + 真正执行前各查一次，覆盖排队等锁/节流期间用户刚点暂停的窗口。
+        """
+        if self.risk_guard is None:
+            return None
+        try:
+            paused = bool(self.risk_guard.is_paused("execute"))
+        except Exception as exc:  # noqa: BLE001 - 状态查询异常不应把正常下单永久卡死
+            logger.warning(f"[Buyer] 读取全局执行暂停状态失败，按未暂停继续: {exc}")
+            return None
+        if not paused:
+            return None
+        reason = ""
+        try:
+            reason = str(self.risk_guard.paused_reason("execute") or "")
+        except Exception:  # noqa: BLE001
+            reason = ""
+        message = "全局执行已暂停，拒绝新的下单尝试"
+        if reason:
+            message += f"（原因：{reason}）"
+        logger.info(f"[Buyer] {message}，已提交的平台订单保持原状态")
+        return BuyResult(outcome=BuyOutcome.FAILED, error=message)
+
     async def buy(
         self,
         task_id: str,
@@ -134,6 +164,10 @@ class Buyer:
         key = (task_id, item_id)
 
         async with self._lock:
+            paused_result = self._global_execution_pause_result()
+            if paused_result is not None:
+                return paused_result
+
             duplicate = self._check_duplicate(task_id, item_id, key, dry_run)
             if duplicate is not None:
                 return duplicate
@@ -150,6 +184,11 @@ class Buyer:
 
             # 频率伪装统计：记录落单请求，但不引入额外延迟
             self._record_freq_request()
+
+            # 排队等锁/节流期间可能刚被暂停，真正开始浏览器动作前再查一次。
+            paused_result = self._global_execution_pause_result()
+            if paused_result is not None:
+                return paused_result
 
             # 4. 实际落单流程（90 秒总体超时：防止浏览器操作无限阻塞）
             order, early_result = await self._run_buy_attempt(
