@@ -11,6 +11,13 @@ export interface OpportunitySortFactors {
   rank_score: number
 }
 
+export interface OpportunityDecision {
+  action: 'observing' | 'approved' | 'ignored' | 'dry_run' | string
+  label: string
+  note: string | null
+  at: string | null
+}
+
 export interface OpportunityItem {
   item_id: string
   title: string
@@ -31,8 +38,57 @@ export interface OpportunityItem {
   status: OpportunityStatus
   status_label: string
   status_reason: string
+  override_status?: string | null
   override_note?: string | null
+  decision?: OpportunityDecision | null
   sort_factors: OpportunitySortFactors
+}
+
+export type OpportunityBatchAction = 'observe' | 'ignore' | 'dry_run' | 'approve'
+
+export interface OpportunityBatchCheck {
+  key: string
+  label: string
+  status: 'pass' | 'fail' | 'warn'
+  detail: string
+  blocking: boolean
+}
+
+export interface OpportunityBatchItem {
+  item_id: string
+  title: string
+  status_before: OpportunityStatus | null
+  status_label_before: string | null
+  decision: OpportunityDecision | null
+  checks: OpportunityBatchCheck[]
+  passed: boolean
+  warnings: OpportunityBatchCheck[]
+  status_after?: OpportunityStatus
+  status_label_after?: string
+  decision_after?: OpportunityDecision
+}
+
+export interface OpportunityBatchResult {
+  batch_id: string
+  action: OpportunityBatchAction
+  action_label: string
+  status: 'confirmation_required' | 'rejected' | 'applied'
+  requires_confirmation: boolean
+  requested: number
+  succeeded: number
+  failed: number
+  applied_count: number
+  note: string | null
+  request_id: string | null
+  items: OpportunityBatchItem[]
+  audit: {
+    table: string
+    batch_id: string
+    entries: number
+    status: string
+  }
+  message: string
+  generated_at: string
 }
 
 export interface OpportunityView {
@@ -196,6 +252,18 @@ export const opportunityApi = {
   detail: (itemId: string) =>
     client.get<OpportunityDetail>(`/api/opportunities/${encodeURIComponent(itemId)}/detail`)
       .then((r) => r.data),
+
+  batch: (
+    action: OpportunityBatchAction,
+    itemIds: string[],
+    options?: { confirm?: boolean; note?: string },
+  ) =>
+    client.post<OpportunityBatchResult>('/api/opportunities/batch', {
+      action,
+      item_ids: itemIds,
+      confirm: options?.confirm ?? false,
+      note: options?.note,
+    }).then((r) => r.data),
 
   listViews: () =>
     client.get<{ views: OpportunityView[] }>('/api/opportunities/views').then((r) => r.data.views),

@@ -885,6 +885,33 @@ class OpportunityViewRow(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, onupdate=_utcnow)
 
 
+class OpportunityActionRow(Base):
+    """机会批量决策审计（FR-04）
+
+    为什么单独建表而不是只写 events：批量决策是一条可回放的操作链，
+    需要按 batch_id 原子核对「选了几条、检查结果、整批是否执行、谁在何时操作」。
+    events 是系统事件流，按 item 分散后无法还原一次批量操作的完整性。
+    每条 item 一行；rejected 请求也留痕，便于解释「为什么整批没有执行」。
+    """
+    __tablename__ = "opportunity_actions"
+    __table_args__ = (
+        Index("ix_opportunity_actions_user_created", "user_id", "created_at"),
+        Index("ix_opportunity_actions_batch", "batch_id"),
+        Index("ix_opportunity_actions_item", "item_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    batch_id: Mapped[str] = mapped_column(String, nullable=False)
+    user_id: Mapped[str] = mapped_column(String, nullable=False, default="default", server_default="default")
+    item_id: Mapped[str] = mapped_column(String, nullable=False)
+    action: Mapped[str] = mapped_column(String, nullable=False)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="applied")
+    checks_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    request_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+
+
 class StatsSnapshotRow(Base):
 
 

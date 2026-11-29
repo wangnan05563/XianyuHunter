@@ -17,9 +17,16 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text as sa_text
 
 from xianyu_hunter.config import Settings
-from xianyu_hunter.infra.db_models import PriceHistoryRow, _utcnow
+from xianyu_hunter.infra.db_models import (
+    OpportunityActionRow,
+    OpportunityStateRow,
+    PriceHistoryRow,
+    UserCookieRow,
+    _utcnow,
+)
 from xianyu_hunter.infra.repository import Repository
 from xianyu_hunter.web.app import app
 from xianyu_hunter.web.deps import get_container
@@ -110,6 +117,31 @@ def _seed_order(repo: Repository, item_id: str, *, status: str = "succeeded", us
         "price": 100.0, "status": status, "type": "real",
         "created_at": _now(), "user_id": user_id,
     })
+
+
+def _seed_login_cookie(repo: Repository, user_id: str = "default") -> None:
+    with repo.engine.begin() as conn:
+        conn.execute(UserCookieRow.__table__.insert().values(
+            user_id=user_id, host_key=".goofish.com", name="unb",
+            value="12345678", path="/", expires=-1,
+            is_secure=1, is_httponly=1,
+        ))
+
+
+def _actions(repo: Repository) -> list[dict]:
+    with repo.engine.connect() as conn:
+        return [dict(row) for row in conn.execute(
+            OpportunityActionRow.__table__.select().order_by(
+                OpportunityActionRow.created_at, OpportunityActionRow.id
+            )
+        ).mappings().all()]
+
+
+def _states(repo: Repository) -> list[dict]:
+    with repo.engine.connect() as conn:
+        return [dict(row) for row in conn.execute(
+            OpportunityStateRow.__table__.select()
+        ).mappings().all()]
 
 
 def _seed_queue(repo: Repository) -> None:
@@ -322,3 +354,196 @@ def test_opportunity_detail_high_risk_and_user_isolation(client: TestClient, tmp
     _seed_eval(tmp_repo, "i_other_detail", risk_level="low", score=99, user_id="other")
     assert client.get("/api/opportunities/i_other_detail/detail", headers=_auth_headers()).status_code == 404
     assert client.get("/api/opportunities/no_such_item/detail", headers=_auth_headers()).status_code == 404
+
+
+def test_batch_observe_and_ignore_have_receipt_and_audit(client: TestClient, tmp_repo: Repository) -> None:
+    _seed_queue(tmp_repo)
+    observed = client.post("/api/opportunities/batch", headers=_auth_headers(), json={
+        "action": "observe",
+        "item_ids": ["i_pending", "i_observe"],
+        "note": "先观察两天",
+        "request_id": "req-observe",
+    })
+    assert observed.status_code == 200, observed.text
+    data = observed.json()
+    assert data["status"] == "applied"
+    assert data["requested"] == 2
+    assert data["succeeded"] == 2
+    assert data["applied_count"] == 2
+    assert data["audit"]["entries"] == 2
+    assert all(item["status_after"] == "observing" for item in data["items"])
+
+    states = _states(tmp_repo)
+    assert {state["item_id"] for state in states} == {"i_pending", "i_observe"}
+    assert all(state["status"] == "observing" for state in states)
+    actions = _actions(tmp_repo)
+    assert len(actions) == 2
+    assert all(action["status"] == "applied" and action["action"] == "observe" for action in actions)
+    assert all(action["note"] == "先观察两天" for action in actions)
+
+    listed = client.get("/api/opportunities?status=observing", headers=_auth_headers()).json()
+    assert {item["item_id"] for item in listed["items"]} == {"i_pending", "i_observe"}
+
+    ignored = client.post("/api/opportunities/batch", headers=_auth_headers(), json={
+        "action": "ignore",
+        "item_ids": ["i_dup"],
+        "note": "重复款，忽略",
+    })
+    assert ignored.status_code == 200, ignored.text
+    ignored_data = ignored.json()
+    assert ignored_data["status"] == "applied"
+    detail = client.get("/api/opportunities/i_dup/detail", headers=_auth_headers()).json()
+    assert detail["status"] == "missed"
+    assert "人工忽略" in detail["status_reason"]
+    assert detail["decision"]["action"] == "ignored"
+    assert detail["decision"]["label"] == "已忽略"
+
+
+def test_batch_approve_requires_confirmation_then_applies_atomically(
+    client: TestClient, tmp_repo: Repository
+) -> None:
+    _seed_queue(tmp_repo)
+    _seed_login_cookie(tmp_repo)
+    payload = {
+        "action": "approve",
+        "item_ids": ["i_pending", "i_observe"],
+        "request_id": "req-approve",
+    }
+
+    preflight = client.post("/api/opportunities/batch", headers=_auth_headers(), json=payload)
+    assert preflight.status_code == 200, preflight.text
+    before = preflight.json()
+    assert before["status"] == "confirmation_required"
+    assert before["requires_confirmation"] is True
+    assert before["succeeded"] == 0
+    assert before["audit"]["entries"] == 0
+    assert all(item["passed"] for item in before["items"])
+    keys = {check["key"] for check in before["items"][0]["checks"]}
+    assert {"queue", "state", "price", "login", "duplicate", "quota", "address"} <= keys
+    assert not _states(tmp_repo)
+    assert not _actions(tmp_repo)
+
+    confirmed = client.post(
+        "/api/opportunities/batch", headers=_auth_headers(), json={**payload, "confirm": True},
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    applied = confirmed.json()
+    assert applied["status"] == "applied"
+    assert applied["succeeded"] == 2
+    assert applied["audit"]["entries"] == 2
+    assert all(item["decision_after"]["action"] == "approved" for item in applied["items"])
+    states = _states(tmp_repo)
+    assert {state["status"] for state in states} == {"approved"}
+    assert len(_actions(tmp_repo)) == 2
+    listed = client.get("/api/opportunities?status=pending", headers=_auth_headers()).json()
+    pending = {item["item_id"]: item for item in listed["items"]}
+    assert pending["i_pending"]["decision"]["label"] == "已批准待执行"
+    assert pending["i_observe"]["decision"]["action"] == "approved"
+
+    # 重复批准：整批拒绝，不覆盖已有批准状态
+    again = client.post(
+        "/api/opportunities/batch", headers=_auth_headers(), json={**payload, "confirm": True},
+    )
+    assert again.status_code == 200, again.text
+    rejected = again.json()
+    assert rejected["status"] == "rejected"
+    assert rejected["succeeded"] == 0
+    assert all(item["decision"] and item["decision"]["action"] == "approved" for item in rejected["items"])
+    assert {state["status"] for state in _states(tmp_repo)} == {"approved"}
+    assert len(_actions(tmp_repo)) == 4
+
+
+def test_batch_approve_preflight_rejects_before_confirmation_when_check_fails(
+    client: TestClient, tmp_repo: Repository
+) -> None:
+    _seed_queue(tmp_repo)
+    _seed_login_cookie(tmp_repo)
+    resp = client.post("/api/opportunities/batch", headers=_auth_headers(), json={
+        "action": "approve",
+        "item_ids": ["i_pending", "i_review"],
+    })
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["status"] == "rejected"
+    assert data["requires_confirmation"] is False
+    assert data["succeeded"] == 0
+    assert _states(tmp_repo) == []
+    actions = _actions(tmp_repo)
+    assert len(actions) == 2
+    assert all(action["status"] == "rejected" for action in actions)
+    review_item = next(item for item in data["items"] if item["item_id"] == "i_review")
+    assert review_item["passed"] is False
+
+
+def test_batch_approve_rejects_whole_batch_when_any_item_fails(
+    client: TestClient, tmp_repo: Repository
+) -> None:
+    _seed_queue(tmp_repo)
+    _seed_login_cookie(tmp_repo)
+    resp = client.post("/api/opportunities/batch", headers=_auth_headers(), json={
+        "action": "approve",
+        "item_ids": ["i_pending", "i_review"],
+        "confirm": True,
+    })
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["status"] == "rejected"
+    assert data["succeeded"] == 0
+    assert data["failed"] == 2
+    states = {state["item_id"]: state for state in _states(tmp_repo)}
+    assert states == {}
+    actions = _actions(tmp_repo)
+    assert len(actions) == 2
+    assert all(action["status"] == "rejected" for action in actions)
+    review_item = next(item for item in data["items"] if item["item_id"] == "i_review")
+    assert review_item["passed"] is False
+    assert any(check["status"] == "fail" for check in review_item["checks"])
+
+
+def test_batch_dry_run_records_dry_run_orders_without_real_orders(
+    client: TestClient, tmp_repo: Repository
+) -> None:
+    _seed_queue(tmp_repo)
+    _seed_login_cookie(tmp_repo)
+    today_start = _now().replace(hour=0, minute=0, second=0, microsecond=0)
+    real_before = tmp_repo.count_real_orders_since(today_start, user_id="default")
+    resp = client.post("/api/opportunities/batch", headers=_auth_headers(), json={
+        "action": "dry_run",
+        "item_ids": ["i_pending", "i_observe"],
+    })
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["status"] == "applied"
+    assert data["succeeded"] == 2
+    assert "不产生真实订单" in data["message"]
+    assert all(item["decision_after"]["label"] == "演练已登记" for item in data["items"])
+
+    with tmp_repo.engine.connect() as conn:
+        dry_count = conn.execute(
+            sa_text("SELECT COUNT(1) FROM orders WHERE type='dry_run'")
+        ).scalar()
+    assert dry_count == 2
+    real_after = tmp_repo.count_real_orders_since(today_start, user_id="default")
+    assert real_after == real_before
+    states = {state["item_id"]: state["status"] for state in _states(tmp_repo)}
+    assert states == {"i_pending": "dry_run", "i_observe": "dry_run"}
+
+
+def test_batch_unknown_item_rejects_whole_batch_without_state_write(
+    client: TestClient, tmp_repo: Repository
+) -> None:
+    _seed_queue(tmp_repo)
+    resp = client.post("/api/opportunities/batch", headers=_auth_headers(), json={
+        "action": "ignore",
+        "item_ids": ["i_pending", "missing-item"],
+    })
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["status"] == "rejected"
+    assert data["succeeded"] == 0
+    assert data["failed"] == 2
+    assert data["items"][1]["item_id"] == "missing-item"
+    assert any(check["key"] == "queue" and check["status"] == "fail"
+               for check in data["items"][1]["checks"])
+    assert _states(tmp_repo) == []
+    assert len(_actions(tmp_repo)) == 2

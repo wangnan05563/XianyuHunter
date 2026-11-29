@@ -11,6 +11,7 @@ vi.mock('../../../api/opportunity', () => ({
   opportunityApi: {
     list: vi.fn(),
     updateStatus: vi.fn(),
+    batch: vi.fn(),
     detail: vi.fn(),
     saveView: vi.fn(),
     deleteView: vi.fn(),
@@ -109,6 +110,59 @@ const DETAIL = {
   generated_at: '2026-11-29T00:00:00',
 }
 
+const BATCH_ITEM = {
+  item_id: 'i1',
+  title: 'MacBook Pro 14',
+  status_before: 'pending',
+  status_label_before: '待决策',
+  decision: null,
+  passed: true,
+  warnings: [],
+  checks: [
+    { key: 'queue', label: '机会队列', status: 'pass', detail: '最新评估为低风险，仍在机会队列', blocking: true },
+    { key: 'state', label: '决策状态', status: 'pass', detail: '当前状态「待决策」，可批准', blocking: true },
+    { key: 'price', label: '价格检查', status: 'pass', detail: '当前价 9000.00 元，目标价 10000.00 元', blocking: true },
+    { key: 'login', label: '登录态', status: 'pass', detail: '当前账号存有 1 条 Cookie', blocking: true },
+    { key: 'duplicate', label: '重复检查', status: 'pass', detail: '无重复真实订单/批准记录', blocking: true },
+    { key: 'quota', label: '单日额度', status: 'pass', detail: '未配置单日上限；今日已真实落单 0 次', blocking: true },
+    { key: 'address', label: '收货地址', status: 'warn', detail: '任务地区「上海」已配置；收货地址仍需在支付页人工确认', blocking: false },
+  ],
+}
+
+const BATCH_PREFLIGHT = {
+  batch_id: 'b1b2b3b4c5d6',
+  action: 'approve',
+  action_label: '批准执行',
+  status: 'confirmation_required',
+  requires_confirmation: true,
+  requested: 1,
+  succeeded: 0,
+  failed: 0,
+  applied_count: 0,
+  note: null,
+  request_id: null,
+  items: [BATCH_ITEM],
+  audit: { table: 'opportunity_actions', batch_id: 'b1b2b3b4c5d6', entries: 0, status: 'confirmation_required' },
+  message: '已完成 1 条服务端检查；批准属于危险动作，请确认检查清单后再次提交',
+  generated_at: '2026-11-29T00:00:00',
+}
+
+const BATCH_APPLIED = {
+  ...BATCH_PREFLIGHT,
+  status: 'applied',
+  requires_confirmation: false,
+  succeeded: 1,
+  applied_count: 1,
+  message: '已批量批准执行 1 条机会',
+  audit: { table: 'opportunity_actions', batch_id: 'b1b2b3b4c5d6', entries: 1, status: 'applied' },
+  items: [{
+    ...BATCH_ITEM,
+    status_after: 'pending',
+    status_label_after: '待决策',
+    decision_after: { action: 'approved', label: '已批准待执行', note: null, at: '2026-11-29T00:00:00' },
+  }],
+}
+
 function renderPage() {
   return render(
     <AntdApp>
@@ -125,6 +179,7 @@ describe('机会中心（T06774-T06775）', () => {
     vi.mocked(opportunityApi.updateStatus).mockReset().mockResolvedValue({
       item_id: 'i1', status: 'observing', status_label: '观察',
     })
+    vi.mocked(opportunityApi.batch).mockReset()
     vi.mocked(opportunityApi.saveView).mockReset()
     vi.mocked(opportunityApi.deleteView).mockReset()
     vi.mocked(opportunityApi.detail).mockReset().mockResolvedValue(DETAIL as never)
@@ -166,6 +221,31 @@ describe('机会中心（T06774-T06775）', () => {
     await userEvent.type(screen.getByPlaceholderText('例如：只看待决策高可省'), '高可省')
     await userEvent.click(screen.getByRole('button', { name: /^保\s*存$/ }))
     await waitFor(() => expect(opportunityApi.saveView).toHaveBeenCalledWith('高可省', expect.objectContaining({ status: 'pending' })))
+  })
+
+  it('批量批准先做服务端检查，二次确认后才提交', async () => {
+    vi.mocked(opportunityApi.batch)
+      .mockResolvedValueOnce(BATCH_PREFLIGHT as never)
+      .mockResolvedValueOnce(BATCH_APPLIED as never)
+    renderPage()
+    await screen.findByText('MacBook Pro 14')
+
+    await userEvent.click(screen.getByLabelText('选择 MacBook Pro 14'))
+    expect(screen.getByText(/已选/)).toHaveTextContent('1')
+    await userEvent.click(screen.getByRole('button', { name: '批量批准' }))
+
+    await waitFor(() => expect(opportunityApi.batch).toHaveBeenCalledWith('approve', ['i1']))
+    expect(await screen.findByText('批准前服务端检查')).toBeInTheDocument()
+    expect(screen.getByText('登录态')).toBeInTheDocument()
+    expect(screen.getByText('重复检查')).toBeInTheDocument()
+    expect(screen.getByText(/收货地址仍需在支付页人工确认/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '确认批准' })).toBeEnabled()
+
+    await userEvent.click(screen.getByRole('button', { name: '确认批准' }))
+    await waitFor(() => expect(opportunityApi.batch).toHaveBeenCalledWith(
+      'approve', ['i1'], { confirm: true },
+    ))
+    await waitFor(() => expect(opportunityApi.list).toHaveBeenCalledTimes(2))
   })
 
   it('查看证据打开抽屉，展示价格样本、卖家维度与风险建议', async () => {

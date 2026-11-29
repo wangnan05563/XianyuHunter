@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { App as AntdApp, Input, Modal, Segmented, Select, Spin, Tooltip } from 'antd'
-import { opportunityApi, type OpportunityItem, type OpportunityQueue, type OpportunitySort, type OpportunityStatus, type OpportunityView } from '../../api/opportunity'
+import { App as AntdApp, Checkbox, Input, Modal, Segmented, Select, Spin, Tooltip } from 'antd'
+import {
+  opportunityApi,
+  type OpportunityBatchAction,
+  type OpportunityBatchCheck,
+  type OpportunityBatchResult,
+  type OpportunityItem,
+  type OpportunityQueue,
+  type OpportunitySort,
+  type OpportunityStatus,
+  type OpportunityView,
+} from '../../api/opportunity'
 import { taskApi } from '../../api/task'
 import type { TaskOption } from '../../api/types'
 import { DsButton, DsCard, DsEmptyState, DsStatus, DsTable } from '../../design-system'
@@ -37,6 +47,53 @@ const STATUS_TONE: Record<OpportunityStatus, 'neutral' | 'success' | 'warning' |
 function money(value: number | null | undefined): string {
   if (value === null || value === undefined) return '—'
   return `¥${value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+function canSelect(item: OpportunityItem): boolean {
+  return item.status !== 'executed' && item.status !== 'missed'
+}
+
+function checkTone(status: OpportunityBatchCheck['status']): 'success' | 'danger' | 'warning' {
+  if (status === 'pass') return 'success'
+  return status === 'fail' ? 'danger' : 'warning'
+}
+
+function decisionTone(decision: OpportunityItem['decision']): 'neutral' | 'info' | 'warning' {
+  if (decision?.action === 'approved') return 'info'
+  if (decision?.action === 'dry_run') return 'warning'
+  return 'neutral'
+}
+
+function BatchCheckList({ result }: { readonly result: OpportunityBatchResult }) {
+  return (
+    <div className="opp-batch-review">
+      <div className="opp-batch-summary">
+        <DsStatus tone={result.status === 'applied' ? 'success' : result.status === 'rejected' ? 'danger' : 'warning'}>
+          {result.status === 'applied' ? '已执行' : result.status === 'rejected' ? '整批未执行' : '等待确认'}
+        </DsStatus>
+        <span>{result.message}</span>
+      </div>
+      {result.items.map((item) => (
+        <section className="opp-batch-item" key={item.item_id}>
+          <header className="opp-batch-item__head">
+            <strong>{item.title || item.item_id}</strong>
+            <DsStatus tone={item.passed ? 'success' : 'danger'}>{item.passed ? '检查通过' : '检查未通过'}</DsStatus>
+          </header>
+          <ul className="opp-batch-checks">
+            {item.checks.map((check) => (
+              <li className={`opp-batch-check is-${check.status}`} key={`${item.item_id}-${check.key}`}>
+                <DsStatus tone={checkTone(check.status)}>{check.label}</DsStatus>
+                <span>{check.detail}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      <p className="opp-batch-audit">
+        审计表 {result.audit.table} · 批次 {result.audit.batch_id.slice(0, 12)} · 写入 {result.audit.entries} 条
+      </p>
+    </div>
+  )
 }
 
 function OpportunityActions({ item, onChange, onOpenDetail }: {
@@ -86,6 +143,9 @@ export default function OpportunitiesPage() {
   const [q, setQ] = useState('')
   const [selectedView, setSelectedView] = useState<string>('')
   const [detailItemId, setDetailItemId] = useState<string | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [batchLoading, setBatchLoading] = useState(false)
+  const [batchReview, setBatchReview] = useState<{ result: OpportunityBatchResult; itemIds: string[] } | null>(null)
   const [tasks, setTasks] = useState<TaskOption[]>([])
   const [saveOpen, setSaveOpen] = useState(false)
   const [saveName, setSaveName] = useState('')
@@ -127,6 +187,12 @@ export default function OpportunitiesPage() {
   }, [status, taskId, q, sort, order, selectedView])
 
   useEffect(() => { void load() }, [load])
+
+  useEffect(() => {
+    if (!data) return
+    const visible = new Set(data.items.filter(canSelect).map((item) => item.item_id))
+    setSelectedIds((prev) => prev.filter((id) => visible.has(id)))
+  }, [data])
 
   const counts = data?.counts
   const allTotal = counts ? Object.values(counts).reduce((sum, value) => sum + value, 0) : (data?.total ?? 0)
@@ -173,6 +239,62 @@ export default function OpportunitiesPage() {
       await load()
     } catch (e) {
       message.error(e instanceof Error ? e.message : '状态更新失败')
+    }
+  }
+
+  const toggleSelect = (itemId: string, checked: boolean) => {
+    setSelectedIds((prev) => {
+      if (checked) return prev.includes(itemId) ? prev : [...prev, itemId]
+      return prev.filter((id) => id !== itemId)
+    })
+  }
+
+  const toggleSelectAll = (checked: boolean) => {
+    if (!data) return
+    setSelectedIds(checked ? data.items.filter(canSelect).map((item) => item.item_id) : [])
+  }
+
+  const handleBatch = async (action: OpportunityBatchAction) => {
+    if (selectedIds.length === 0) {
+      message.warning('请先勾选要批量处理的机会')
+      return
+    }
+    const itemIds = [...selectedIds]
+    setBatchLoading(true)
+    try {
+      const result = await opportunityApi.batch(action, itemIds)
+      if (action === 'approve' || result.status !== 'applied') {
+        setBatchReview({ result, itemIds })
+        return
+      }
+      message.success(`${result.message} · 回执 ${result.batch_id.slice(0, 8)}`)
+      setSelectedIds([])
+      await load()
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : '批量操作失败')
+    } finally {
+      setBatchLoading(false)
+    }
+  }
+
+  const handleApproveConfirm = async () => {
+    if (!batchReview) return
+    setBatchLoading(true)
+    try {
+      const result = await opportunityApi.batch('approve', batchReview.itemIds, { confirm: true })
+      if (result.status === 'applied') {
+        message.success(`${result.message} · 回执 ${result.batch_id.slice(0, 8)}`)
+        setBatchReview(null)
+        setSelectedIds([])
+        await load()
+      } else {
+        setBatchReview({ result, itemIds: batchReview.itemIds })
+        message.error(result.message)
+      }
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : '批准失败')
+    } finally {
+      setBatchLoading(false)
     }
   }
 
@@ -250,9 +372,14 @@ export default function OpportunitiesPage() {
       title: '状态',
       key: 'status',
       render: (_: unknown, item: OpportunityItem) => (
-        <Tooltip title={item.status_reason}>
-          <DsStatus tone={STATUS_TONE[item.status]}>{item.status_label}</DsStatus>
-        </Tooltip>
+        <div className="opp-status-stack">
+          <Tooltip title={item.status_reason}>
+            <DsStatus tone={STATUS_TONE[item.status]}>{item.status_label}</DsStatus>
+          </Tooltip>
+          {item.decision && (
+            <DsStatus tone={decisionTone(item.decision)}>{item.decision.label}</DsStatus>
+          )}
+        </div>
       ),
     },
     {
@@ -331,6 +458,41 @@ export default function OpportunitiesPage() {
           <span> · {data?.sort.explain || '每个因子可在卡片中核对'}</span>
         </div>
 
+        {data && data.items.length > 0 && (
+          <>
+            <div className="opp-batch-bar" aria-label="批量决策工具栏">
+              <div className="opp-batch-count">
+                已选 <strong>{selectedIds.length}</strong> 条
+                <Checkbox
+                  className="opp-batch-select-all"
+                  checked={selectedIds.length > 0 && selectedIds.length === data.items.filter(canSelect).length}
+                  indeterminate={selectedIds.length > 0 && selectedIds.length < data.items.filter(canSelect).length}
+                  onChange={(e) => toggleSelectAll(e.target.checked)}
+                >
+                  全选当前页
+                </Checkbox>
+              </div>
+              <div className="opp-batch-actions">
+                <DsButton size="small" loading={batchLoading} disabled={selectedIds.length === 0}
+                  onClick={() => { void handleBatch('observe') }}>批量观察</DsButton>
+                <DsButton size="small" danger loading={batchLoading} disabled={selectedIds.length === 0}
+                  onClick={() => { void handleBatch('ignore') }}>批量忽略</DsButton>
+                <DsButton size="small" loading={batchLoading} disabled={selectedIds.length === 0}
+                  onClick={() => { void handleBatch('dry_run') }}>批量演练</DsButton>
+                <DsButton size="small" type="primary" loading={batchLoading} disabled={selectedIds.length === 0}
+                  onClick={() => { void handleBatch('approve') }}>批量批准</DsButton>
+                {selectedIds.length > 0 && (
+                  <DsButton size="small" type="text" onClick={() => setSelectedIds([])}>清空</DsButton>
+                )}
+              </div>
+            </div>
+            <p className="opp-batch-hint">
+              批准属于危险动作，会先逐条检查登录态、价格、额度、重复与地址；任一检查失败整批不执行。
+              批量演练只落演练记录，不产生真实订单。
+            </p>
+          </>
+        )}
+
         {error ? (
           <DsEmptyState variant="error" title="机会队列加载失败" description={error}
             action={<DsButton onClick={() => { void load() }}>重试</DsButton>} />
@@ -352,18 +514,35 @@ export default function OpportunitiesPage() {
             dataSource={data.items}
             pagination={false}
             size="middle"
+            rowSelection={{
+              selectedRowKeys: selectedIds,
+              onChange: (keys) => setSelectedIds(keys.map((key) => String(key))),
+              getCheckboxProps: (record) => ({ disabled: !canSelect(record) }),
+            }}
           />
         ) : (
           <div className="opp-grid">
             {data.items.map((item) => (
               <article className="opp-card" key={item.item_id}>
                 <header className="opp-card__header">
+                  <Checkbox
+                    className="opp-card__select"
+                    checked={selectedIds.includes(item.item_id)}
+                    disabled={!canSelect(item)}
+                    onChange={(e) => toggleSelect(item.item_id, e.target.checked)}
+                    aria-label={`选择 ${item.title}`}
+                  />
                   <span className="opp-thumb" aria-hidden="true">{item.title.slice(0, 1)}</span>
                   <div className="opp-card__title">
                     <h4>{item.title}</h4>
                     <p>{item.task_name}{item.region ? ` · ${item.region}` : ''}</p>
                   </div>
-                  <DsStatus tone={STATUS_TONE[item.status]}>{item.status_label}</DsStatus>
+                  <div className="opp-status-stack">
+                    <DsStatus tone={STATUS_TONE[item.status]}>{item.status_label}</DsStatus>
+                    {item.decision && (
+                      <DsStatus tone={decisionTone(item.decision)}>{item.decision.label}</DsStatus>
+                    )}
+                  </div>
                 </header>
                 <div className="opp-price-row">
                   <span className="opp-price">{money(item.price)}</span>
@@ -397,6 +576,32 @@ export default function OpportunitiesPage() {
         onClose={() => setDetailItemId(null)}
         onSelectItem={(nextItemId) => setDetailItemId(nextItemId)}
       />
+
+      <Modal
+        title={batchReview?.result.status === 'confirmation_required' ? '批准前服务端检查' : '批量操作结果'}
+        open={Boolean(batchReview)}
+        width={760}
+        onCancel={() => setBatchReview(null)}
+        footer={(
+          <div className="opp-batch-modal-foot">
+            <DsButton onClick={() => setBatchReview(null)}>
+              {batchReview?.result.status === 'confirmation_required' ? '返回修改' : '关闭'}
+            </DsButton>
+            {batchReview?.result.status === 'confirmation_required' && (
+              <DsButton
+                type="primary"
+                loading={batchLoading}
+                disabled={!batchReview.result.items.every((item) => item.passed)}
+                onClick={() => { void handleApproveConfirm() }}
+              >
+                确认批准
+              </DsButton>
+            )}
+          </div>
+        )}
+      >
+        {batchReview && <BatchCheckList result={batchReview.result} />}
+      </Modal>
 
       <Modal
         title="保存机会视图"

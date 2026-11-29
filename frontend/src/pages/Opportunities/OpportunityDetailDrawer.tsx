@@ -16,6 +16,12 @@ const STATUS_TONE: Record<OpportunityStatus, 'neutral' | 'success' | 'warning' |
   missed: 'neutral',
 }
 
+function decisionTone(action: string | undefined): 'neutral' | 'info' | 'warning' {
+  if (action === 'approved') return 'info'
+  if (action === 'dry_run') return 'warning'
+  return 'neutral'
+}
+
 const RISK_COLORS: Record<string, string | undefined> = {
   low: 'green',
   medium: 'orange',
@@ -121,7 +127,12 @@ export default function OpportunityDetailDrawer({
               <h3>{detail.title}</h3>
               <p>{detail.task_name}{detail.region ? ` · ${detail.region}` : ''}</p>
             </div>
-            <DsStatus tone={STATUS_TONE[detail.status]}>{detail.status_label}</DsStatus>
+            <div className="opp-detail-hero__status">
+              <DsStatus tone={STATUS_TONE[detail.status]}>{detail.status_label}</DsStatus>
+              {detail.decision && (
+                <DsStatus tone={decisionTone(detail.decision.action)}>{detail.decision.label}</DsStatus>
+              )}
+            </div>
           </header>
 
           <dl className="opp-detail-metrics">

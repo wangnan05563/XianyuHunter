@@ -2,6 +2,7 @@
 
 端点：
 - GET    /api/opportunities                 机会队列（筛选/排序/分页/保存视图）
+- POST   /api/opportunities/batch             批量决策（观察/忽略/演练/批准，批准前逐条服务端检查）
 - GET    /api/opportunities/{item_id}/detail 机会详情（价格/基准/卖家/风险/轨迹/同类）
 - PATCH  /api/opportunities/{item_id}/status 人工状态（待决策/观察）
 - GET    /api/opportunities/views            保存视图列表
@@ -11,7 +12,9 @@
 投影口径：
 - 机会来自「评估通过」的商品：取每个商品最新一条评估，只保留 risk_level='low'；
 - 同一商品永远只出一行（latest CTE 按 item_id 去重）；
-- 状态优先级：真实执行中/成功订单 > 已售/超过 30 天 > 人工观察 > 评分/目标价不达标 > 待决策。
+- 状态优先级：真实执行中/成功订单 > 已售/超过 30 天 > 人工忽略 > 人工观察 > 评分/目标价不达标 > 待决策。
+- 批量决策：观察写入 observing；忽略写入 ignored 并投影为 missed；演练写入 dry_run 订单；
+  批准只写入 approved 决策与审计，不在此接口直接下单，执行由行动中心承接。
 
 排序可解释：
 - expected_saving = max(任务最高可接受价 - 当前价, 0)
@@ -29,14 +32,14 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text as sa_text
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-from sqlalchemy import text as sa_text
 
 from xianyu_hunter.container import Container
 from xianyu_hunter.domain.order import OrderStatus
 from xianyu_hunter.infra.db_models import (
     EvaluationRow,
+    OpportunityActionRow,
     OrderRow,
     OpportunityStateRow,
     OpportunityViewRow,
@@ -55,6 +58,18 @@ _STATUS_LABELS = {
 }
 _ALLOWED_SORTS = {"score", "saving", "freshness", "confidence", "price_asc", "first_seen"}
 _ALLOWED_STATUS = {"pending", "observing", "needs_review", "executed", "missed"}
+_BATCH_MAX_ITEMS = 50
+_BATCH_ACTION_LABELS = {
+    "observe": "加入观察",
+    "ignore": "忽略",
+    "dry_run": "发起演练",
+    "approve": "批准执行",
+}
+_BATCH_DECISION_LABELS = {
+    "approved": "已批准待执行",
+    "dry_run": "演练已登记",
+    "ignored": "已忽略",
+}
 _SORT_LABELS = {
     "score": "综合排序（预期收益 × 可信度 × 新鲜度）",
     "saving": "预计可省金额",
@@ -114,6 +129,19 @@ class OpportunityViewCreate(BaseModel):
     filters: dict[str, Any] = Field(default_factory=dict)
 
 
+class OpportunityBatchRequest(BaseModel):
+    """批量决策请求。
+
+    confirm 只对危险动作（approve）生效：前端先以 confirm=false 做服务端预检并弹二次确认，
+    用户确认后再以 confirm=true 提交；服务端会重新跑一遍检查，不信任预检结果。
+    """
+    action: Literal["observe", "ignore", "dry_run", "approve"]
+    item_ids: list[str] = Field(min_length=1, max_length=50)
+    confirm: bool = False
+    note: str | None = Field(default=None, max_length=500)
+    request_id: str | None = Field(default=None, max_length=64)
+
+
 def _resolve_user_id(request: Request) -> str:
     return getattr(request.state, "user_id", None) or "default"
 
@@ -147,13 +175,16 @@ _QUEUE_SQL = f"""
         i.last_seen,
         i.is_sold,
         i.task_id,
+        i.seller_id,
         t.name AS task_name,
         t.max_price,
+        t.region AS task_region,
         l.score,
         l.risk_level,
         l.evaluated_at,
         s.status AS override_status,
         s.note AS override_note,
+        s.updated_at AS override_updated_at,
         CASE WHEN EXISTS (
             SELECT 1 FROM orders o
             WHERE o.item_id = i.id
@@ -261,6 +292,8 @@ def _project(row: dict[str, Any], now: datetime) -> dict[str, Any]:
         status, reason = "missed", "商品已售出，错过决策窗口"
     elif age_days > _MISSED_AFTER_DAYS:
         status, reason = "missed", f"首见已超过 {_MISSED_AFTER_DAYS} 天未决策"
+    elif row.get("override_status") == "ignored":
+        status, reason = "missed", "已人工忽略，不再进入决策队列"
     elif row.get("override_status") == "observing":
         status, reason = "observing", "已加入观察"
     elif score < _REVIEW_SCORE_THRESHOLD:
@@ -271,6 +304,23 @@ def _project(row: dict[str, Any], now: datetime) -> dict[str, Any]:
         status, reason = "needs_review", "当前价高于任务目标价"
     else:
         status, reason = "pending", "评分与价格均达标"
+
+    override_status = row.get("override_status")
+    decision = None
+    if override_status in _BATCH_DECISION_LABELS:
+        decision = {
+            "action": override_status,
+            "label": _BATCH_DECISION_LABELS[override_status],
+            "note": row.get("override_note"),
+            "at": _iso_time(row.get("override_updated_at")),
+        }
+    elif override_status == "observing":
+        decision = {
+            "action": "observing",
+            "label": "已加入观察",
+            "note": row.get("override_note"),
+            "at": _iso_time(row.get("override_updated_at")),
+        }
 
     return {
         "item_id": row["item_id"],
@@ -292,7 +342,10 @@ def _project(row: dict[str, Any], now: datetime) -> dict[str, Any]:
         "status": status,
         "status_label": _STATUS_LABELS[status],
         "status_reason": reason,
+        "override_status": override_status,
         "override_note": row.get("override_note"),
+        "decision": decision,
+        "has_active_order": bool(row.get("has_active_order")),
         "sort_factors": {
             "expected_saving": saving,
             "confidence": confidence,
@@ -533,6 +586,279 @@ def _seller_dimensions(item: dict[str, Any], seller: dict[str, Any] | None, scor
     return rows
 
 
+_BATCH_ITEM_ACTION_MAP = {
+    "observe": "observing",
+    "ignore": "ignored",
+    "dry_run": "dry_run",
+    "approve": "approved",
+}
+
+
+def _check(
+    key: str,
+    label: str,
+    passed: bool,
+    detail: str,
+    *,
+    blocking: bool = True,
+) -> dict[str, Any]:
+    """构造一条服务端检查结果。
+
+    blocking=False 用于「需要人工确认但服务端没有档案」的项（如收货地址）：
+    它不会阻断整批，但会以 warn 展示，避免把未校验说成已通过。
+    """
+    return {
+        "key": key,
+        "label": label,
+        "status": "pass" if passed else ("fail" if blocking else "warn"),
+        "detail": detail,
+        "blocking": blocking,
+    }
+
+
+def _login_check(container: Container, user_id: str) -> dict[str, Any]:
+    with container.repo.engine.connect() as conn:
+        count = conn.execute(sa_text(
+            "SELECT COUNT(1) FROM user_cookies WHERE user_id = :uid"
+        ), {"uid": user_id}).scalar() or 0
+    if count > 0:
+        return _check("login", "登录态", True, f"当前账号存有 {int(count)} 条 Cookie")
+    return _check("login", "登录态", False, "当前账号没有可用 Cookie，请重新登录后再批准")
+
+
+def _quota_check(container: Container, user_id: str, requested: int) -> dict[str, Any]:
+    """单日真实落单额度检查；0 表示未配置上限（与 buyer.max_orders_per_day 同口径）。"""
+    try:
+        from xianyu_hunter.infra.yaml_config import get_config
+        limit = int(get_config().buyer.max_orders_per_day)
+    except Exception:  # noqa: BLE001 - 配置读取失败按“不限制”处理，与 Buyer 的默认一致
+        limit = 0
+    today_start = _utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    used = container.repo.count_real_orders_since(today_start, user_id=user_id)
+    if limit <= 0:
+        return _check("quota", "单日额度", True, f"未配置单日上限；今日已真实落单 {used} 次")
+    remaining = max(limit - used, 0)
+    passed = remaining >= requested
+    return _check(
+        "quota", "单日额度", passed,
+        f"上限 {limit} 单/UTC 日，今日已用 {used}，剩余 {remaining}，本批需要 {requested}",
+    )
+
+
+def _address_check(item: dict[str, Any]) -> dict[str, Any]:
+    """地址检查：仓库没有收货地址档案，只能校验任务地区并明确标注人工确认。"""
+    region = (item.get("task_region") or "").strip()
+    if region:
+        return _check(
+            "address", "收货地址", True,
+            f"任务地区「{region}」已配置；收货地址仍需在支付页人工确认",
+        )
+    return _check(
+        "address", "收货地址", False,
+        "任务未配置地区，且系统没有收货地址档案；需在支付页人工确认收货地址",
+        blocking=False,
+    )
+
+
+def _batch_item_checks(
+    action: str,
+    item_id: str,
+    row: dict[str, Any] | None,
+    now: datetime,
+    login: dict[str, Any],
+    quota: dict[str, Any],
+) -> dict[str, Any]:
+    checks: list[dict[str, Any]] = []
+    if row is None:
+        checks.append(_check("queue", "机会队列", False, "商品不在当前机会队列或未完成低风险评估"))
+        return {
+            "item_id": item_id,
+            "title": "",
+            "status_before": None,
+            "status_label_before": None,
+            "decision": None,
+            "checks": checks,
+            "passed": False,
+            "warnings": [],
+        }
+
+    projected = _project(row, now)
+    status = projected["status"]
+    decision = projected.get("decision")
+    checks.append(_check("queue", "机会队列", True, "最新评估为低风险，仍在机会队列"))
+
+    # 状态检查：已执行/已错过不可再操作；批准不允许 needs_review 直接放行
+    if action == "approve":
+        allowed = status in ("pending", "observing")
+        detail = (
+            f"当前状态「{projected['status_label']}」，批准只接受待决策/观察"
+            if not allowed else f"当前状态「{projected['status_label']}」，可批准"
+        )
+    elif action == "dry_run":
+        allowed = status in ("pending", "observing", "needs_review")
+        detail = (
+            f"当前状态「{projected['status_label']}」，可发起演练"
+            if allowed else f"当前状态「{projected['status_label']}」，已结束决策窗口"
+        )
+    else:
+        allowed = status in ("pending", "observing", "needs_review")
+        detail = (
+            f"当前状态「{projected['status_label']}」，可执行该操作"
+            if allowed else f"当前状态「{projected['status_label']}」，已结束决策窗口"
+        )
+    checks.append(_check("state", "决策状态", allowed, detail))
+
+    if action in ("dry_run", "approve"):
+        target = projected.get("target_price")
+        price = projected.get("price")
+        if target is None:
+            checks.append(_check("price", "价格检查", False, "任务未配置目标价，无法确认当前价仍达标"))
+        else:
+            checks.append(_check(
+                "price", "价格检查", float(price) <= float(target),
+                f"当前价 {price:.2f} 元，目标价 {target:.2f} 元",
+            ))
+
+    if action in ("dry_run", "approve"):
+        checks.append(login)
+        if action == "approve":
+            duplicate_passed = not projected.get("has_active_order") and not (
+                decision and decision.get("action") == "approved"
+            )
+            duplicate_detail = "无重复真实订单/批准记录"
+            if projected.get("has_active_order"):
+                duplicate_detail = "已有真实订单进入执行链，禁止重复批准"
+            elif decision and decision.get("action") == "approved":
+                duplicate_detail = "已有批准记录，正在等待执行，禁止重复批准"
+            checks.append(_check("duplicate", "重复检查", duplicate_passed, duplicate_detail))
+            checks.append(quota)
+            checks.append(_address_check(row))
+
+    failed = [c for c in checks if c["status"] == "fail"]
+    return {
+        "item_id": projected["item_id"],
+        "title": projected["title"],
+        "status_before": status,
+        "status_label_before": projected["status_label"],
+        "decision": decision,
+        "checks": checks,
+        "passed": not failed,
+        "warnings": [c for c in checks if c["status"] == "warn"],
+    }
+
+
+def _decision_after(action: str, projected: dict[str, Any], note: str | None, at: datetime) -> dict[str, Any]:
+    labels = {
+        "observe": "已加入观察",
+        "ignore": "已忽略",
+        "dry_run": "演练已登记",
+        "approve": "已批准待执行",
+    }
+    return {
+        "action": _BATCH_ITEM_ACTION_MAP[action],
+        "label": labels[action],
+        "note": note,
+        "at": at.isoformat(timespec="seconds"),
+    }
+
+
+def _status_after(action: str, before: str) -> tuple[str, str]:
+    if action == "observe":
+        return "observing", _STATUS_LABELS["observing"]
+    if action == "ignore":
+        return "missed", _STATUS_LABELS["missed"]
+    return before, _STATUS_LABELS.get(before, before)
+
+
+def _upsert_opportunity_state(
+    conn: Any,
+    user_id: str,
+    item_id: str,
+    status: str,
+    note: str | None,
+    now: datetime,
+) -> None:
+    stmt = sqlite_insert(OpportunityStateRow).values(
+        user_id=user_id, item_id=item_id, status=status,
+        note=note, created_at=now, updated_at=now,
+    )
+    stmt = stmt.on_conflict_do_update(
+        index_elements=["user_id", "item_id"],
+        set_={"status": status, "note": note, "updated_at": now},
+    )
+    conn.execute(stmt)
+
+
+def _insert_audit_rows(
+    conn: Any,
+    batch_id: str,
+    user_id: str,
+    action: str,
+    note: str | None,
+    request_id: str | None,
+    status: str,
+    items: list[dict[str, Any]],
+    now: datetime,
+) -> int:
+    count = 0
+    for item in items:
+        checks = item.get("checks") or []
+        item_id = item.get("item_id") or ""
+        conn.execute(OpportunityActionRow.__table__.insert().values(
+            id=uuid4().hex,
+            batch_id=batch_id,
+            user_id=user_id,
+            item_id=item_id,
+            action=action,
+            status=status,
+            checks_json=json.dumps(checks, ensure_ascii=False),
+            note=note,
+            request_id=request_id,
+            created_at=now,
+        ))
+        count += 1
+    return count
+
+
+def _batch_response(
+    *,
+    batch_id: str,
+    action: str,
+    status: str,
+    items: list[dict[str, Any]],
+    applied_count: int,
+    note: str | None,
+    request_id: str | None,
+    now: datetime,
+    requires_confirmation: bool,
+    message: str,
+    audit_entries: int | None = None,
+) -> dict[str, Any]:
+    entries = applied_count if audit_entries is None else audit_entries
+    return {
+        "batch_id": batch_id,
+        "action": action,
+        "action_label": _BATCH_ACTION_LABELS[action],
+        "status": status,
+        "requires_confirmation": requires_confirmation,
+        "requested": len(items),
+        "succeeded": applied_count,
+        "failed": len(items) - applied_count if status == "rejected" else 0,
+        "applied_count": applied_count,
+        "note": note,
+        "request_id": request_id,
+        "items": items,
+        "audit": {
+            "table": "opportunity_actions",
+            "batch_id": batch_id,
+            "entries": entries,
+            "status": status,
+        },
+        "message": message,
+        "generated_at": now.isoformat(timespec="seconds"),
+    }
+
+
 def _risk_block(item: dict[str, Any], seller: dict[str, Any] | None) -> dict[str, Any]:
     level = item.get("risk_level") or "unknown"
     reasons = item.get("reject_reasons") or []
@@ -583,10 +909,14 @@ def _decision_trail(
             "detail": f"风险等级：{_RISK_LABELS.get(ev['risk_level'], ev['risk_level'] or '未知')}",
         })
     if item.get("override_status"):
+        override_label = _BATCH_DECISION_LABELS.get(
+            item["override_status"],
+            _STATUS_LABELS.get(item["override_status"], item["override_status"]),
+        )
         events.append({
             "at": _iso_time(item.get("override_updated_at")) or first_seen,
             "type": "status",
-            "title": f"人工标记：{_STATUS_LABELS.get(item['override_status'], item['override_status'])}",
+            "title": f"人工标记：{override_label}",
             "detail": item.get("override_note") or "无备注",
         })
     with container.repo.engine.connect() as conn:
@@ -770,6 +1100,144 @@ def list_opportunities(
         "views": _views(container, user_id),
         "generated_at": _utcnow().isoformat(timespec="seconds"),
     }
+
+
+@router.post("/batch")
+def batch_decide(
+    payload: OpportunityBatchRequest,
+    request: Request,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """批量决策：原子校验 + 原子写入 + 逐条审计。
+
+    安全边界：
+    - approve 是危险动作，confirm=false 时只返回服务端检查结果，不落库；
+    - 任一 item 的 blocking 检查失败，整批不执行（不会出现部分成功）；
+    - 检查与写入之间不重新读取商品，避免同一请求内口径漂移；写入在同一事务内完成。
+    """
+    user_id = _resolve_user_id(request)
+    item_ids: list[str] = []
+    for raw in payload.item_ids:
+        value = raw.strip()
+        if value and value not in item_ids:
+            item_ids.append(value)
+    if not item_ids:
+        raise HTTPException(status_code=400, detail="item_ids 不能为空")
+    if len(item_ids) > _BATCH_MAX_ITEMS:
+        raise HTTPException(status_code=400, detail=f"单批最多 {_BATCH_MAX_ITEMS} 条机会")
+
+    now = _utcnow().replace(tzinfo=None)
+    batch_id = uuid4().hex
+    rows = {row["item_id"]: row for row in _query_rows(container, user_id)}
+    login = _login_check(container, user_id)
+    quota = _quota_check(container, user_id, len(item_ids))
+    items = [
+        _batch_item_checks(
+            payload.action, item_id, rows.get(item_id),
+            now, login, quota,
+        )
+        for item_id in item_ids
+    ]
+    all_passed = all(item["passed"] for item in items)
+
+    if not all_passed:
+        failed_count = sum(1 for item in items if not item["passed"])
+        with container.repo.engine.begin() as conn:
+            audit_entries = _insert_audit_rows(
+                conn, batch_id, user_id, payload.action, payload.note,
+                payload.request_id, "rejected", items, now,
+            )
+        return _batch_response(
+            batch_id=batch_id,
+            action=payload.action,
+            status="rejected",
+            items=items,
+            applied_count=0,
+            note=payload.note,
+            request_id=payload.request_id,
+            now=now,
+            requires_confirmation=False,
+            message=f"{failed_count} 条机会检查未通过，整批未执行；逐条原因见 items[].checks",
+            audit_entries=audit_entries,
+        )
+
+    if payload.action == "approve" and not payload.confirm:
+        return _batch_response(
+            batch_id=batch_id,
+            action=payload.action,
+            status="confirmation_required",
+            items=items,
+            applied_count=0,
+            note=payload.note,
+            request_id=payload.request_id,
+            now=now,
+            requires_confirmation=True,
+            message=(
+                f"已完成 {len(items)} 条服务端检查；批准属于危险动作，"
+                "请确认检查清单后再次提交"
+            ),
+            audit_entries=0,
+        )
+
+    state_status = _BATCH_ITEM_ACTION_MAP[payload.action]
+    with container.repo.engine.begin() as conn:
+        for item in items:
+            _upsert_opportunity_state(
+                conn, user_id, item["item_id"], state_status, payload.note, now,
+            )
+            if payload.action == "dry_run":
+                row = rows[item["item_id"]]
+                conn.execute(OrderRow.__table__.insert().values(
+                    id=uuid4().hex,
+                    task_id=row.get("task_id"),
+                    item_id=item["item_id"],
+                    seller_id=row.get("seller_id"),
+                    order_no=None,
+                    price=float(row.get("price") or 0.0),
+                    status=OrderStatus.DRY_RUN.value,
+                    type="dry_run",
+                    screenshot=None,
+                    error="批量演练登记：未启动真实浏览器链路，不产生真实订单",
+                    confirmed_at=None,
+                    paid_at=None,
+                    created_at=now,
+                    user_id=user_id,
+                ))
+        audit_entries = _insert_audit_rows(
+            conn, batch_id, user_id, payload.action, payload.note,
+            payload.request_id, "applied", items, now,
+        )
+
+    for item in items:
+        before = item.get("status_before") or "pending"
+        after, after_label = _status_after(payload.action, before)
+        item["status_after"] = after
+        item["status_label_after"] = after_label
+        item["decision_after"] = _decision_after(
+            payload.action, item, payload.note, now,
+        )
+
+    return _batch_response(
+        batch_id=batch_id,
+        action=payload.action,
+        status="applied",
+        items=items,
+        applied_count=len(items),
+        note=payload.note,
+        request_id=payload.request_id,
+        now=now,
+        requires_confirmation=False,
+        message=(
+            f"已登记 {len(items)} 条演练记录（不产生真实订单；完整浏览器链路由演练 2.0 承接）"
+            if payload.action == "dry_run"
+            else (
+                f"已批准 {len(items)} 条机会，已进入执行队列等待执行"
+                if payload.action == "approve"
+                else f"已批量{_BATCH_ACTION_LABELS[payload.action]} {len(items)} 条机会"
+            )
+        ),
+        audit_entries=audit_entries,
+    )
 
 
 @router.patch("/{item_id}/status")
