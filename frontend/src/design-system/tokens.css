@@ -1,0 +1,95 @@
+/* 四期设计令牌：与 docs/assets/brand/xianyu-hunter-brand.json 对齐。
+ * 新组件只消费 --ds-* 变量；旧页面继续使用 --xh-*，迁移期互不覆盖。
+ */
+
+:root {
+  --ds-brand: #FF6200;
+  --ds-brand-hover: #FF8533;
+  --ds-brand-ink: #A33D00;
+  --ds-brand-soft: #FFF2E8;
+  --ds-brand-on-soft: #A33D00;
+
+  --ds-success: #0B996B;
+  --ds-warning: #B45309;
+  --ds-danger: #D92D20;
+  --ds-info: #2563EB;
+
+  --ds-bg: #F4F1EC;
+  --ds-surface: #FFFFFF;
+  --ds-surface-alt: #FAF8F4;
+  --ds-surface-strong: #F0EBE3;
+  --ds-text: #201D19;
+  --ds-text-2: #5E574E;
+  --ds-text-muted: #8B8378;
+  --ds-line: #E7E1D8;
+  --ds-line-strong: #D2C9BC;
+  --ds-row-hover: #FFF2E8;
+
+  --ds-shadow: 0 1px 2px rgba(32, 29, 25, 0.04), 0 8px 24px rgba(32, 29, 25, 0.06);
+  --ds-shadow-strong: 0 16px 40px rgba(32, 29, 25, 0.12);
+
+  --ds-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --ds-font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  --ds-fs-2xs: 10px;
+  --ds-fs-xs: 11px;
+  --ds-fs-sm: 12px;
+  --ds-fs-md: 14px;
+  --ds-fs-lg: 16px;
+  --ds-fs-xl: 20px;
+  --ds-fs-2xl: 28px;
+
+  --ds-r-sm: 6px;
+  --ds-r-md: 8px;
+  --ds-r-lg: 12px;
+  --ds-r-xl: 16px;
+  --ds-r-pill: 999px;
+
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-5: 20px;
+  --ds-space-6: 24px;
+  --ds-space-7: 28px;
+  --ds-space-8: 32px;
+
+  --ds-motion-fast: 120ms;
+  --ds-motion-base: 180ms;
+  --ds-motion-slow: 280ms;
+  --ds-ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+[data-theme="dark"] {
+  --ds-brand: #FF6200;
+  --ds-brand-hover: #FF8533;
+  --ds-brand-ink: #FFB27A;
+  --ds-brand-soft: rgba(255, 98, 0, 0.16);
+  --ds-brand-on-soft: #FFB27A;
+
+  --ds-success: #3DDC97;
+  --ds-warning: #F5A623;
+  --ds-danger: #FF6B60;
+  --ds-info: #6EA8FF;
+
+  --ds-bg: #0F0E0C;
+  --ds-surface: #1A1815;
+  --ds-surface-alt: #211E1A;
+  --ds-surface-strong: #29251F;
+  --ds-text: rgba(255, 255, 255, 0.90);
+  --ds-text-2: rgba(255, 255, 255, 0.72);
+  --ds-text-muted: rgba(255, 255, 255, 0.56);
+  --ds-line: #302C26;
+  --ds-line-strong: #433D34;
+  --ds-row-hover: rgba(255, 98, 0, 0.12);
+
+  --ds-shadow: 0 1px 2px rgba(0, 0, 0, 0.36), 0 8px 24px rgba(0, 0, 0, 0.28);
+  --ds-shadow-strong: 0 16px 40px rgba(0, 0, 0, 0.46);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ds-motion-fast: 0.01ms;
+    --ds-motion-base: 0.01ms;
+    --ds-motion-slow: 0.01ms;
+  }
+}
