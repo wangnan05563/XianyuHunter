@@ -8,9 +8,9 @@
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Request
 from pydantic import BaseModel, Field, field_validator
 
 from xianyu_hunter.container import Container
@@ -20,6 +20,7 @@ from xianyu_hunter.infra.yaml_config import get_config, reload_config
 from xianyu_hunter.modules.notifier.quiet_hours import is_quiet_now, next_quiet_end
 from xianyu_hunter.modules.notifier.registry import NotifierRegistry
 from xianyu_hunter.web.deps import get_container
+from xianyu_hunter.web.utils import owner_user_id
 
 logger = get_logger()
 
@@ -66,8 +67,16 @@ class QuietHoursBody(BaseModel):
     end: str = "07:00"
     critical_only: bool = True
     weekend_only: bool = False
+    # FR-24：摘要与穿透规则
+    digest_enabled: bool = True
+    digest_interval: Literal["hour", "day"] = "hour"
+    digest_time: str = "09:00"
+    bypass_severities: list[Literal["critical", "important", "info"]] = Field(
+        default_factory=lambda: ["critical"]
+    )
+    bypass_events: list[str] = Field(default_factory=list)
 
-    @field_validator("start", "end")
+    @field_validator("start", "end", "digest_time")
     @classmethod
     def _check_hhmm(cls, v: str) -> str:
         """HH:MM 格式校验；非法值直接 422"""
@@ -153,6 +162,50 @@ def reset_suppressed(container: Container = Depends(get_container)) -> dict[str,
     """清空累计静默计数（用户进入勿扰结束时段后可手动重置）"""
     container.notifier_hub.reset_suppressed()
     return {"ok": True, "suppressed_count": 0}
+
+
+# ============== FR-24 摘要 ==============
+
+@router.get("/digest")
+def get_digest(
+    request: Request,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """摘要预览：待发条目按小时/天窗口聚合，不返回原始载荷"""
+    service = getattr(container, "digest_service", None)
+    if service is None:
+        return {"enabled": False, "pending_count": 0, "item_count": 0,
+                "buckets": [], "items": []}
+    user_id = owner_user_id(request)
+    data = service.pending(user_id)
+    data["latest"] = container.repo.latest_digest_items(user_id=user_id, limit=5)
+    return data
+
+
+@router.post("/digest/flush")
+def flush_digest(
+    request: Request,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """手动收口到期摘要；免打扰期间不会提前送达"""
+    service = getattr(container, "digest_service", None)
+    if service is None:
+        return {"ok": False, "created": 0, "digests": []}
+    user_id = owner_user_id(request)
+    summaries = service.flush_due(user_id)
+    return {
+        "ok": True,
+        "created": len(summaries),
+        "digests": [
+            {
+                "title": item.payload.get("title"),
+                "message": item.payload.get("message"),
+                "link": item.payload.get("link"),
+                "digest_key": item.payload.get("digest_key"),
+            }
+            for item in summaries
+        ],
+    }
 
 
 # ============== 测试推送端点 ==============

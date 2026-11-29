@@ -65,3 +65,18 @@ def next_quiet_end(cfg: "QuietHoursConfig", now: datetime | None = None) -> date
         # 跨午夜：end 在明日
         end_dt = end_dt + timedelta(days=1)
     return end_dt
+
+
+def should_bypass(
+    cfg: "QuietHoursConfig", *, severity: str, event_type: str
+) -> bool:
+    """事件能否穿透免打扰（FR-24 的可配置穿透规则）
+
+    - critical_only=False：兼容旧配置，全部放行；
+    - critical_only=True：severity 命中 bypass_severities 或事件名命中 bypass_events。
+    """
+    if not cfg.critical_only:
+        return True
+    if str(severity or "").lower() in set(cfg.bypass_severities):
+        return True
+    return str(event_type or "") in set(cfg.bypass_events)

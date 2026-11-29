@@ -400,6 +400,45 @@ class NotificationRow(Base):
     user_id: Mapped[str] = mapped_column(String, nullable=False, default="default", server_default="default")
 
 
+class NotificationDigestItemRow(Base):
+    """免打扰期间暂存的通知事件（FR-24）
+
+    为什么不直接写 notifications：普通通知一条事件一行，噪声大；摘要需要先把
+    「同一时段、同一事件」压成一行再合并。event_key 由事件类型 + 任务/商品 +
+    关键载荷派生，bucket_key 是小时/天窗口，二者与 user_id 组成唯一键：
+    同一事件在同一窗口重复到达只累加 count，不会生成第二条摘要条目。
+
+    status=pending 表示尚未进入摘要；included 后即使同一事件再次到达也不会
+    复活，避免用户已看过摘要却被重复推送。payload_json 只用于回放/排障，
+    对外接口不返回原始载荷。
+    """
+
+    __tablename__ = "notification_digest_items"
+    __table_args__ = (
+        UniqueConstraint("user_id", "event_key", "bucket_key", name="uq_digest_item"),
+        Index("ix_digest_user_bucket_status", "user_id", "bucket_key", "status"),
+        Index("ix_digest_user_status_seen", "user_id", "status", "last_seen_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String, nullable=False, default="default", server_default="default")
+    event_key: Mapped[str] = mapped_column(String, nullable=False)
+    bucket_key: Mapped[str] = mapped_column(String, nullable=False)
+    event_type: Mapped[str] = mapped_column(String, nullable=False)
+    severity: Mapped[str] = mapped_column(String, nullable=False, default="info")
+    task_id: Mapped[str] = mapped_column(String, nullable=False, default="")
+    item_id: Mapped[str] = mapped_column(String, nullable=False, default="")
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    deep_link: Mapped[str] = mapped_column(String, nullable=False, default="/inbox")
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
+    digest_key: Mapped[str | None] = mapped_column(String, nullable=True)
+    first_seen_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+
+
 class ActionInboxRow(Base):
     """行动中心统一收件箱读模型（FR-22）
 

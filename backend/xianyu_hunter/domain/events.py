@@ -155,6 +155,8 @@ class Event:
     # 全局流水号：标识触发本事件所属的请求/任务链路
     # 默认空字符串，EventBus._dispatch 时若为空则从 ContextVar 自动注入
     request_id: str = ""
+    # FR-24：事件归属用户。后台线程可能拿不到登录态，空值由 NotifierHub 兜底 default。
+    user_id: str = ""
 
     def __post_init__(self) -> None:
         # 未显式指定 severity 时从 type 推导，确保免打扰决策可用

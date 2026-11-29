@@ -80,6 +80,14 @@ def list_inbox(
             detail=f"priority 必须是 {'/'.join(INBOX_PRIORITY_VALUES)} 之一",
         )
     user_id = owner_user_id(request)
+    # FR-24：打开行动中心时顺手收口已到期的免打扰摘要（免打扰中不会提前）
+    digest = getattr(container, "digest_service", None)
+    if digest is not None:
+        try:
+            digest.flush_due(user_id)
+        except Exception:  # noqa: BLE001
+            # 摘要失败不能阻断收件箱主查询
+            pass
     return _service(container).list(
         user_id,
         types=types,

@@ -33,6 +33,7 @@ from xianyu_hunter.infra.repo_error_logs import ErrorLogsMixin
 from xianyu_hunter.infra.repo_links import TaskLinksMixin
 from xianyu_hunter.infra.repo_deps import TaskDepsMixin
 from xianyu_hunter.infra.repo_notifications import NotificationsMixin
+from xianyu_hunter.infra.repo_digest import NotificationDigestMixin
 from xianyu_hunter.infra.repo_batch_refresh_history import BatchRefreshHistoryMixin
 from xianyu_hunter.infra.repo_price_history import PriceHistoryMixin
 
@@ -49,6 +50,7 @@ class Repository(
     TaskLinksMixin,
     TaskDepsMixin,
     NotificationsMixin,
+    NotificationDigestMixin,
     BatchRefreshHistoryMixin,
     PriceHistoryMixin,
 ):

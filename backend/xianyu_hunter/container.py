@@ -297,6 +297,8 @@ class Container:
     # 用 Any 而非具体类型：避免顶层 container.py 强依赖 chatbot 模块，
     # chromadb 等可选依赖未安装时仍可正常构造（chatbot=None）
     chatbot: Any = None
+    # FR-24：通知摘要服务；wire_notifier 时构造并注入 hub
+    digest_service: Any = None
 
     def wire_notifier(self) -> None:
         """把 NotifierHub 接入 EventBus（构造后只调一次）"""
@@ -327,6 +329,14 @@ class Container:
             warn_unconfigured=warn_unconfigured,
             yaml_credentials=yaml_credentials,
         )
+        # FR-24：摘要服务读 hub 的实时 quiet_hours，API 热更新后立即生效
+        from xianyu_hunter.web.services.notification_digest import NotificationDigestService
+
+        self.digest_service = NotificationDigestService(
+            self.repo,
+            config_provider=lambda: self.notifier_hub.quiet_hours_config,
+        )
+        self.notifier_hub.set_digest_service(self.digest_service)
         # 从用户配置解析订阅事件集合
         # 仅匹配已知 EventType，跳过未知事件名（如 chatbot.* 不通过 NotifierHub 推送）
         subscribed_events = _resolve_subscribed_events(

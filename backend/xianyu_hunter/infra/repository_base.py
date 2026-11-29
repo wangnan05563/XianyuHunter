@@ -29,6 +29,7 @@ _mixin_modules = [
     'xianyu_hunter.infra.repo_evaluations',
     'xianyu_hunter.infra.repo_orders',
     'xianyu_hunter.infra.repo_notifications',
+    'xianyu_hunter.infra.repo_digest',
     'xianyu_hunter.infra.repo_sellers',
 ]
 
@@ -39,7 +40,7 @@ def _get_repository_class():
     for mod_name, cls_name in zip(_mixin_modules, [
         'TasksMixin', 'ItemsMixin', 'EventsMixin', 'ErrorLogsMixin',
         'TaskDepsMixin', 'TaskLinksMixin', 'EvaluationsMixin', 'OrdersMixin',
-        'NotificationsMixin', 'SellersMixin',
+        'NotificationsMixin', 'NotificationDigestMixin', 'SellersMixin',
     ]):
         mod = importlib.import_module(mod_name)
         mixin_classes.append(getattr(mod, cls_name))

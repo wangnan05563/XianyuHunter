@@ -231,6 +231,8 @@ def render(event: Event) -> tuple[str, str]:
         return _task_error(event)
     if event.type == EventType.TUNNEL_STARTED:
         return _tunnel_started(event)
+    if event.type == EventType.NOTIFY_SENT and (event.payload or {}).get("digest"):
+        return _notification_digest(event)
     # 未支持的事件：退化为通用提示
     return _generic(event)
 
@@ -596,6 +598,25 @@ def _tunnel_started(event: Event) -> tuple[str, str]:
         "请保持闲鱼猎人和隧道服务持续运行。",
     ]
     return "[闲鱼猎人] 内网穿透已启动", "\n".join(line for line in body_lines if line or line == "")
+
+
+def _notification_digest(event: Event) -> tuple[str, str]:
+    """免打扰摘要模板：把摘要正文与行动中心入口推到外部渠道"""
+    p = event.payload or {}
+    title = str(p.get("title") or "[XianyuHunter] 通知摘要")
+    message = str(p.get("message") or "")
+    link = str(p.get("link") or "/inbox?priority=digest")
+    if link.startswith("/"):
+        link = f"{_get_web_base_url()}/xianyu{link}"
+    body_lines = [
+        f"# 🌙 {title}",
+        "",
+        message,
+        "",
+        f"🔗 [打开行动中心摘要]({link})",
+    ]
+    body_lines.append(f"\n<font color=\"#999999\">{SEP}_免打扰期间自动合并_</font>")
+    return title, "\n".join(body_lines)
 
 
 def _generic(event: Event) -> tuple[str, str]:

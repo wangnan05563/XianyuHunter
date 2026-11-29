@@ -38,6 +38,12 @@ export interface AppConfig {
       end: string
       critical_only: boolean
       weekend_only: boolean
+      // FR-24：摘要与穿透规则（旧后端配置可能没有，前端按默认值渲染）
+      digest_enabled?: boolean
+      digest_interval?: 'hour' | 'day'
+      digest_time?: string
+      bypass_severities?: Array<'critical' | 'important' | 'info'>
+      bypass_events?: string[]
     }
     subscribed_events: string[]
   }

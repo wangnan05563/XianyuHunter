@@ -221,3 +221,15 @@ class NotificationsMixin:
                 stmt = stmt.where(NotificationRow.user_id == user_id)
             row = conn.execute(stmt).first()
             return self._row_to_dict(row) if row else None
+
+    def get_notification_by_dedup(self, dedup_key: str, user_id: str = "default") -> dict | None:
+        """按 (user_id, dedup_key) 取通知；摘要收口前用它判断是否已生成过"""
+        uid = user_id or "default"
+        with self.engine.connect() as conn:
+            row = conn.execute(
+                select(NotificationRow).where(
+                    NotificationRow.dedup_key == dedup_key,
+                    NotificationRow.user_id == uid,
+                )
+            ).first()
+        return self._row_to_dict(row) if row else None

@@ -5,6 +5,7 @@ import {
   Card,
   Checkbox,
   Divider,
+  Select,
   Space,
   Spin,
   Switch,
@@ -112,6 +113,9 @@ function NotifierChannelsContent() { // NOSONAR S3776：页面级容器组件，
   const enabledChannels = ready ? getEnabledChannels(ready.notifier) : []
   const displayEvents = ready ? filterSubscribedEvents(ready.notifier.subscribed_events) : []
   const legacyEvents = ready ? getLegacySubscribedEvents(ready.notifier.subscribed_events) : []
+  const digestEnabled = ready?.notifier.quiet_hours.digest_enabled ?? true
+  const digestInterval = ready?.notifier.quiet_hours.digest_interval ?? 'hour'
+  const bypassSeverities = ready?.notifier.quiet_hours.bypass_severities ?? ['critical']
 
   const groups = useMemo(() => {
     const result: Record<Pricing, ChannelDef[]> = { free: [], freemium: [], paid: [] }
@@ -438,7 +442,7 @@ function NotifierChannelsContent() { // NOSONAR S3776：页面级容器组件，
               <div>
                 <div style={{ fontWeight: 500 }}>启用免打扰</div>
                 <div style={{ marginTop: 2, fontSize: 12, color: token.colorTextTertiary }}>
-                  静默期内仅 critical 事件可按策略放行
+                  静默期内按下方穿透规则放行，其余事件进入摘要队列
                 </div>
               </div>
               <Switch
@@ -509,7 +513,7 @@ function NotifierChannelsContent() { // NOSONAR S3776：页面级容器组件，
                 disabled={!ready.notifier.quiet_hours.enabled}
                 onChange={(e) => updateQuietHours({ critical_only: e.target.checked })}
               >
-                仅 critical 级别可推送（其他事件落本地“待发摘要”）
+                仅穿透规则允许的事件可推送（其余事件落本地摘要）
               </Checkbox>
               <Checkbox
                 checked={ready.notifier.quiet_hours.weekend_only}
@@ -518,6 +522,75 @@ function NotifierChannelsContent() { // NOSONAR S3776：页面级容器组件，
               >
                 仅周末启用（工作日保持全量推送）
               </Checkbox>
+            </Space>
+
+            <Divider />
+
+            <Space direction="vertical" size={10} style={{ width: '100%' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <div style={{ fontWeight: 500 }}>免打扰期间生成摘要</div>
+                  <div style={{ fontSize: 12, color: token.colorTextTertiary }}>
+                    被抑制事件按窗口合并，摘要进入行动中心，附每类事件深链
+                  </div>
+                </div>
+                <Switch
+                  checked={digestEnabled}
+                  disabled={!ready.notifier.quiet_hours.enabled}
+                  onChange={(v) => updateQuietHours({ digest_enabled: v })}
+                  aria-label="生成免打扰摘要"
+                  data-testid="notifier-digest-switch"
+                />
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <span style={{ fontSize: 12 }}>汇总粒度</span>
+                <Select
+                  size="small"
+                  value={digestInterval}
+                  disabled={!ready.notifier.quiet_hours.enabled || !digestEnabled}
+                  onChange={(v) => updateQuietHours({ digest_interval: v })}
+                  options={[
+                    { value: 'hour', label: '每小时' },
+                    { value: 'day', label: '每天' },
+                  ]}
+                  style={{ width: 96 }}
+                  aria-label="摘要汇总粒度"
+                />
+                {digestInterval === 'day' && (
+                  <TimePicker
+                    size="small"
+                    aria-label="每日摘要时间"
+                    format="HH:mm"
+                    minuteStep={5}
+                    allowClear={false}
+                    disabled={!ready.notifier.quiet_hours.enabled || !digestEnabled}
+                    value={timeToPickerValue(ready.notifier.quiet_hours.digest_time ?? '09:00')}
+                    onChange={(v) => {
+                      if (v) updateQuietHours({ digest_time: v.format('HH:mm') })
+                    }}
+                  />
+                )}
+              </div>
+              <Checkbox
+                checked={bypassSeverities.includes('important')}
+                disabled={!ready.notifier.quiet_hours.enabled || !ready.notifier.quiet_hours.critical_only}
+                onChange={(e) => updateQuietHours({
+                  bypass_severities: e.target.checked ? ['critical', 'important'] : ['critical'],
+                })}
+              >
+                重要（important）事件也穿透；critical 始终穿透
+              </Checkbox>
+              <Select
+                mode="tags"
+                size="small"
+                allowClear
+                value={ready.notifier.quiet_hours.bypass_events ?? []}
+                disabled={!ready.notifier.quiet_hours.enabled || !ready.notifier.quiet_hours.critical_only}
+                onChange={(values) => updateQuietHours({ bypass_events: values.map(String) })}
+                options={notifiableEventTypes.map((event) => ({ value: event.key, label: event.label }))}
+                placeholder="额外穿透事件（可选，如 BUY_SUCCEEDED）"
+                aria-label="额外穿透事件"
+              />
             </Space>
           </Card>
 

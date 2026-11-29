@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import warnings
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 # 路径统一入口：避免硬编码 Path("config") / Path("data/chromadb")
 from xianyu_hunter.paths import get_config_dir, get_chromadb_path
@@ -77,18 +77,42 @@ class NotifierChannelsConfig(BaseModel):
 
 
 class QuietHoursConfig(BaseModel):
-    """P3-F-10 免打扰时段配置
+    """P3-F-10 免打扰时段配置 + FR-24 摘要/穿透规则
 
     - enabled: 总开关；关闭时所有事件照常推送
     - start / end: 24h "HH:MM"；支持跨午夜（如 23:00-07:00 表示 23:00 → 次日 07:00）
-    - critical_only: 免打扰时段内仅 critical 级别可推送，其他事件落本地"待发摘要"
+    - critical_only: 免打扰时段内仅「穿透规则」允许的事件可推送，其余落本地摘要
     - weekend_only: 仅周末（周六/日）启用；工作日保持全量推送
+    - digest_enabled: 被抑制的事件是否进入摘要（关闭时只计数不生成摘要）
+    - digest_interval: hour / day；按小时或按天合并
+    - digest_time: day 模式下每天收口摘要的 HH:MM（hour 模式忽略）
+    - bypass_severities: 可穿透免打扰的严重度列表（默认仅 critical）
+    - bypass_events: 额外可穿透的事件类型名（如 BUY_SUCCEEDED / TASK_ERROR）
     """
     enabled: bool = False
     start: str = "23:00"
     end: str = "07:00"
     critical_only: bool = True
     weekend_only: bool = False
+    digest_enabled: bool = True
+    digest_interval: Literal["hour", "day"] = "hour"
+    digest_time: str = "09:00"
+    bypass_severities: list[Literal["critical", "important", "info"]] = Field(
+        default_factory=lambda: ["critical"]
+    )
+    bypass_events: list[str] = Field(default_factory=list)
+
+    @field_validator("start", "end", "digest_time")
+    @classmethod
+    def _check_hhmm(cls, v: str) -> str:
+        """配置落盘前校验 HH:MM；避免坏值到运行期才炸"""
+        parts = str(v).split(":")
+        if len(parts) != 2 or not all(part.isdigit() for part in parts):
+            raise ValueError(f"时间格式必须为 HH:MM，收到: {v!r}")
+        hour, minute = int(parts[0]), int(parts[1])
+        if not (0 <= hour < 24 and 0 <= minute < 60):
+            raise ValueError(f"时间越界 00:00-23:59，收到: {v!r}")
+        return f"{hour:02d}:{minute:02d}"
 
 
 class NotifierConfig(BaseModel):
@@ -554,7 +578,7 @@ class AIBudgetConfig(BaseModel):
 class XianyuImConfig(BaseModel):
     """闲鱼 IM WebSocket 长连接配置（T05073 / O-01，L1 骨架）
 
-    设计约束（docs/requirements/闲鱼IM-WebSocket协议评估-20261110.md §7 降级契约）：
+    设计约束（docs/requirements/评估-闲鱼IM-WebSocket协议-20261110.md §7 降级契约）：
     - enabled 默认 False：未显式开启时行为与当前版本一致（不建连、不占资源）；
     - 页面轮询是常备降级底座，IM 只是「快路径」，任何情况下不得依赖 IM 才能工作；
     - 重连指数退避 + 连续失败超阈值即降级，降级后不自动升回（避免抖动放大）。

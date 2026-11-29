@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 from xianyu_hunter.domain.events import Event, EventType, severity_of
 from xianyu_hunter.infra.logger import get_logger
 from xianyu_hunter.modules.notifier.models import NotifyResult
-from xianyu_hunter.modules.notifier.quiet_hours import is_quiet_now
+from xianyu_hunter.modules.notifier.quiet_hours import is_quiet_now, should_bypass
 from xianyu_hunter.modules.notifier.registry import NotifierRegistry
 
 if TYPE_CHECKING:
@@ -100,6 +100,8 @@ class NotifierHub:
         # 可选：写入推送结果到 events 表，供 business_kpi 推送失败率 KPI 统计
         # 不传 repo 时（如单元测试）跳过落库，保持向后兼容
         self._repo = repo
+        # FR-24：免打扰摘要服务由组合根注入，hub 只负责把被抑制事件交给它
+        self._digest = None
 
     @property
     def notifiers(self) -> list:
@@ -113,6 +115,10 @@ class NotifierHub:
     def set_quiet_hours(self, cfg: "QuietHoursConfig | None") -> None:
         """热更新 quiet hours 配置（API 端可调）"""
         self._quiet_hours = cfg
+
+    def set_digest_service(self, service) -> None:
+        """注入摘要服务（组合根在 wire_notifier 中调用）"""
+        self._digest = service
 
     def is_suppressed_now(self) -> bool:
         """当前是否处于静默状态（UI 用来显示"勿扰中"徽章）"""
@@ -138,23 +144,34 @@ class NotifierHub:
     async def send(self, event: Event) -> list[NotifyResult]:
         """fan-out 推送：同一事件并发到所有已配置渠道
 
-        P3-F-10：quiet hours 判定
-        - 不在静默窗口：照常推送
-        - 在静默窗口 + critical_only=False：照常推送
-        - 在静默窗口 + severity == critical：照常推送（critical 永远可达）
-        - 在静默窗口 + 其他：静默（计入 suppressed_count，返回 success=True 占位结果）
+        FR-24：
+        - 先收口已到期的免打扰摘要（若服务已注入），避免旧摘要一直压着；
+        - 静默窗口内，命中穿透规则的事件照常推送；
+        - 其余事件写入摘要队列并返回 success=True 占位结果，不算推送失败。
         """
         # 推导 severity：调用方显式传优先，否则按 type 查表
         sev = event.severity or severity_of(event.type)
+        user_id = str(getattr(event, "user_id", "") or "default")
+        digest = getattr(self, "_digest", None)
+
+        # 先收口旧摘要；摘要自身走 _dispatch，不再进入 quiet 判定
+        if digest is not None:
+            try:
+                for summary in digest.flush_due(user_id):
+                    await self._dispatch(summary)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(f"[digest] 收口摘要失败: {exc}")
 
         if self._quiet_hours and is_quiet_now(self._quiet_hours):
-            suppressed = (
-                self._quiet_hours.critical_only and sev != "critical"
+            bypass = should_bypass(
+                self._quiet_hours, severity=sev, event_type=event.type.value,
             )
-            if suppressed:
+            if not bypass:
                 with self._suppressed_lock:
                     self._suppressed_count += 1
                     self._suppressed_last_at = event.timestamp
+                if digest is not None:
+                    digest.record_suppressed(event)
                 logger.info(
                     f"[quiet-hours] 静默事件 {event.type.value} "
                     f"(severity={sev}) 累计 {self._suppressed_count}"
@@ -167,6 +184,14 @@ class NotifierHub:
                     response=f"quiet hours ({self._quiet_hours.start}-{self._quiet_hours.end})",
                 )]
 
+        return await self._dispatch(event)
+
+    async def send_immediately(self, event: Event) -> list[NotifyResult]:
+        """绕过免打扰直发（摘要收口后由服务调用；也供测试显式外发）"""
+        return await self._dispatch(event)
+
+    async def _dispatch(self, event: Event) -> list[NotifyResult]:
+        """纯 fan-out + 推送结果落库；quiet/digest 判定都在 send() 中"""
         if not self._notifiers:
             logger.warning("NotifierHub 未配置任何渠道，事件被丢弃")
             return []
