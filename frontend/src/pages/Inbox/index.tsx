@@ -16,6 +16,8 @@ import {
 import { formatDateTime } from '../../utils/timeFormat'
 import {
   inboxApi,
+  type InboxAction,
+  type InboxActResponse,
   type InboxItem,
   type InboxListResponse,
   type InboxPriority,
@@ -65,13 +67,28 @@ function minutesLabel(minutes?: number | null): string {
   return `${Math.floor(minutes / 1440)} 天`
 }
 
+function newRequestId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID().replaceAll('-', '')
+  }
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
+}
+
+function actionButtonClass(action: InboxAction): string {
+  const classes = ['inbox-action-button']
+  if (action.danger) classes.push('is-danger')
+  else if (action.action === 'approve' || action.action === 'self_heal') classes.push('is-primary')
+  return classes.join(' ')
+}
+
 export default function InboxPage() {
-  const { message } = AntdApp.useApp()
+  const { message, modal } = AntdApp.useApp()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [data, setData] = useState<InboxListResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState(false)
+  const [acting, setActing] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const typeFilter = parseType(searchParams.get('type'))
@@ -165,6 +182,112 @@ export default function InboxPage() {
     }
   }
 
+  const handleActResult = async (item: InboxItem, action: InboxAction, res: InboxActResponse) => {
+    if (res.status === 'confirmation_required') {
+      message.info(res.message || '请完成确认后再执行')
+      return
+    }
+    if (res.ok) {
+      message.success(`${action.label}：${res.message}`)
+      if (action.action === 'view') {
+        const link = res.result && typeof res.result.deep_link === 'string'
+          ? res.result.deep_link
+          : item.deep_link
+        if (link && link.startsWith('/') && link !== '/inbox') navigate(link)
+      }
+      await load()
+      return
+    }
+    const trace = res.trace_id ? `（审计 ${res.trace_id}）` : ''
+    message.error(`${action.label}失败：${res.message}${trace}`)
+  }
+
+  const executeAct = async (
+    item: InboxItem,
+    action: InboxAction,
+    options: { requestId: string; token?: string | null },
+  ) => {
+    const key = `${item.id}:${action.action}`
+    setActing(key)
+    try {
+      const res = await inboxApi.act(item.id, {
+        action: action.action,
+        confirm: action.requires_confirmation,
+        confirmation_token: options.token ?? undefined,
+        request_id: options.requestId,
+      })
+      await handleActResult(item, action, res)
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : `${action.label}失败`)
+    } finally {
+      setActing(null)
+    }
+  }
+
+  const openConfirm = (
+    item: InboxItem,
+    action: InboxAction,
+    options: { requestId: string; token?: string | null },
+  ) => {
+    modal.confirm({
+      title: `${action.label}：${item.title}`,
+      width: 480,
+      okText: '确认执行',
+      cancelText: '取消',
+      okButtonProps: action.danger ? { danger: true } : undefined,
+      content: (
+        <div className="inbox-confirm">
+          <p>{item.body}</p>
+          {action.danger ? (
+            <div className="inbox-confirm-danger">
+              危险动作：将进入真实执行或重启链路，可能产生订单或影响正在运行的任务。
+              请核对价格、账号与任务状态；本次已生成一次性二次确认令牌。
+            </div>
+          ) : (
+            <div className="inbox-confirm-note">动作会写入审计记录；失败时通知会保留。</div>
+          )}
+        </div>
+      ),
+      onOk: async () => {
+        await executeAct(item, action, options)
+      },
+    })
+  }
+
+  const requestAct = async (item: InboxItem, action: InboxAction) => {
+    if (!action.enabled) {
+      message.warning(action.disabled_reason || '当前动作不可用')
+      return
+    }
+    const requestId = newRequestId()
+    if (action.confirmation === 'none') {
+      await executeAct(item, action, { requestId })
+      return
+    }
+    if (action.confirmation === 'double') {
+      const key = `${item.id}:${action.action}`
+      setActing(key)
+      try {
+        const pre = await inboxApi.act(item.id, {
+          action: action.action,
+          confirm: false,
+          request_id: requestId,
+        })
+        if (pre.status !== 'confirmation_required' || !pre.confirmation_token) {
+          await handleActResult(item, action, pre)
+          return
+        }
+        openConfirm(item, action, { requestId, token: pre.confirmation_token })
+      } catch (e) {
+        message.error(e instanceof Error ? e.message : `${action.label}确认失败`)
+      } finally {
+        setActing(null)
+      }
+      return
+    }
+    openConfirm(item, action, { requestId })
+  }
+
   const typeOptions = useMemo(() => (
     TYPE_OPTIONS.map((option) => ({
       ...option,
@@ -183,7 +306,7 @@ export default function InboxPage() {
         <div>
           <div className="inbox-eyebrow"><InboxOutlined /> 行动中心 / 只处理需要你的事</div>
           <h1 className="inbox-title">统一收件箱</h1>
-          <p className="inbox-subtitle">价格、账号、执行、审批、系统周报统一收口；每条通知都有来源、时间与深链。</p>
+          <p className="inbox-subtitle">价格、账号、执行、审批、系统周报统一收口；每条通知都能直接变成动作，动作后进审计。</p>
         </div>
         <div className="inbox-header-actions">
           <button type="button" className="inbox-text-button" onClick={() => void load()} disabled={loading}>
@@ -289,33 +412,51 @@ export default function InboxPage() {
                   <ul className="inbox-list">
                     {group.items.map((item) => (
                       <li key={item.id}>
-                        <button
-                          type="button"
-                          className={`inbox-row${item.unread ? ' is-unread' : ''}`}
-                          onClick={() => void openItem(item)}
-                          aria-label={`${item.unread ? '未读：' : ''}${item.title}`}
-                        >
-                          <span className={`inbox-row-icon is-${TYPE_TONE[item.type]}`}>
-                            {TYPE_ICON[item.type]}
-                          </span>
-                          <span className="inbox-row-main">
-                            <span className="inbox-row-kicker">
-                              {item.unread ? <span className="inbox-unread-dot" aria-hidden="true" /> : null}
-                              {item.priority_label} · {item.type_label}
-                              <span className="inbox-source">{item.source_label}</span>
+                        <div className={`inbox-row-shell${item.unread ? ' is-unread' : ''}`}>
+                          <button
+                            type="button"
+                            className="inbox-row"
+                            onClick={() => void openItem(item)}
+                            aria-label={`${item.unread ? '未读：' : ''}${item.title}`}
+                          >
+                            <span className={`inbox-row-icon is-${TYPE_TONE[item.type]}`}>
+                              {TYPE_ICON[item.type]}
                             </span>
-                            <strong className="inbox-row-title">{item.title}</strong>
-                            <span className="inbox-row-body">{item.body}</span>
-                            <span className="inbox-row-meta">
-                              <span>{formatDateTime(item.created_at)}</span>
-                              {item.age_minutes != null ? <span>· {minutesLabel(item.age_minutes)}前</span> : null}
+                            <span className="inbox-row-main">
+                              <span className="inbox-row-kicker">
+                                {item.unread ? <span className="inbox-unread-dot" aria-hidden="true" /> : null}
+                                {item.priority_label} · {item.type_label}
+                                <span className="inbox-source">{item.source_label}</span>
+                              </span>
+                              <strong className="inbox-row-title">{item.title}</strong>
+                              <span className="inbox-row-body">{item.body}</span>
+                              <span className="inbox-row-meta">
+                                <span>{formatDateTime(item.created_at)}</span>
+                                {item.age_minutes != null ? <span>· {minutesLabel(item.age_minutes)}前</span> : null}
+                              </span>
                             </span>
-                          </span>
-                          <span className="inbox-row-trailing">
-                            {item.read_at ? <Tag bordered={false}>已读</Tag> : <Tag color="red" bordered={false}>未读</Tag>}
-                            {item.deep_link ? <span className="inbox-deep-link">查看 →</span> : null}
-                          </span>
-                        </button>
+                            <span className="inbox-row-trailing">
+                              {item.read_at ? <Tag bordered={false}>已读</Tag> : <Tag color="red" bordered={false}>未读</Tag>}
+                              {item.deep_link ? <span className="inbox-deep-link">查看 →</span> : null}
+                            </span>
+                          </button>
+                          {(item.actions?.length ?? 0) > 0 ? (
+                            <div className="inbox-row-actions" aria-label={`${item.title} 可执行动作`}>
+                              {(item.actions ?? []).map((action) => (
+                                <button
+                                  key={action.action}
+                                  type="button"
+                                  className={actionButtonClass(action)}
+                                  title={action.enabled ? undefined : (action.disabled_reason ?? undefined)}
+                                  disabled={!action.enabled || acting === `${item.id}:${action.action}`}
+                                  onClick={() => void requestAct(item, action)}
+                                >
+                                  {acting === `${item.id}:${action.action}` ? '处理中…' : action.label}
+                                </button>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
                       </li>
                     ))}
                   </ul>

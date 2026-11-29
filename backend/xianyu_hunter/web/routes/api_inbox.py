@@ -1,22 +1,25 @@
-"""行动中心统一收件箱 API（FR-22）
+"""行动中心统一收件箱 API（FR-22）与动作卡 API（FR-23）
 
 端点：
 - GET  /api/v3/inbox              五类来源统一收口，按优先级分组，支持 type/read/priority 筛选
 - POST /api/v3/inbox/read         批量标记已读（正文：{"ids": [动作卡 id]}）
 - POST /api/v3/inbox/read_all     全部当前收件箱标记已读，并同步旧通知中心
 - POST /api/v3/inbox/{item_id}/read 单条已读（前端点击卡片或“标记已读”）
+- POST /api/v3/inbox/{item_id}/act  动作卡（批准/暂停/重试/演练/自愈/查看；危险动作二次确认）
 
-只读端点会在响应前同步一次来源投影；写端点只改 action_inbox 的 read_at 和对应
-notification 行的 read_at，不在本任务里执行动作（动作卡 FR-23 归 T06779）。
+动作卡执行失败返回 HTTP 200 + status=failed 的结构化回执，不把卡片关闭；
+审计回放走 /api/v3/audit/{trace_id}。
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 
 from xianyu_hunter.container import Container
 from xianyu_hunter.web.deps import get_container
+from xianyu_hunter.web.services.action_cards import ActionCardService
 from xianyu_hunter.web.services.action_inbox import (
     INBOX_PRIORITY_VALUES,
     INBOX_TYPE_VALUES,
@@ -30,8 +33,20 @@ router = APIRouter(prefix="/api/v3/inbox", tags=["action-inbox"])
 _MAX_BATCH = 200
 
 
+class InboxActRequest(BaseModel):
+    action: Literal["approve", "dry_run", "pause", "retry", "self_heal", "view"]
+    confirm: bool = False
+    confirmation_token: str | None = Field(default=None, max_length=128)
+    request_id: str | None = Field(default=None, max_length=64)
+    note: str | None = Field(default=None, max_length=500)
+
+
 def _service(container: Container) -> ActionInboxService:
     return ActionInboxService(container.repo)
+
+
+def _card_service(container: Container) -> ActionCardService:
+    return ActionCardService(container)
 
 
 def _validate_types(raw: list[str] | None) -> list[str]:
@@ -130,3 +145,34 @@ def mark_one_read(
         if row is None:
             raise HTTPException(status_code=404, detail="动作卡不存在或已关闭")
     return result
+
+
+@router.post("/{item_id}/act")
+async def act_on_inbox_item(
+    item_id: str,
+    request: Request,
+    payload: InboxActRequest,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """动作卡：批准/演练/暂停/重试/自愈/查看。
+
+    - 非查看动作第一次调用返回 confirmation_required；
+    - 危险动作（批准、重试）额外返回一次性 confirmation_token，第二次提交须带 token；
+    - 执行失败返回结构化 failed 回执且卡片保持 open/未读。
+    """
+    user_id = owner_user_id(request)
+    try:
+        return await _card_service(container).act(
+            user_id,
+            item_id,
+            action=payload.action,
+            confirm=payload.confirm,
+            confirmation_token=payload.confirmation_token,
+            request_id=payload.request_id,
+            note=payload.note,
+        )
+    except ValueError as exc:
+        message = str(exc)
+        if "不存在或已关闭" in message:
+            raise HTTPException(status_code=404, detail=message) from exc
+        raise HTTPException(status_code=400, detail=message) from exc

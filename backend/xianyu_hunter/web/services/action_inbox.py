@@ -592,7 +592,10 @@ class ActionInboxService:
         total = len(rows)
         page = rows[offset:offset + limit]
         mapped = [_row_to_item(row) for row in page]
-        for item in mapped:
+        from xianyu_hunter.web.services.action_cards import build_action_cards
+
+        for item, row in zip(mapped, page):
+            item["actions"] = build_action_cards(self.repo, row)
             item["age_minutes"] = _age_minutes(
                 datetime.fromisoformat(item["created_at"].replace("Z", "+00:00")),
                 now_utc,

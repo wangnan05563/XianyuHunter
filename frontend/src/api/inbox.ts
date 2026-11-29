@@ -5,6 +5,16 @@ export type InboxType = 'approval' | 'price' | 'account' | 'execution' | 'weekly
 export type InboxPriority = 'critical' | 'attention' | 'normal' | 'digest'
 export type InboxReadFilter = 'unread' | 'read'
 
+export interface InboxAction {
+  action: 'approve' | 'dry_run' | 'pause' | 'retry' | 'self_heal' | 'view'
+  label: string
+  danger: boolean
+  confirmation: 'none' | 'single' | 'double'
+  requires_confirmation: boolean
+  enabled: boolean
+  disabled_reason: string | null
+}
+
 export interface InboxItem {
   id: string
   item_key: string
@@ -24,6 +34,7 @@ export interface InboxItem {
   acted_at: string | null
   created_at: string
   unread: boolean
+  actions?: InboxAction[]
   age_minutes?: number | null
 }
 
@@ -92,6 +103,55 @@ export interface InboxReadResult {
   notifications: number
 }
 
+export interface InboxActParams {
+  action: InboxAction['action']
+  confirm?: boolean
+  confirmation_token?: string | null
+  request_id?: string
+  note?: string
+}
+
+export interface InboxActResponse {
+  ok: boolean
+  status: 'confirmation_required' | 'in_progress' | 'success' | 'failed' | 'rejected'
+  status_label?: string
+  requires_confirmation: boolean
+  confirmation_level?: InboxAction['confirmation']
+  confirmation_token?: string | null
+  expires_at?: string | null
+  trace_id?: string | null
+  request_id?: string
+  action: InboxAction['action']
+  action_label: string
+  item_id: string
+  message: string
+  result?: Record<string, unknown>
+  error_code?: string | null
+  item_status?: 'open' | 'acted' | null
+  idempotent?: boolean
+  audit_url?: string
+  finished_at?: string | null
+}
+
+export interface InboxAuditResponse {
+  trace_id: string
+  action: InboxAction['action']
+  action_label: string
+  status: string
+  status_label: string
+  confirmation_level: InboxAction['confirmation']
+  item_id: string
+  item_key: string
+  item_type: InboxType
+  payload: Record<string, unknown>
+  result: Record<string, unknown>
+  error_code: string | null
+  error_message: string | null
+  started_at: string
+  finished_at: string | null
+  redacted: boolean
+}
+
 export const inboxApi = {
   list: (params?: InboxListParams) =>
     client
@@ -118,4 +178,14 @@ export const inboxApi = {
 
   markAllRead: () =>
     client.post<{ ok: boolean; updated: number; notifications: number }>('/api/v3/inbox/read_all').then((r) => r.data),
+
+  act: (id: string, params: InboxActParams) =>
+    client
+      .post<InboxActResponse>(`/api/v3/inbox/${encodeURIComponent(id)}/act`, params)
+      .then((r) => r.data),
+
+  audit: (traceId: string) =>
+    client
+      .get<InboxAuditResponse>(`/api/v3/audit/${encodeURIComponent(traceId)}`)
+      .then((r) => r.data),
 }

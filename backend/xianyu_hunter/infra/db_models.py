@@ -440,6 +440,47 @@ class ActionInboxRow(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, onupdate=_utcnow)
 
 
+class ActionAuditRow(Base):
+    """行动中心动作卡审计（FR-23）
+
+    为什么单独建表：动作卡可能跨机会、任务、账号三个事实域执行，审计需要一个
+    **与执行结果解耦**的稳定记录——成功、失败、二次确认待办都按 trace_id 可回放；
+    失败时 action_inbox 行保持 open，审计表则保留失败原因，避免「动作失败=通知消失」。
+
+    request_id 唯一约束用于幂等：同一个请求重试不会重复执行，直接返回首次回执。
+    confirm_token 只给危险动作的二次确认使用，GET 审计响应会脱敏掉。
+    """
+
+    __tablename__ = "action_audits"
+    __table_args__ = (
+        UniqueConstraint("user_id", "request_id", name="uq_action_audit_request"),
+        Index("ix_action_audit_trace", "trace_id"),
+        Index("ix_action_audit_user_created", "user_id", "created_at"),
+        Index("ix_action_audit_item", "item_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    trace_id: Mapped[str] = mapped_column(String, nullable=False)
+    user_id: Mapped[str] = mapped_column(String, nullable=False, default="default", server_default="default")
+    item_id: Mapped[str] = mapped_column(String, nullable=False)
+    item_key: Mapped[str] = mapped_column(String, nullable=False)
+    item_type: Mapped[str] = mapped_column(String, nullable=False)
+    action: Mapped[str] = mapped_column(String, nullable=False)
+    action_label: Mapped[str] = mapped_column(String, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String, nullable=False, default="in_progress")
+    confirmation_level: Mapped[str] = mapped_column(String, nullable=False, default="none")
+    request_id: Mapped[str] = mapped_column(String, nullable=False)
+    confirm_token: Mapped[str | None] = mapped_column(String, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    result_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    error_code: Mapped[str | None] = mapped_column(String, nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+
+
 # 5.20 批量采集进度持久化表（断点续传）
 # 暂停时写入待处理 item_id 列表，继续时读取并过滤已处理项。
 # 为什么不用内存：进程重启会丢失进度，导致重复采集；

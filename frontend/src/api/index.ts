@@ -65,6 +65,10 @@ export type {
 export { itemApi } from './item'
 export { inboxApi } from './inbox'
 export type {
+  InboxAction,
+  InboxActParams,
+  InboxActResponse,
+  InboxAuditResponse,
   InboxGroup,
   InboxItem,
   InboxListParams,

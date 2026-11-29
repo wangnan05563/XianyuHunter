@@ -29,6 +29,7 @@ from xianyu_hunter.web.routes import (
     api_accounts,  # 多账号管理：列表/切换/退出/会话事件（/api/auth/accounts）
     api_ai,
     api_anticrawl,
+    api_audit,  # action-audit：动作卡审计回放（FR-23）
     api_auth,
     api_config,
     api_cron,
@@ -594,6 +595,7 @@ def create_app() -> FastAPI:
         (api_anticrawl, "router"),           # anticrawl：反爬登录管理
         (api_notifications, "router"),       # notifications：通知中心
         (api_inbox, "router"),               # action-inbox：行动中心统一收件箱（FR-22）
+        (api_audit, "router"),                # action-audit：动作卡审计回放（FR-23）
         (api_opportunities, "router"),        # opportunities：统一机会队列
         (api_risk, "router"),                 # risk：全局三通道暂停（FR-05）
         (api_items, "router"),               # items：商品数据
