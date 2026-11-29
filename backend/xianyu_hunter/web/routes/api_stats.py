@@ -21,6 +21,7 @@ from fastapi import APIRouter
 
 from xianyu_hunter.web.routes.stats_overview import router as overview_router
 from xianyu_hunter.web.routes.stats_today import router as today_router
+from xianyu_hunter.web.routes.stats_briefing import router as briefing_router
 from xianyu_hunter.web.routes.timeline import router as timeline_router
 from xianyu_hunter.web.routes.sse_stream import router as sse_router
 from xianyu_hunter.web.routes.price_histogram import router as price_router
@@ -37,6 +38,7 @@ from xianyu_hunter.web.routes.stats_price_trend import router as price_trend_rou
 router = APIRouter(tags=["stats"])
 router.include_router(overview_router)
 router.include_router(today_router)
+router.include_router(briefing_router)
 router.include_router(timeline_router)
 router.include_router(sse_router)
 router.include_router(price_router)
