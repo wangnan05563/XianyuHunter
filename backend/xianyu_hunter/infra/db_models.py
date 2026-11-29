@@ -400,6 +400,46 @@ class NotificationRow(Base):
     user_id: Mapped[str] = mapped_column(String, nullable=False, default="default", server_default="default")
 
 
+class ActionInboxRow(Base):
+    """行动中心统一收件箱读模型（FR-22）
+
+    为什么建表而不是每次查询都临时拼：收件箱需要「跨来源已读状态」和后续动作回执，
+    而 notifications / orders / opportunity_actions 各自只拥有自己的事实。表里存的是
+    跨来源投影后的统一卡片，item_key 是每个来源事件的稳定身份；列表每次先同步再读，
+    这样来源更新不会重刷已读，用户读过的卡片也不会因为下一次轮询回到未读。
+
+    ref_type + ref_id 指回原始事实，动作卡（FR-23）据此执行；deep_link 只用于展示层跳转。
+    status 预留 open / acted / dismissed；T06778 只写 open。
+    """
+
+    __tablename__ = "action_inbox"
+    __table_args__ = (
+        UniqueConstraint("user_id", "item_key", name="uq_action_inbox_item"),
+        Index("ix_action_inbox_user_created", "user_id", "created_at"),
+        Index("ix_action_inbox_user_type", "user_id", "type"),
+        Index("ix_action_inbox_user_unread", "user_id", "read_at"),
+    )
+
+    # 稳定短 id：由 (user_id,item_key) 派生，动作卡按 id 回查不会因重启变化
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    item_key: Mapped[str] = mapped_column(String, nullable=False)
+    user_id: Mapped[str] = mapped_column(String, nullable=False, default="default", server_default="default")
+    type: Mapped[str] = mapped_column(String, nullable=False)  # approval/price/account/execution/weekly
+    priority: Mapped[str] = mapped_column(String, nullable=False)  # critical/attention/normal/digest
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    source: Mapped[str] = mapped_column(String, nullable=False, default="")
+    source_label: Mapped[str] = mapped_column(String, nullable=False, default="")
+    ref_type: Mapped[str | None] = mapped_column(String, nullable=True)
+    ref_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    deep_link: Mapped[str | None] = mapped_column(String, nullable=True)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="open")
+    read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    acted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow, onupdate=_utcnow)
+
+
 # 5.20 批量采集进度持久化表（断点续传）
 # 暂停时写入待处理 item_id 列表，继续时读取并过滤已处理项。
 # 为什么不用内存：进程重启会丢失进度，导致重复采集；

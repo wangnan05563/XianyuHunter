@@ -45,6 +45,7 @@ from xianyu_hunter.web.routes import (
     api_chatbot,
     api_chatbot_config,
     api_items,
+    api_inbox,  # action-inbox：行动中心统一收件箱（FR-22）
     api_kb,
     api_logs,
     api_maintenance,
@@ -592,6 +593,7 @@ def create_app() -> FastAPI:
         (api_about, "router"),               # about：版本信息 + 检查更新
         (api_anticrawl, "router"),           # anticrawl：反爬登录管理
         (api_notifications, "router"),       # notifications：通知中心
+        (api_inbox, "router"),               # action-inbox：行动中心统一收件箱（FR-22）
         (api_opportunities, "router"),        # opportunities：统一机会队列
         (api_risk, "router"),                 # risk：全局三通道暂停（FR-05）
         (api_items, "router"),               # items：商品数据

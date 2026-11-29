@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { App as AntdApp, Checkbox, Input, Modal, Segmented, Select, Spin, Tooltip } from 'antd'
 import {
   opportunityApi,
@@ -131,6 +131,7 @@ function OpportunityActions({ item, onChange, onOpenDetail }: {
 export default function OpportunitiesPage() {
   const { message } = AntdApp.useApp()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [data, setData] = useState<OpportunityQueue | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -150,6 +151,18 @@ export default function OpportunitiesPage() {
   const [saveOpen, setSaveOpen] = useState(false)
   const [saveName, setSaveName] = useState('')
   const requestId = useRef(0)
+  const focusApplied = useRef(false)
+
+  // 行动中心审批卡的深链 /opportunities?focus=<item_id>：只应用一次，
+  // 之后用户再手动切筛选不会被 URL 反复拉回同一条抽屉。
+  useEffect(() => {
+    if (focusApplied.current) return
+    const focus = searchParams.get('focus')
+    if (focus) {
+      setDetailItemId(focus)
+      focusApplied.current = true
+    }
+  }, [searchParams])
 
   useEffect(() => {
     const timer = globalThis.setTimeout(() => setQ(qInput.trim()), 300)

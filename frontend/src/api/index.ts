@@ -63,6 +63,19 @@ export type {
   NotificationCategory,
 } from './notifications'
 export { itemApi } from './item'
+export { inboxApi } from './inbox'
+export type {
+  InboxGroup,
+  InboxItem,
+  InboxListParams,
+  InboxListResponse,
+  InboxPriority,
+  InboxReadFilter,
+  InboxReadResult,
+  InboxSummary,
+  InboxType,
+  InboxTypeCount,
+} from './inbox'
 export { opportunityApi } from './opportunity'
 export type {
   OpportunityItem,
