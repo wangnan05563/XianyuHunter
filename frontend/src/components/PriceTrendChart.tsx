@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Button, Empty, InputNumber, Space, Spin, Tag } from 'antd'
 import ReactECharts, { type EChartOption } from '@/components/charts/EChart'
 import PriceBenchmarkCard from './PriceBenchmarkCard'
+import EvidenceCardActions from './EvidenceCardActions'
 import { itemApi, type PriceAlertConfig, type PriceIntelligence, type PriceRange } from '../api/item'
 import { formatDateTime, formatShortDateTime } from '../utils/timeFormat'
 
@@ -369,6 +370,9 @@ export default function PriceTrendChart({
       {data && (
         <div style={{ marginBottom: 12 }}>
           <PriceBenchmarkCard benchmark={data.benchmark} />
+          <div style={{ marginTop: 8 }}>
+            <EvidenceCardActions itemId={itemId} taskId={taskId} days={days} />
+          </div>
         </div>
       )}
 

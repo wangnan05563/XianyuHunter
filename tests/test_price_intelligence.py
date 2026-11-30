@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+import json
 
 import pytest
 from fastapi import FastAPI
@@ -8,6 +9,7 @@ from sqlalchemy import insert
 
 from xianyu_hunter.infra.db_models import PriceHistoryRow
 from xianyu_hunter.infra.repository import Repository
+from xianyu_hunter.modules.evidence_card import EvidenceCardService
 from xianyu_hunter.modules.price_intelligence import PriceIntelligenceService
 from xianyu_hunter.web.deps import get_container
 from xianyu_hunter.web.routes.api_price_intelligence import router
@@ -306,3 +308,77 @@ def test_alert_config_requires_task_ownership_and_valid_threshold(repo):
         json={"threshold": 1.2},
     )
     assert bad_range.status_code == 422
+
+
+# ---- T06787 FR-09 价格证据卡 ----
+
+def _seed_card_fixture(repo):
+    _seed_item(repo, "current", title="iPhone 14 128GB 黑色", price=3000)
+    for index, price in enumerate([2800, 2900, 3000, 3100, 3200, 9000], start=1):
+        _seed_item(repo, f"peer-{index}", title=f"iPhone 14 128GB 黑色 {index}", price=price, task_id="t1")
+    _seed_snapshots(repo, [
+        ("current", 3200.0, "collect", "alice", 3),
+        ("current", 3000.0, "detail", "alice", 1),
+        ("peer-1", 2800, "collect", "alice", 2),
+        ("peer-2", 2900, "collect", "alice", 2),
+        ("peer-3", 3000, "collect", "alice", 2),
+        ("peer-4", 3100, "collect", "alice", 2),
+        ("peer-5", 3200, "collect", "alice", 2),
+        ("peer-6", 9000, "collect", "alice", 2),
+    ])
+    repo.upsert_task({
+        "id": "t1", "name": "任务", "keyword": "iPhone 14", "max_price": 3100.0, "user_id": "alice",
+    })
+
+
+def test_evidence_card_service_assembles_whitelist_and_scrubs(repo):
+    _seed_card_fixture(repo)
+    result = EvidenceCardService(repo).build(
+        "current", days=30, user_id="alice", task=repo.get_task("t1", user_id="alice"),
+    )
+    card = result["card"]
+
+    assert card["title"] == "iPhone 14 128GB 黑色"
+    assert card["current_price"]["price"] == 3000.0
+    assert card["current_price"]["ts"] is not None
+    b = card["benchmark"]
+    assert b["median_price"] is not None
+    assert b["current_percentile"] is not None
+    assert b["sample_count"] >= 1
+    assert b["updated_at"] is not None
+    assert {"score", "label"} <= set(b["confidence"])
+    assert card["sources"]["item_url"].endswith("/item?id=current") or "current" in card["sources"]["item_url"]
+    assert card["sources"]["evidence_link"] == "/items?task=t1&focus=current&days=30"
+
+    # NFR-07 脱敏：白名单外字段不得混入卡片数据本体（渲染文案自述"不含账号"除外）
+    dumped = json.dumps(card, ensure_ascii=False)
+    for forbidden in ("cookie", "token", "address", "seller", "user_id", "alice"):
+        assert forbidden not in dumped.lower(), f"敏感字段泄漏: {forbidden}"
+
+    md = result["markdown"]
+    for fragment in ("价格证据卡", "¥3000.00", "市场基准", "分位", "样本量", "快照时间", "可信度", "goofish.com"):
+        assert fragment in md
+
+
+def test_evidence_card_route_json_md_and_validation(repo):
+    _seed_card_fixture(repo)
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_container] = lambda: SimpleNamespace(repo=repo)
+    client = TestClient(app)
+
+    ok = client.get("/api/v3/price-intelligence/current/evidence-card", params={"days": 30, "task_id": "t1"})
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["card"]["item_id"] == "current"
+
+    md = client.get("/api/v3/price-intelligence/current/evidence-card", params={"format": "md"})
+    assert md.status_code == 200
+    assert md.headers["content-type"].startswith("text/markdown")
+    assert "价格证据卡" in md.text
+
+    assert client.get(
+        "/api/v3/price-intelligence/current/evidence-card", params={"days": 15},
+    ).status_code == 422
+    assert client.get(
+        "/api/v3/price-intelligence/current/evidence-card", params={"task_id": "missing"},
+    ).status_code == 404

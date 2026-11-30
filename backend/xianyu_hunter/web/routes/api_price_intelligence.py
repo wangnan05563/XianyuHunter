@@ -3,9 +3,11 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from xianyu_hunter.container import Container
+from xianyu_hunter.modules.evidence_card import EvidenceCardService
 from xianyu_hunter.modules.price_intelligence import PriceIntelligenceService
 from xianyu_hunter.modules.price_watch import (
     _valid_threshold,
@@ -128,3 +130,34 @@ def price_intelligence(
         user_id=user_id,
         task=task,
     )
+
+
+@router.get("/{item_id}/evidence-card")
+def price_evidence_card(
+    item_id: str,
+    request: Request,
+    days: int = Query(30, description="回看天数，仅支持 7/30/90"),
+    task_id: str | None = Query(None, description="任务 ID（深链与心理价按任务维度取）"),
+    fmt: str | None = Query(None, alias="format", description="md=直接返回可复制的 Markdown 文本"),
+    container: Container = Depends(get_container),
+) -> Any:
+    """FR-09 价格证据卡：白名单字段 + Markdown 渲染，不含账号/Cookie/地址。"""
+    if days not in (7, 30, 90):
+        raise HTTPException(status_code=422, detail="days 仅支持 7/30/90")
+    user_id = getattr(request.state, "user_id", None)
+    task = None
+    if task_id:
+        task = container.repo.get_task(task_id, user_id=user_id)
+        if task is None:
+            raise HTTPException(status_code=404, detail="任务不存在")
+    result = EvidenceCardService(container.repo).build(
+        item_id,
+        days=days,
+        user_id=user_id,
+        task=task,
+    )
+    if fmt == "md":
+        return PlainTextResponse(result["markdown"], media_type="text/markdown; charset=utf-8")
+    if fmt not in (None, "json"):
+        raise HTTPException(status_code=422, detail="format 仅支持 json/md")
+    return result

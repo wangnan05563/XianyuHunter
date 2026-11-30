@@ -108,6 +108,25 @@ export interface PriceAlertConfig {
   source: 'item' | 'task' | 'default'
 }
 
+export interface EvidenceCardResult {
+  card: {
+    item_id: string
+    title: string | null
+    days: number
+    generated_at: string
+    price_type: string
+    price_type_label: string
+    current_price: { price: number | null; ts: string | null; source: string | null; source_label: string | null }
+    benchmark: Record<string, unknown>
+    historical_low: { price: number | null; ts: string | null; source_label: string | null } | null
+    psychological_price: number | null
+    sufficient: boolean
+    insufficient_reason: string | null
+    sources: { item_url: string; evidence_link: string; data_origin: string }
+  }
+  markdown: string
+}
+
 // 商品 API：提供商品摘要的单条与批量查询
 export const itemApi = {
   summary: (itemId: string) =>
@@ -133,6 +152,11 @@ export const itemApi = {
   updatePriceAlertConfig: (itemId: string, taskId: string, threshold: number | null) =>
     client.put<PriceAlertConfig>(`/api/v3/price-intelligence/${itemId}/alert-config`, { threshold }, {
       params: { task_id: taskId },
+    }).then((r) => r.data),
+
+  getEvidenceCard: (itemId: string, taskId: string | undefined, days: number) =>
+    client.get<EvidenceCardResult>(`/api/v3/price-intelligence/${itemId}/evidence-card`, {
+      params: { days, ...(taskId ? { task_id: taskId } : {}) },
     }).then((r) => r.data),
 
   batch: (ids: string[]) =>

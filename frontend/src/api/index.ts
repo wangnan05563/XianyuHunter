@@ -63,7 +63,7 @@ export type {
   NotificationCategory,
 } from './notifications'
 export { itemApi } from './item'
-export type { PriceAlertConfig } from './item'
+export type { PriceAlertConfig, EvidenceCardResult } from './item'
 export { inboxApi } from './inbox'
 export type {
   InboxAction,
