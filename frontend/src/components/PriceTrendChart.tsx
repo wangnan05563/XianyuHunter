@@ -1,101 +1,234 @@
-// 商品价格走势图（PRD FR-F1-2，REQ-007）：近 30 天快照 ECharts 折线，标注降价点
-// 消费方：商品中心行展开（ItemList expandable）
-import { useEffect, useState } from 'react'
-import { Empty, Spin } from 'antd'
-import ReactECharts from '@/components/charts/EChart'
-import { itemApi, type PriceHistoryPoint } from '../api/item'
-import { formatShortDateTime } from '../utils/timeFormat'
+import { useEffect, useMemo, useState } from 'react'
+import { Alert, Button, Empty, Space, Spin, Tag } from 'antd'
+import ReactECharts, { type EChartOption } from '@/components/charts/EChart'
+import { itemApi, type PriceIntelligence, type PriceRange } from '../api/item'
+import { formatDateTime, formatShortDateTime } from '../utils/timeFormat'
 
-// 快照来源中文标签（与后端 price_history.source 枚举对齐）
-const SOURCE_LABELS: Record<string, string> = {
-  collect: '采集',
-  live_search: '实时搜索',
-  detail: '详情采集',
+const RANGES: readonly PriceRange[] = [7, 30, 90]
+
+function formatPrice(value: number | null | undefined): string {
+  return typeof value === 'number' ? `¥${value.toFixed(2)}` : '—'
 }
 
-export default function PriceTrendChart({ itemId }: { readonly itemId: string }) {
-  const [points, setPoints] = useState<PriceHistoryPoint[] | null>(null)
-  const [minPrice, setMinPrice] = useState<number | null>(null)
+export default function PriceTrendChart({
+  itemId,
+  taskId,
+}: {
+  readonly itemId: string
+  readonly taskId?: string
+}) {
+  const [days, setDays] = useState<PriceRange>(30)
+  const [data, setData] = useState<PriceIntelligence | null>(null)
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  // 展开即加载：每次展开重新拉取，保证看到最新快照
+  useEffect(() => {
+    setData(null)
+    setError(null)
+  }, [itemId, taskId])
+
   useEffect(() => {
     if (!itemId) return
+    let cancelled = false
     setLoading(true)
-    itemApi.priceHistory(itemId)
-      .then((data: { points: PriceHistoryPoint[]; min_price: number | null }) => {
-        setPoints(data.points)
-        setMinPrice(data.min_price)
+    setError(null)
+    itemApi.priceIntelligence(itemId, days, taskId)
+      .then((next) => {
+        if (!cancelled) setData(next)
       })
-      .catch(() => setPoints([]))
-      .finally(() => setLoading(false))
-  }, [itemId])
+      .catch(() => {
+        if (!cancelled) setError('价格走势加载失败')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [itemId, days, taskId])
 
-  if (loading) {
-    return <div style={{ textAlign: 'center', padding: 24 }}><Spin /></div>
-  }
-  // 无历史：PRD 明确要求展示「暂无价格记录」而非空图
-  if (!points || points.length === 0) {
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无价格记录" style={{ padding: 16 }} />
+  const option = useMemo<EChartOption | null>(() => {
+    if (!data?.sufficient) return null
+    const labels = data.points.map((point) => formatShortDateTime(point.ts, 'month-day-time'))
+    const dropIndices = data.drops
+      .map((drop) => data.points.findIndex((point) => point.ts === drop.ts && point.price === drop.price))
+      .filter((index) => index >= 0)
+    const lastPoint = data.points[data.points.length - 1]
+    const sameLow = data.range_low && data.historical_low
+      && Math.abs(data.range_low.price - data.historical_low.price) < 1e-9
+    const markLines: Array<{
+      yAxis: number
+      label: { formatter: string; fontSize: number }
+      lineStyle: { color: string; type: 'dashed' | 'dotted' }
+    }> = []
+    if (data.psychological_price !== null) {
+      markLines.push({
+        yAxis: data.psychological_price,
+        label: { formatter: `心理价 ${formatPrice(data.psychological_price)}`, fontSize: 10 },
+        lineStyle: { color: '#faad14', type: 'dashed' },
+      })
+    }
+    if (data.range_low) {
+      markLines.push({
+        yAxis: data.range_low.price,
+        label: { formatter: `${sameLow ? '区间/历史最低' : '区间最低'} ${formatPrice(data.range_low.price)}`, fontSize: 10 },
+        lineStyle: { color: '#52c41a', type: 'dashed' },
+      })
+    }
+    if (data.historical_low && !sameLow) {
+      markLines.push({
+        yAxis: data.historical_low.price,
+        label: { formatter: `历史最低 ${formatPrice(data.historical_low.price)}`, fontSize: 10 },
+        lineStyle: { color: '#722ed1', type: 'dotted' },
+      })
+    }
+    const yAxisMin = Math.min(
+      ...data.points.map((point) => point.price),
+      ...markLines.map((line) => line.yAxis),
+    )
+    return {
+      tooltip: {
+        trigger: 'axis',
+        formatter: (params: unknown) => {
+          const param = (params as Array<{ dataIndex?: number; axisValue?: string }>)[0]
+          const point = data.points[param?.dataIndex ?? 0]
+          if (!point) return param?.axisValue ?? ''
+          return `${formatDateTime(point.ts)}<br/>采集价 ${formatPrice(point.price)}<br/>来源：${point.source_label}`
+        },
+      },
+      grid: { left: 64, right: 112, top: 48, bottom: 48 },
+      xAxis: {
+        type: 'category',
+        data: labels,
+        axisLabel: { fontSize: 10 },
+      },
+      yAxis: { type: 'value', scale: true, min: yAxisMin, axisLabel: { fontSize: 10 } },
+      series: [{
+        type: 'line',
+        data: data.points.map((point) => point.price),
+        smooth: false,
+        connectNulls: false,
+        symbol: 'circle',
+        symbolSize: 6,
+        lineStyle: { width: 2, color: '#2563EB' },
+        itemStyle: { color: '#2563EB' },
+        areaStyle: { color: 'rgba(37, 99, 235, 0.08)' },
+        markPoint: {
+          data: [
+            ...dropIndices.map((index) => ({
+              coord: [labels[index], data.points[index].price],
+              value: '降',
+              symbolSize: 30,
+              itemStyle: { color: '#ff4d4f' },
+              label: { fontSize: 10 },
+            })),
+            ...(lastPoint ? [{
+              coord: [labels[labels.length - 1], lastPoint.price],
+              value: formatPrice(lastPoint.price),
+              symbolSize: 54,
+              itemStyle: { color: '#2563EB' },
+              label: { fontSize: 10, fontWeight: 'bold' as const },
+            }] : []),
+          ],
+        },
+        markLine: {
+          silent: true,
+          symbol: 'none',
+          data: markLines,
+        },
+      }],
+    }
+  }, [data])
+
+  if (!itemId) {
+    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="缺少商品 ID" style={{ padding: 16 }} />
   }
 
-  // 降价点标注：价格低于前一个快照的点用红色标记（FR-F1-2「标注每次降价点」）
-  const dropIndices = points
-    .map((p, i) => (i > 0 && p.price < points[i - 1].price ? i : -1))
-    .filter((i) => i >= 0)
+  const metrics = data ? [
+    { label: '当前采集价', value: formatPrice(data.current_price?.price) },
+    { label: '区间最低', value: formatPrice(data.range_low?.price) },
+    { label: '历史最低', value: formatPrice(data.historical_low?.price) },
+    { label: '心理价（任务上限）', value: formatPrice(data.psychological_price) },
+  ] : []
 
   return (
     <div style={{ padding: '8px 4px' }}>
-      <ReactECharts
-        option={{
-          tooltip: {
-            trigger: 'axis',
-            formatter: (params: unknown) => {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              const p = (params as any[])[0]
-              const src = SOURCE_LABELS[points[p.dataIndex]?.source] || points[p.dataIndex]?.source || ''
-              // S4624：内层模板先算成变量，避免模板字符串里再嵌模板字符串
-              const srcSuffix = src ? `（${src}）` : ''
-              return `${p.axisValue}<br/>¥${Number(p.value).toFixed(2)}${srcSuffix}`
-            },
-          },
-          grid: { left: 60, right: 20, top: 30, bottom: 50 },
-          xAxis: {
-            type: 'category',
-            data: points.map((p) => formatShortDateTime(p.ts, 'month-day-time')),
-            axisLabel: { fontSize: 10 },
-          },
-          yAxis: { type: 'value', scale: true, axisLabel: { fontSize: 10 } },
-          series: [{
-            type: 'line',
-            data: points.map((p) => p.price),
-            smooth: true,
-            symbol: 'circle',
-            symbolSize: 6,
-            lineStyle: { width: 2, color: '#2563EB' },
-            itemStyle: { color: '#2563EB' },
-            areaStyle: { color: 'rgba(37, 99, 235, 0.08)' },
-            // 降价点：红色大标记突出显示
-            markPoint: dropIndices.length > 0 ? {
-              data: dropIndices.map((i) => ({
-                coord: [formatShortDateTime(points[i].ts, 'month-day-time'), points[i].price],
-                value: '降',
-                itemStyle: { color: '#ff4d4f' },
-              })),
-              symbolSize: 34,
-              label: { fontSize: 10 },
-            } : undefined,
-            // S7735：条件改成正向（minPrice 为 null 时不画最低价线）
-            markLine: minPrice === null ? undefined : {
-              silent: true,
-              symbol: 'none',
-              data: [{ yAxis: minPrice, label: { formatter: `最低 ¥${minPrice.toFixed(2)}`, fontSize: 10 } }],
-              lineStyle: { color: '#faad14', type: 'dashed' },
-            },
-          }],
-        }}
-        style={{ height: 240 }}
-      />
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+        <Space wrap>
+          <strong>价格走势</strong>
+          <Tag color="blue">采集价（在售价）</Tag>
+          {loading && <Spin size="small" />}
+        </Space>
+        <Space size={4}>
+          {RANGES.map((range) => (
+            <Button
+              key={range}
+              size="small"
+              type={days === range ? 'primary' : 'default'}
+              aria-pressed={days === range}
+              onClick={() => setDays(range)}
+            >
+              {range} 天
+            </Button>
+          ))}
+        </Space>
+      </div>
+
+      {data && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, margin: '12px 0' }}>
+          {metrics.map((metric) => (
+            <div key={metric.label} style={{ padding: '8px 10px', background: '#fafafa', borderRadius: 6 }}>
+              <div style={{ fontSize: 12, color: '#666' }}>{metric.label}</div>
+              <div style={{ fontSize: 16, fontWeight: 600 }}>{metric.value}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {error && (
+        <Alert type="error" showIcon message={error} style={{ marginBottom: 12 }} />
+      )}
+
+      {!data && loading && (
+        <div style={{ textAlign: 'center', padding: 24 }}><Spin /></div>
+      )}
+
+      {!data && !loading && error && (
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂时无法获取价格走势" style={{ padding: 16 }} />
+      )}
+
+      {data && !data.sufficient && (
+        <Alert type="warning" showIcon message={data.insufficient_reason ?? '样本不足'} style={{ marginBottom: 12 }} />
+      )}
+
+      {data?.sufficient && option && (
+        <>
+          <ReactECharts option={option} notMerge showLoading={loading} style={{ height: 280 }} />
+          <details style={{ marginTop: 12 }}>
+            <summary style={{ cursor: 'pointer', fontSize: 12 }}>快照来源（{data.points.length}）</summary>
+            <div style={{ overflowX: 'auto', marginTop: 8 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                <thead>
+                  <tr>
+                    <th align="left">采集时间</th>
+                    <th align="left">采集价</th>
+                    <th align="left">来源</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.points.map((point) => (
+                    <tr key={point.id ?? `${point.ts}-${point.price}`}>
+                      <td style={{ padding: '4px 0' }}>{formatDateTime(point.ts)}</td>
+                      <td>{formatPrice(point.price)}</td>
+                      <td>{point.source_label}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </>
+      )}
     </div>
   )
 }

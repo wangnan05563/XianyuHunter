@@ -190,8 +190,8 @@ function applyRefreshToDisplay(
 }
 
 // S6478：行展开内容改为模块级渲染函数，避免在组件内定义返回 JSX 的函数
-function renderPriceTrendRow(record: TaskLink) {
-  return <PriceTrendChart itemId={record.link_key ?? ''} />
+function renderPriceTrendRow(record: TaskLink, taskId?: string) {
+  return <PriceTrendChart itemId={record.link_key ?? ''} taskId={taskId} />
 }
 
 export default function ItemList() {
@@ -1249,9 +1249,9 @@ export default function ItemList() {
                 // 不加说明时用户会以为点一次价格就把全部 24 条排好了（实际只排了本页 20 条）
                 showSorterTooltip={{ title: '仅对当前页排序；跨页顺序仍由后端分页决定' }}
                 rowClassName={(record) => highlightRows.has(record.link_key) ? 'xh-row-highlight' : ''}
-                /* 行展开：近 30 天价格走势（PRD FR-F1-2），懒加载仅在展开时请求 */
+                /* 行展开：7/30/90 天价格走势（PRD FR-06），懒加载仅在展开时请求 */
                 expandable={{
-                  expandedRowRender: renderPriceTrendRow,
+                  expandedRowRender: (record: TaskLink) => renderPriceTrendRow(record, selectedTask ?? undefined),
                   rowExpandable: (record: TaskLink) => Boolean(record.link_key),
                 }}
               />

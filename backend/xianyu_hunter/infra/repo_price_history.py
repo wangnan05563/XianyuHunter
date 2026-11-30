@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -122,7 +123,7 @@ class PriceHistoryMixin:
                 select(PriceHistoryRow)
                 .where(PriceHistoryRow.item_id == item_id)
                 .where(PriceHistoryRow.captured_at >= since)
-                .order_by(PriceHistoryRow.captured_at.asc())
+                .order_by(PriceHistoryRow.captured_at.asc(), PriceHistoryRow.id.asc())
             )
             if user_id is not None:
                 stmt = stmt.where(PriceHistoryRow.user_id == user_id)
@@ -139,3 +140,32 @@ class PriceHistoryMixin:
                 stmt = stmt.where(PriceHistoryRow.user_id == user_id)
             val = conn.execute(stmt).scalar()
         return float(val) if val is not None else None
+
+    def get_price_bounds(
+        self, item_id: str, user_id: str | None = None
+    ) -> dict[str, Any]:
+        """返回当前用户的latest快照、全历史最低快照与样本总数。"""
+        with self.engine.connect() as conn:
+            stmt = select(PriceHistoryRow).where(PriceHistoryRow.item_id == item_id)
+            count_stmt = select(func.count()).select_from(PriceHistoryRow).where(
+                PriceHistoryRow.item_id == item_id
+            )
+            if user_id is not None:
+                stmt = stmt.where(PriceHistoryRow.user_id == user_id)
+                count_stmt = count_stmt.where(PriceHistoryRow.user_id == user_id)
+            latest = conn.execute(
+                stmt.order_by(PriceHistoryRow.captured_at.desc(), PriceHistoryRow.id.desc()).limit(1)
+            ).one_or_none()
+            lowest = conn.execute(
+                stmt.order_by(
+                    PriceHistoryRow.price.asc(),
+                    PriceHistoryRow.captured_at.asc(),
+                    PriceHistoryRow.id.asc(),
+                ).limit(1)
+            ).one_or_none()
+            count = conn.execute(count_stmt).scalar_one()
+        return {
+            "latest": self._row_to_dict(latest) if latest is not None else None,
+            "lowest": self._row_to_dict(lowest) if lowest is not None else None,
+            "count": int(count),
+        }

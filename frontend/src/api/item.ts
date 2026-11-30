@@ -4,6 +4,44 @@ import type { ItemSummary } from './types'
 // 价格走势快照点（GET /api/items/{id}/price-history，PRD FR-F1-2）
 export type PriceHistoryPoint = { ts: string; price: number; source: string }
 
+export type PriceRange = 7 | 30 | 90
+
+export interface PriceSnapshotPoint {
+  id: number | null
+  ts: string | null
+  price: number
+  source: string | null
+  source_label: string
+}
+
+export interface PriceDropPoint {
+  ts: string | null
+  previous_price: number
+  price: number
+  drop_amount: number
+  drop_pct: number
+  source: string | null
+  source_label: string
+}
+
+export interface PriceIntelligence {
+  item_id: string
+  days: PriceRange
+  price_type: 'listing'
+  price_type_label: string
+  sample_count: number
+  total_sample_count: number
+  sufficient: boolean
+  insufficient_reason: string | null
+  current_price: PriceSnapshotPoint | null
+  range_low: PriceSnapshotPoint | null
+  historical_low: PriceSnapshotPoint | null
+  psychological_price: number | null
+  psychological_price_source: string | null
+  points: PriceSnapshotPoint[]
+  drops: PriceDropPoint[]
+}
+
 // 商品 API：提供商品摘要的单条与批量查询
 export const itemApi = {
   summary: (itemId: string) =>
@@ -15,6 +53,11 @@ export const itemApi = {
       `/api/items/${itemId}/price-history`,
       { params: { days } },
     ).then((r) => r.data),
+
+  priceIntelligence: (itemId: string, days: PriceRange = 30, taskId?: string) =>
+    client.get<PriceIntelligence>(`/api/v3/price-intelligence/${itemId}`, {
+      params: { days, ...(taskId ? { task_id: taskId } : {}) },
+    }).then((r) => r.data),
 
   batch: (ids: string[]) =>
     client.get<Record<string, ItemSummary>>('/api/items/batch', { params: { ids: ids.join(',') } }).then((r) => r.data),
