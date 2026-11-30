@@ -37,6 +37,10 @@ class TaskExecutionTracker:
         """当前轮次 ID；未开始或已重置时为 None。"""
         return str(self._state["run_id"]) if self._state and self._state.get("run_id") else None
 
+    def snapshot(self) -> dict[str, Any] | None:
+        """当前轮次六阶段快照的深拷贝（演练 2.0 五步报告取数用，不暴露内部状态）。"""
+        return json.loads(json.dumps(self._state, ensure_ascii=False)) if self._state else None
+
     def reset_run(self) -> None:
         self._state = None
         self._active_stage = None

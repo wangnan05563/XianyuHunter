@@ -68,7 +68,11 @@ class FakeDedup:
         items: list[ItemSummary],
         task_id: str | None = None,
         user_id: str | None = None,
+        *,
+        observe_prices: bool = True,
+        run_id: str | None = None,
     ) -> int:
+        # FR-08 起真实 ItemDedup.save 多了 observe_prices/run_id，桩件需同签名
         self.existing.update(i.id for i in items)
         self.saved.extend(i.id for i in items)
         self.saved_user_ids.append(user_id)

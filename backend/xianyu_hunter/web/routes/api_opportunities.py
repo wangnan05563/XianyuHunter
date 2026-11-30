@@ -24,7 +24,9 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
+import time
 from datetime import datetime, timedelta
 from statistics import median
 from typing import Any, Literal
@@ -1099,9 +1101,159 @@ def precheck_execution(
     }
 
 
-@router.get("/{item_id}/detail")
-def get_opportunity_detail(
+# ============== FR-11 演练 2.0：商品级演练 + 五步报告 ==============
+
+_rehearsal_running: set[str] = set()
+_rehearsal_bg_tasks: set[asyncio.Task] = set()
+
+
+async def _execute_item_rehearsal(
+    container: Container, user_id: str, item_id: str,
+    row: dict[str, Any], report_id: str, precheck: dict[str, Any],
+) -> dict[str, Any]:
+    """商品级演练 2.0：五步逐段计时，执行步走真实浏览器链路到确认页硬中止。
+
+    采集/去重/评估/决策 四步由队列快照与服务端预检实时复算；
+    执行步复用 Buyer 的 FR-C3-2 硬中止点（提交订单动作之前），并开启确认页脱敏截图。
+    """
+    from xianyu_hunter.domain.order import BuyOutcome
+    from xianyu_hunter.modules import rehearsal as _rehearsal
+
+    steps: list[dict[str, Any]] = []
+
+    # 1. 采集：重新拉取商品快照（与队列同源口径）
+    t0 = time.perf_counter()
+    rows = {r["item_id"]: r for r in _query_rows(container, user_id)}
+    cur = rows.get(item_id) or row
+    steps.append(_rehearsal.make_step(
+        "collect", "passed",
+        duration_ms=int((time.perf_counter() - t0) * 1000),
+        detail=f"商品快照：{cur.get('title') or item_id} ¥{cur.get('price')}",
+    ))
+
+    # 2. 去重：真实订单占用检查（演练自身不占幂等，可反复执行）
+    t0 = time.perf_counter()
+    existing = container.repo.find_order_by_task_item(cur.get("task_id") or "", item_id)
+    steps.append(_rehearsal.make_step(
+        "dedup", "passed",
+        duration_ms=int((time.perf_counter() - t0) * 1000),
+        detail=(
+            f"该商品已有真实订单 {existing.get('order_no') or existing.get('id')}，"
+            "演练不占幂等仍可执行" if existing else "无真实订单占用，可演练"
+        ),
+    ))
+
+    # 3. 评估：最新评分与风险快照
+    steps.append(_rehearsal.make_step(
+        "evaluate", "passed", duration_ms=0,
+        detail=f"评估分 {cur.get('score')}，风险等级 {cur.get('risk_level') or '未知'}",
+    ))
+
+    # 4. 决策：FR-10 服务端预检清单（触发端已跑，未通过不会进入本函数）
+    steps.append(_rehearsal.make_step(
+        "decide", "passed", duration_ms=0,
+        detail=f"预检 {len(precheck.get('checks') or [])} 项通过，决策=发起演练",
+    ))
+
+    # 5. 执行：浏览器链路到确认页，提交订单前硬中止（FR-C3-2 中止点）
+    steps.append(_rehearsal.make_step("execute", "skipped", detail="未发起"))
+    buyer = getattr(container, "buyer", None)
+    stopped = False
+    fail_reason = "浏览器未就绪，执行步未发起"
+    timings: dict[str, Any] | None = None
+    if buyer is not None:
+        artifact = _rehearsal.artifact_dir(report_id)
+        buyer._dry_run_artifact_dir = str(artifact)
+        try:
+            result = await buyer.buy(
+                task_id=cur.get("task_id") or "",
+                item_id=item_id,
+                expected_price=float(cur.get("price") or 0.0),
+                dry_run=True,
+            )
+            stopped = result.outcome == BuyOutcome.DRY_RUN_STOPPED
+            timings = getattr(result, "dry_run_timings", None)
+            if not stopped:
+                fail_reason = result.error or f"演练未到达确认页（{result.outcome}）"
+        except Exception as exc:  # noqa: BLE001
+            fail_reason = f"演练执行异常: {exc}"
+        finally:
+            buyer._dry_run_artifact_dir = None
+    _rehearsal.enrich_execute_step(
+        steps, dry_run_timings=timings, stopped=stopped, fail_reason=fail_reason,
+    )
+
+    return _rehearsal.build_report(
+        report_id=report_id, scope="item",
+        task_id=cur.get("task_id"), item_id=item_id, steps=steps,
+        extra={
+            "warnings": len(precheck.get("warnings") or []),
+            "artifact_dir": str(_rehearsal.get_data_dir() / "rehearsal" / report_id),
+        },
+    )
+
+
+@router.post("/{item_id}/rehearsal")
+async def trigger_item_rehearsal(
     item_id: str,
+    request: Request,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """演练 2.0（FR-11）：商品级演练，真实浏览器链路到确认页、确认支付前硬中止。
+
+    与 batch dry_run 的「登记」不同，本端点实际启动链路并产出五步报告
+    （采集→去重→评估→决策→执行，每步含耗时/失败原因与脱敏截图），
+    诊断包经 GET /api/rehearsal/{report_id}/bundle 导出。
+    演练全程不产生真实订单、不占单日额度、不触发交易。
+    """
+    from xianyu_hunter.modules import rehearsal as _rehearsal
+
+    user_id = _resolve_user_id(request)
+    now = _utcnow().replace(tzinfo=None)
+    rows = {r["item_id"]: r for r in _query_rows(container, user_id)}
+    row = rows.get(item_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="机会不存在或不属于当前用户")
+    if item_id in _rehearsal_running:
+        raise HTTPException(status_code=409, detail="该商品已有演练正在执行，请稍候")
+    precheck = _batch_item_checks(
+        container, user_id, "dry_run", item_id, row,
+        now, _login_check(container, user_id), _quota_check(container, user_id, 1),
+    )
+    if not precheck["passed"]:
+        raise HTTPException(status_code=409, detail={
+            "message": "执行前检查未通过，演练未发起",
+            "checklist": precheck["checks"],
+        })
+
+    report_id = _rehearsal.new_report_id()
+    _rehearsal_running.add(item_id)
+
+    async def _run() -> None:
+        try:
+            report = await _execute_item_rehearsal(
+                container, user_id, item_id, row, report_id, precheck,
+            )
+            _rehearsal.save_report(container.repo, report)
+        except Exception:  # noqa: BLE001
+            from xianyu_hunter.infra.logger import get_logger
+            get_logger().exception("[Rehearsal] 商品级演练后台执行异常")
+        finally:
+            _rehearsal_running.discard(item_id)
+
+    bg = asyncio.create_task(_run())
+    _rehearsal_bg_tasks.add(bg)
+    bg.add_done_callback(_rehearsal_bg_tasks.discard)
+    return {
+        "ok": True,
+        "item_id": item_id,
+        "report_id": report_id,
+        "message": "演练 2.0 已触发：浏览器链路后台执行中，完成后经 /api/rehearsal 查看五步报告",
+    }
+
+
+@router.get("/{item_id}/detail")
+def get_opportunity_detail(    item_id: str,
     request: Request,
     container: Container = Depends(get_container),
 ) -> dict[str, Any]:

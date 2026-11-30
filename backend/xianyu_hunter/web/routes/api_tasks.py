@@ -800,6 +800,12 @@ async def trigger_dry_run(
     _dry_run_last_triggered[task_id] = now
     _dry_run_running.add(task_id)
 
+    # 演练 2.0（FR-11）：预生成 report_id，worker 收尾时按它落五步报告与截图目录
+    from xianyu_hunter.modules import rehearsal as _rehearsal
+
+    report_id = _rehearsal.new_report_id()
+    worker._dry_run_report_id = report_id
+
     async def _run_dry_run() -> None:
         # 临时覆盖 task.dry_run（无论任务配置如何，演练入口强制演练），
         # 执行完恢复原值，避免污染常驻 worker 的任务配置
@@ -820,6 +826,7 @@ async def trigger_dry_run(
         finally:
             if handle is None or handle.config_revision == revision:
                 worker.task.dry_run = orig
+            worker._dry_run_report_id = None
             _dry_run_running.discard(task_id)
 
     dry_run_task = asyncio.create_task(_run_dry_run())
@@ -828,7 +835,7 @@ async def trigger_dry_run(
     dry_run_task.add_done_callback(_dry_run_tasks.discard)
     note = "演练已触发：全链路（搜索→评估→抢单中止）后台执行中" if from_scheduler \
         else "演练已触发（当前为 Web 模式，仅覆盖搜索/评估段，抢单段需启动浏览器）"
-    return {"ok": True, "id": task_id, "message": note}
+    return {"ok": True, "id": task_id, "report_id": report_id, "message": note}
 
 
 # ============== FR-20 模板克隆与批量配置编辑 ==============

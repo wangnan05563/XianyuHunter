@@ -7,6 +7,7 @@ import {
   type OpportunityStatus,
 } from '../../api/opportunity'
 import { DsButton, DsChart, DsEmptyState, DsStatus } from '../../design-system'
+import RehearsalPanel from '../../components/rehearsal/RehearsalPanel'
 
 const STATUS_TONE: Record<OpportunityStatus, 'neutral' | 'success' | 'warning' | 'danger' | 'info'> = {
   pending: 'warning',
@@ -134,6 +135,8 @@ export default function OpportunityDetailDrawer({
               )}
             </div>
           </header>
+
+          <RehearsalPanel itemId={detail.item_id} />
 
           <dl className="opp-detail-metrics">
             <div><dt>当前价</dt><dd>{money(detail.price)}</dd></div>

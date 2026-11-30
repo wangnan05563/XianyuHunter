@@ -130,6 +130,11 @@ class TaskWorker:
         # 为什么单独缓存：通知模板需展示来源，让用户事后能对比价格行情页口径
         self._bargain_source_cache: str | None = None
         self._bargain_price_loaded: bool = False
+        # FR-08：价格观察标记须在 __init__ 兜底：_finalize_run 也可能被测试/旁路直接调用
+        self._price_observation_done: bool = False
+        # 演练 2.0（FR-11）：触发端注入的报告 ID 与本轮截图目录（run_once 内刷新）
+        self._dry_run_report_id: str | None = None
+        self._rehearsal_artifact_dir: str | None = None
 
     def _get_task_bargain_price(self) -> float | None:
         """获取当前任务的捡漏价格（P10），单轮 run_once 内缓存
@@ -279,6 +284,15 @@ class TaskWorker:
         self._bargain_price_loaded = False
         # FR-08：搜索返回后已观察完整结果时，收尾不再重复观察新增商品。
         self._price_observation_done = False
+        # 演练 2.0（FR-11）：触发端注入 report_id 时，本轮确认页脱敏截图落报告产物目录，
+        # 并把 Buyer 中止点截图开关打开；报告在 finally 统一落盘
+        self._rehearsal_artifact_dir = None
+        rehearsal_report_id = getattr(self, "_dry_run_report_id", None)
+        if rehearsal_report_id and getattr(self.task, "dry_run", False) and self.buyer is not None:
+            from xianyu_hunter.modules import rehearsal as _rehearsal
+
+            self._rehearsal_artifact_dir = str(_rehearsal.artifact_dir(rehearsal_report_id))
+            self.buyer._dry_run_artifact_dir = self._rehearsal_artifact_dir
 
         try:
             # FR-05：采集通道暂停时，本轮连搜索都不发起；返回正常结果而不是
@@ -338,6 +352,7 @@ class TaskWorker:
         finally:
             self._finalize_run(stats, new_items)
             self._execution.finish_run()
+            self._write_rehearsal_report(buy_results, stats)
 
         logger.info(
             f"[Task {self.task.id}] 本轮完成: 找到 {stats.found} / "
@@ -1169,6 +1184,63 @@ class TaskWorker:
         logger.info(
             f"[Task {self.task.id}] 演练中止 {detail.id}：订单确认页已打开，未产生真实订单"
         )
+
+    def _write_rehearsal_report(self, buy_results: list, stats: RunStats) -> None:
+        """演练 2.0（FR-11）任务级五步报告：本轮执行快照 → 报告落盘 + 清理截图开关。
+
+        仅当触发端注入 _dry_run_report_id（演练一次入口）时生成；常规调度轮次不受影响。
+        报告口径：采集→去重→评估→决策→执行（硬中止），每步含耗时与失败原因。
+        """
+        report_id = getattr(self, "_dry_run_report_id", None)
+        if not report_id:
+            return
+        try:
+            from xianyu_hunter.modules import rehearsal as _rehearsal
+
+            steps = _rehearsal.steps_from_snapshot(self._execution.snapshot())
+            stopped = next(
+                (r for r in buy_results if r.outcome == BuyOutcome.DRY_RUN_STOPPED), None
+            )
+            failed = next(
+                (r for r in buy_results
+                 if r.outcome == BuyOutcome.FAILED and (r.dry_run_timings or None)),
+                None,
+            )
+            timings = stopped.dry_run_timings if stopped is not None else (
+                failed.dry_run_timings if failed is not None else None
+            )
+            _rehearsal.enrich_execute_step(
+                steps,
+                dry_run_timings=timings,
+                stopped=stopped is not None,
+                fail_reason=None if stopped is not None else (
+                    failed.error if failed is not None
+                    else "本轮无落单尝试（浏览器未就绪，或商品在决策前被过滤）"
+                ),
+            )
+            report = _rehearsal.build_report(
+                report_id=report_id,
+                scope="task",
+                task_id=self.task.id,
+                item_id=None,
+                steps=steps,
+                extra={
+                    "stats": {
+                        "found": stats.found, "deduped": stats.deduped,
+                        "evaluated": stats.evaluated, "passed": stats.passed,
+                    },
+                    "artifact_dir": self._rehearsal_artifact_dir or "",
+                },
+            )
+            _rehearsal.save_report(self.repo, report)
+            logger.info(
+                f"[Task {self.task.id}] 演练 2.0 五步报告已落盘 report_id={report_id}"
+            )
+        except Exception:  # noqa: BLE001
+            logger.exception(f"[Task {self.task.id}] 演练 2.0 报告写入失败")
+        finally:
+            if self.buyer is not None:
+                self.buyer._dry_run_artifact_dir = None
 
     async def _close_shared_pages(self, shared_pages: dict) -> None:
         """关闭复用的详情页和卖家页，避免页面泄漏"""

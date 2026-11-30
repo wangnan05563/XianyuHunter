@@ -60,6 +60,30 @@ logger = get_logger()
 # _locator_click 的 label 参数，用于日志标识操作来源，便于排查点击失败问题
 _GET_BY_TEXT_BUY_NOW_LABEL = "get_by_text('立即购买')"
 
+# 演练 2.0（FR-11）确认页截图脱敏：把命中敏感模式的叶子节点文本就地遮蔽。
+# 只处理短文本节点，避免整页重写破坏截图可读性。
+_DRY_RUN_MASK_JS = """
+() => {
+  const patterns = [
+    /1[3-9]\\d{9}/,
+    /\\d{3,4}-\\d{7,8}/,
+    /(收货|邮寄|地址|订单编号|快递|身份证|银行卡)/,
+  ];
+  let masked = 0;
+  const nodes = document.querySelectorAll('div,span,p,li,td,section,label,h1,h2,h3,h4');
+  for (const el of nodes) {
+    if (el.children.length > 0) continue;
+    const text = (el.textContent || '').trim();
+    if (!text || text.length > 200) continue;
+    if (patterns.some((re) => re.test(text))) {
+      el.textContent = '****已脱敏****';
+      masked += 1;
+    }
+  }
+  return masked;
+}
+"""
+
 
 class Buyer:
     """自动抢单器
@@ -98,6 +122,8 @@ class Buyer:
         self._last_buy_at: float = 0.0
         # 最近一次演练的各段耗时（buy 持锁串行，实例属性暂存安全）
         self._last_dry_run_timings: dict | None = None
+        # 演练 2.0（FR-11）：设置后硬中止点在确认页落一张脱敏截图到此目录
+        self._dry_run_artifact_dir: str | None = None
 
     def _daily_order_limit(self) -> int:
         """单日真实落单上限（FR-A-4 / T02589），0＝不限制
@@ -422,6 +448,7 @@ class Buyer:
                 "price": expected_price,
                 "status": OrderStatus.DRY_RUN.value,
                 "type": "dry_run",
+                "screenshot": str(timings.get("screenshot") or ""),
                 "error": "演练中止：已到订单确认页，提交订单前硬停止",
                 "created_at": _utcnow(),
             }, user_id=_order_owner_user_id(self.repo, task_id))
@@ -450,6 +477,27 @@ class Buyer:
             })
         except Exception as e:  # noqa: BLE001
             logger.warning("[Buyer] 演练事件写入失败（不影响演练结果）: {}", e)
+
+    async def _capture_dry_run_screenshot(self, page: Page, timings: dict) -> None:
+        """演练 2.0（FR-11）：确认页硬中止点截取脱敏截图，文件名写入 timings。
+
+        仅在调用方设置 _dry_run_artifact_dir 时执行（任务级/商品级演练编排层负责
+        设置与清理）；截图前先注入 JS 遮蔽手机号/地址/订单编号等敏感文本。
+        失败不阻断演练主流程。
+        """
+        artifact_dir = self._dry_run_artifact_dir
+        if not artifact_dir:
+            return
+        try:
+            from pathlib import Path as _Path
+
+            await page.evaluate(_DRY_RUN_MASK_JS)
+            _Path(artifact_dir).mkdir(parents=True, exist_ok=True)
+            name = "confirm_page_masked.png"
+            await page.screenshot(path=str(_Path(artifact_dir) / name), full_page=False)
+            timings["screenshot"] = name
+        except Exception as e:  # noqa: BLE001
+            logger.warning("[Buyer] 演练确认页截图失败（不影响演练结果）: {}", e)
 
     # ============== 浏览器操作 ==============
 
@@ -552,6 +600,7 @@ class Buyer:
         if dry_run:
             timings["total_sec"] = round(time.monotonic() - flow_started, 2)
             timings["submit_order_sec"] = None  # skipped：中止点之后的步骤不执行
+            await self._capture_dry_run_screenshot(page, timings)
             # buy() 持锁串行调用本方法，实例属性暂存无竞态
             self._last_dry_run_timings = timings
             logger.info(f"[Buyer] 演练中止：订单确认页已打开，提交订单前硬停止 item={item_id}")
