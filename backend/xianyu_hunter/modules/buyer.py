@@ -38,6 +38,7 @@ from xianyu_hunter.domain.order import (
 )
 from xianyu_hunter.domain.urls import build_item_url
 from xianyu_hunter.infra.logger import get_logger
+from xianyu_hunter.modules import guardrails
 
 
 def _order_owner_user_id(repo, task_id: str) -> str | None:
@@ -199,9 +200,23 @@ class Buyer:
                 return duplicate
 
             # 2.5 单日真实落单上限护栏（FR-A-4 / T02589）
-            limit_hit = self._check_daily_limit(item_id, dry_run)
+            limit_hit = self._check_daily_limit(item_id, dry_run, task_id=task_id)
             if limit_hit is not None:
                 return limit_hit
+
+            # 2.6 FR-12 服务端执行护栏二次校验（T06790）：
+            # 六条规则以 DB 最新数据全部在服务端复核一遍（含与 2/2.5 的重查），
+            # 任一不通过即中止，中止原因落执行记录（events type=task.buy_guard）。
+            # 演练跳过：不产生真实订单，护栏不适用（与幂等/额度同口径）。
+            if not dry_run:
+                guard_verdict = guardrails.verify_execution_guards(
+                    self.repo, task_id, item_id
+                )
+                if not guard_verdict["passed"]:
+                    guardrails.record_guard_verdict(self.repo, guard_verdict)
+                    message = guardrails.block_message(guard_verdict)
+                    logger.warning(f"[Buyer] {message}（item={item_id}）")
+                    return BuyResult(outcome=BuyOutcome.FAILED, error=message)
 
             # 3. 节流：两次落单间最小间隔
             wait = self.config.min_interval_between_orders - (time.monotonic() - self._last_buy_at)
@@ -274,7 +289,9 @@ class Buyer:
             error="db duplicate",
         )
 
-    def _check_daily_limit(self, item_id: str, dry_run: bool) -> BuyResult | None:
+    def _check_daily_limit(
+        self, item_id: str, dry_run: bool, task_id: str = ""
+    ) -> BuyResult | None:
         """单日真实落单上限护栏（FR-A-4 / T02589）
 
         演练（dry_run）不产生真实订单：既不占额度，也不受额度限制。
@@ -289,12 +306,18 @@ class Buyer:
                         f"[Buyer] 单日抢单上限 {limit} 已用尽（今日已真实落单 {used} 次），"
                         f"拦截 {item_id}"
                     )
+                    reason = (
+                        f"单日抢单上限 {limit} 已用尽（本 UTC 自然日已真实落单 {used} 次），"
+                        "本次被护栏拦截；可在「抢单策略 → 抢单运行时参数」调整"
+                    )
+                    # FR-12：中止原因写入执行记录
+                    guardrails.record_guard_block(
+                        self.repo, task_id, item_id, "daily",
+                        f"单日真实落单上限 {limit} 已用尽（今日已落 {used} 单）",
+                    )
                     return BuyResult(
                         outcome=BuyOutcome.FAILED,
-                        error=(
-                            f"单日抢单上限 {limit} 已用尽（本 UTC 自然日已真实落单 {used} 次），"
-                            "本次被护栏拦截；可在「抢单策略 → 抢单运行时参数」调整"
-                        ),
+                        error=reason,
                     )
         return None
 

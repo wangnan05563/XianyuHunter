@@ -220,6 +220,7 @@ class FakeRepository:
     def __init__(self):
         self.orders: list[dict] = []
         self.items: dict[str, dict] = {}
+        self.events: list[dict] = []
         # buyer._publish_buy_succeeded 通过 repo.get_task 反查 user_id 做多用户隔离，fake 必须提供该存储
         self.tasks: dict[str, dict] = {}
 
@@ -229,6 +230,18 @@ class FakeRepository:
                 return o
         return None
 
+    # FR-12 执行护栏（verify_execution_guards）需要的只读子集：
+    # 默认"存在但无限制"，即未配每日额度、无历史落单时间
+    def count_real_orders_since(self, since, user_id=None) -> int:
+        return 0
+
+    def last_real_order_at(self, user_id=None):
+        return None
+
+    def save_event(self, event: dict) -> int:
+        self.events.append(dict(event))
+        return len(self.events)
+
     def upsert_order(self, order: dict, user_id: str | None = None) -> None:
         # 对齐真实 Repository：user_id 非 None 时注入归属（T02832 抢单写入按 task_id 反查）
         if user_id is not None and "user_id" not in order:
@@ -236,12 +249,14 @@ class FakeRepository:
         self.orders.append(dict(order))
 
     # 真实 Repository.get_item 带 user_id 参数做多用户隔离，fake 必须对齐签名，避免传入时 TypeError
+    # FR-12 护栏默认视作"商品存在、无类目/窗口配置即放行"，未播种 id 也返回最小行
     def get_item(self, item_id: str, user_id: str | None = None) -> dict | None:
-        return self.items.get(item_id)
+        return self.items.get(item_id, {"id": item_id})
 
     def get_task(self, task_id: str, user_id: str | None = None) -> dict | None:
         # buyer._publish_buy_succeeded 用 task_id 反查所属 user_id，缺失该方法会抛 AttributeError 使成功路径测试全部失败
-        return self.tasks.get(task_id)
+        # 默认返回"无 max_price 覆盖"的最小任务行，等价生产库里未配护栏的任务
+        return self.tasks.get(task_id, {"id": task_id})
 
 
 # ============== 工厂 ==============
@@ -598,7 +613,8 @@ def test_dry_run_order_carries_task_owner() -> None:
 
 @pytest.mark.asyncio
 async def test_buy_owner_missing_keeps_none() -> None:
-    """任务查不到（已删/离线）时不伪造归属，保持 upsert_order(user_id=None) 的默认语义"""
+    """任务行存在但无归属字段（已删/离线反查为空）时不伪造归属，
+    保持 upsert_order(user_id=None) 的默认语义"""
     scenario = _BuyScenario(actual_price=1999.0)
     buyer, repo, browser, _ = make_buyer(scenario)
 

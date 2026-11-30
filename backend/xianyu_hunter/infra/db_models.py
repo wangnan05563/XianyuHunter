@@ -102,6 +102,9 @@ class TaskRow(Base):
     # eval_config: 覆盖 AppConfig.eval 的部分字段（auto_collect_official/auto_collect_max_per_run 等）
     # 与 search_config/price_config/antidetect_config 保持一致的 JSON 存储模式
     eval_config: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON
+    # guard_config: FR-12 执行护栏任务级配置（allowed_categories/cooldown_seconds/
+    # confirm_window_minutes），与 search_config 等同模式；为空表示仅启用既有全局护栏
+    guard_config: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON
     execution_state: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON
     status: Mapped[str] = mapped_column(String, nullable=False, default="running")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
@@ -1367,6 +1370,9 @@ def init_db(db_path: str = "data/xianyu.db") -> None:
             conn.commit()
     except Exception as e:
         logger.exception("迁移 tasks.dry_run 失败: {}", e)
+
+    # FR-12 执行护栏任务级配置（T06790）：JSON 覆盖列，与 eval_config 同模式
+    _migrate_add_column(engine, "tasks", "guard_config", "TEXT")
 
     # 订单记录类型（PRD FR-C3-3）：演练报告与真实记录同表区分
     try:

@@ -146,6 +146,21 @@ class OrdersMixin:
                 stmt = stmt.where(OrderRow.user_id == user_id)
             return conn.execute(stmt).scalar() or 0
 
+    def last_real_order_at(self, user_id: str | None = None) -> datetime | None:
+        """最近一笔真实落单时间（FR-12 执行护栏冷却时间用）
+
+        含失败单：失败尝试同样说明刚发生过真实下单动作，冷却须一并覆盖；
+        排除 type='dry_run'，演练不吃冷却。
+        """
+        with self.engine.connect() as conn:
+            stmt = (
+                select(func.max(OrderRow.created_at))
+                .where(OrderRow.type == "real")
+            )
+            if user_id is not None:
+                stmt = stmt.where(OrderRow.user_id == user_id)
+            return conn.execute(stmt).scalar()
+
     def count_orders_by_status(
         self,
         task_id: str | None = None,

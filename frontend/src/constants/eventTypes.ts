@@ -36,6 +36,8 @@ export const EVENT_TYPE_META: Record<string, EventTypeMeta> = {
   // worker.py 写死字面串，不在 EventType 枚举里（两张库里 16314 + 219 行的主力类型）
   'task.search_done': { label: '搜索完成', color: 'blue', icon: createElement(InfoCircleOutlined) },
   'task.buy_dry_run': { label: '演练下单', color: 'purple', icon: createElement(ShoppingOutlined) },
+  // FR-12（T06790）：执行护栏中止记录，payload 含六项二次校验明细
+  'task.buy_guard': { label: '执行护栏', color: 'orange', icon: createElement(ExclamationCircleOutlined) },
   // 商品与评估
   'item.discovered': { label: '发现商品', color: 'cyan', icon: createElement(ApiOutlined) },
   'item.found': { label: '发现商品', color: 'cyan', icon: createElement(ApiOutlined) },

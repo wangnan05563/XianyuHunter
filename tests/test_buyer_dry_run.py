@@ -33,10 +33,18 @@ class FakeRepo:
         self.orders.append(order)
 
     def get_task(self, task_id):
-        return None
+        # FR-12 执行护栏需要任务行：默认"存在且未配 max_price/guard_config"（不拦截）
+        return {"id": task_id}
 
     def get_item(self, item_id, user_id=None):
         return {}
+
+    # FR-12 护栏只读子集：无当日真实单、无历史落单时间
+    def count_real_orders_since(self, since, user_id=None):
+        return 0
+
+    def last_real_order_at(self, user_id=None):
+        return None
 
     def save_event(self, event):
         self.events.append(event)

@@ -118,6 +118,9 @@ class TaskCreate(_TaskScheduleInput):
     # eval_config: 任务级覆盖 AppConfig.eval（如 auto_collect_official/auto_collect_max_per_run）
     # 与 search_config 等保持一致的 dict 存储模式，None 表示沿用全局
     eval_config: dict[str, Any] | None = None
+    # guard_config: FR-12 执行护栏任务级配置（allowed_categories/cooldown_seconds/
+    # confirm_window_minutes），dict 存储模式与其余覆盖字段一致
+    guard_config: dict[str, Any] | None = None
 
     @model_validator(mode="after")
     def _validate_quiet_window(self):
@@ -153,6 +156,8 @@ class TaskUpdate(_TaskScheduleInput):
     # AntiDetect 是 container 级共享单例，任务级覆盖架构上不可行；前端始终传 null
     antidetect_config: dict[str, Any] | None = None
     eval_config: dict[str, Any] | None = None
+    # FR-12 执行护栏配置：PATCH 三态语义与其余覆盖字段一致（传 None 清除）
+    guard_config: dict[str, Any] | None = None
 
 
 @router.get("")
@@ -276,6 +281,7 @@ def _task_row_from_create(body: TaskCreate, task_id: str, user_id: str) -> dict[
         "price_config": json.dumps(body.price_config, ensure_ascii=False) if body.price_config else None,
         "antidetect_config": json.dumps(body.antidetect_config, ensure_ascii=False) if body.antidetect_config else None,
         "eval_config": json.dumps(body.eval_config, ensure_ascii=False) if body.eval_config else None,
+        "guard_config": json.dumps(body.guard_config, ensure_ascii=False) if body.guard_config else None,
         "user_id": user_id,
     }
 
@@ -420,7 +426,8 @@ def _convert_bool_fields_to_int(updates: dict[str, Any]) -> None:
             updates[field] = 1 if updates[field] else 0
 
 
-_CONFIG_OVERRIDE_FIELDS = ("search_config", "price_config", "antidetect_config", "eval_config")
+_CONFIG_OVERRIDE_FIELDS = ("search_config", "price_config", "antidetect_config",
+                           "eval_config", "guard_config")
 
 
 def _serialize_config_overrides(updates: dict[str, Any]) -> None:
