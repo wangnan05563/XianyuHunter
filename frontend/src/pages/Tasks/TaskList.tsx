@@ -170,6 +170,40 @@ export default function TaskList() {
   const [addLoading, setAddLoading] = useState(false)
   // 一键启动所有任务（迁移自原仪表盘 TaskContentMenu）
   const [startAllLoading, setStartAllLoading] = useState(false)
+  const [dryRunSavingIds, setDryRunSavingIds] = useState<Set<string>>(new Set())
+
+  const toggleDryRun = async (task: Task, checked: boolean) => {
+    setTasks((current) => current.map((item) => item.id === task.id ? { ...item, dry_run: checked ? 1 : 0 } : item))
+    setDryRunSavingIds((current) => new Set(current).add(task.id))
+    try {
+      await taskApi.update(task.id, { dry_run: checked })
+      message.success(checked ? '已开启任务级演练' : '已关闭任务级演练')
+    } catch (error) {
+      setTasks((current) => current.map((item) => item.id === task.id ? { ...item, dry_run: task.dry_run } : item))
+      message.error(extractApiError(error, '演练开关更新失败'))
+    } finally {
+      setDryRunSavingIds((current) => {
+        const next = new Set(current)
+        next.delete(task.id)
+        return next
+      })
+    }
+  }
+
+  const renderDryRunSwitch = (task: Task) => (
+    <Switch
+      size="small"
+      checked={Boolean(task.dry_run)}
+      loading={dryRunSavingIds.has(task.id)}
+      onChange={(checked) => { void toggleDryRun(task, checked) }}
+      aria-label={`${task.name || task.keyword}任务级演练开关`}
+    />
+  )
+
+  const formatNextRun = (task: Task) => {
+    if (task.status !== TASK_STATUS.RUNNING || !task.next_run_at) return '—'
+    return new Date(task.next_run_at).toLocaleString()
+  }
 
   // 自动搜索开关：localStorage 持久化，首次访问从全局配置读取默认值
   // 为什么异步加载 config 后才设置：usePersistentState 同步初始化无法等待 config
@@ -196,7 +230,7 @@ export default function TaskList() {
 
   // 自动实时搜索 Hook：串行队列 + 可见性暂停 + 1s tick
   // pauseAll 用于用户主动关闭开关时清空待搜索队列，避免队列中任务继续执行
-  const { remainMap, searchingIds, pauseAll } = useAutoLiveSearch({
+  const { searchingIds, pauseAll } = useAutoLiveSearch({
     tasks,
     enabled: autoSearchEnabled,
     onTaskSearchComplete: (taskId, success, itemCount, detail) => {
@@ -861,20 +895,20 @@ export default function TaskList() {
       },
     },
     {
+      title: '演练',
+      key: 'dry_run',
+      width: 70,
+      responsive: ['lg'] as Array<'lg'>,
+      render: (_: unknown, record: Task) => renderDryRunSwitch(record),
+    },
+    {
       title: '下次搜索',
       key: 'next_search',
-      width: 90,
+      width: 170,
       responsive: ['xxl'] as Array<'xxl'>,
-      // 仅 running 任务参与倒计时；非 running 显示占位符
       render: (_: unknown, record: Task) => {
-        if (record.status !== TASK_STATUS.RUNNING) return <span style={{ color: 'var(--xh-text-tertiary)' }}>—</span>
-        const remain = remainMap[record.id]
-        if (remain == null) return <span style={{ color: 'var(--xh-text-tertiary)' }}>—</span>
-        if (searchingIds.has(record.id)) {
-          return <Tag color="processing">搜索中</Tag>
-        }
-        // 剩余 <10s 用警示色提示用户即将触发搜索
-        return <span style={{ color: remain < 10 ? '#faad14' : 'var(--xh-text-secondary)' }}>{remain}s</span>
+        if (searchingIds.has(record.id)) return <Tag color="processing">搜索中</Tag>
+        return <span title={record.next_run_at ?? undefined}>{formatNextRun(record)}</span>
       },
     },
     {
@@ -1125,7 +1159,18 @@ export default function TaskList() {
                     <Space size={4} wrap style={{ marginBottom: 8 }}>
                       <Tag>{taskModeLabel(task.mode)}</Tag>
                       <Tag color={taskStatusColor(task.status)}>{taskStatusLabel(task.status)}</Tag>
+                      {Boolean(task.dry_run) && <Tag color="gold">演练中</Tag>}
                     </Space>
+                    <div style={{ fontSize: 12, color: 'var(--xh-text-secondary)', marginBottom: 8 }}>
+                      周期：{task.use_cron ? task.cron : `${task.interval_seconds ?? 60}秒`}
+                      {task.jitter_seconds ? ` · 抖动 ≤${task.jitter_seconds}秒` : ''}
+                      {task.quiet_hours_start && task.quiet_hours_end ? ` · 免打扰 ${task.quiet_hours_start}–${task.quiet_hours_end} UTC` : ''}
+                    </div>
+                    <div style={{ fontSize: 12, marginBottom: 8 }}>下次运行：{formatNextRun(task)}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                      <span style={{ fontSize: 12 }}>任务级演练</span>
+                      {renderDryRunSwitch(task)}
+                    </div>
                     <div style={{ marginBottom: 8 }}>
                       <TaskExecutionStepper state={task.execution_state} compact />
                     </div>

@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
 from xianyu_hunter.domain.events import EventType
@@ -60,6 +61,10 @@ class _WorkerHandle:
     loop_task: asyncio.Task | None = None
     stop_event: asyncio.Event = None  # type: ignore[assignment]
     pause_event: asyncio.Event = None  # type: ignore[assignment]
+    schedule_event: asyncio.Event = None  # type: ignore[assignment]
+    next_run_at: Any | None = None
+    loop: asyncio.AbstractEventLoop | None = None
+    config_revision: int = 0
     # 连续失败计数：超阈值后自动暂停任务，由 scheduler._run_loop 维护
     consecutive_errors: int = 0
 
@@ -69,6 +74,8 @@ class _WorkerHandle:
         if self.pause_event is None:
             self.pause_event = asyncio.Event()
             self.pause_event.set()  # 默认不暂停
+        if self.schedule_event is None:
+            self.schedule_event = asyncio.Event()
 
 
 class TaskScheduler:
@@ -306,6 +313,7 @@ class TaskScheduler:
         self._check_resume_allowed(task_id)
         h.stop_event.clear()
         h.pause_event.set()
+        h.loop = asyncio.get_running_loop()
         h.loop_task = asyncio.create_task(self._run_loop(task_id), name=f"task-{task_id}")
         h.task.status = TaskStatus.RUNNING
         logger.info(f"Scheduler 启动任务 {task_id}")
@@ -329,7 +337,9 @@ class TaskScheduler:
         """暂停任务（当前轮会跑完，下一轮不再开始）"""
         h = self._require(task_id)
         h.pause_event.clear()
+        h.next_run_at = None
         h.task.status = TaskStatus.PAUSED
+        self._wake_schedule(h)
         logger.info(f"Scheduler 暂停任务 {task_id}")
 
     def resume(self, task_id: str) -> None:
@@ -340,7 +350,9 @@ class TaskScheduler:
         self._check_resume_allowed(task_id)
         h = self._require(task_id)
         h.pause_event.set()
+        h.next_run_at = None
         h.task.status = TaskStatus.RUNNING
+        self._wake_schedule(h)
         logger.info(f"Scheduler 恢复任务 {task_id}")
 
     def start_all(self) -> _ImmediateAwaitable:
@@ -397,6 +409,39 @@ class TaskScheduler:
     def is_running(self, task_id: str) -> bool:
         h = self._require(task_id)
         return h.loop_task is not None and not h.loop_task.done()
+
+    def update_task(self, task_id: str, updates: dict[str, Any]) -> None:
+        """热更新已注册任务的调度与演练配置，并唤醒当前等待。"""
+        h = self._workers.get(task_id)
+        if h is None:
+            return
+        for field in ("cron", "use_cron", "interval_seconds", "jitter_seconds",
+                      "quiet_hours_start", "quiet_hours_end", "dry_run"):
+            if field not in updates:
+                continue
+            value = updates[field]
+            if field in ("use_cron", "dry_run"):
+                value = bool(value)
+            elif field == "interval_seconds":
+                value = float(value)
+            setattr(h.task, field, value)
+            setattr(h.worker.task, field, value)
+        h.worker.config.interval_seconds = h.task.interval_seconds
+        h.worker.config.use_cron = h.task.use_cron
+        h.config_revision += 1
+        h.next_run_at = None
+        self._wake_schedule(h)
+
+    @staticmethod
+    def _wake_schedule(h: "_WorkerHandle") -> None:
+        if h.loop is not None and h.loop.is_running():
+            h.loop.call_soon_threadsafe(h.schedule_event.set)
+        else:
+            h.schedule_event.set()
+
+    def get_next_run_at(self, task_id: str) -> Any | None:
+        h = self._workers.get(task_id)
+        return h.next_run_at if h is not None else None
 
     # ============== F-16 依赖触发 ==============
 
@@ -491,17 +536,13 @@ class TaskScheduler:
         resume 调用 pause_event.set() 时无循环在 wait，任务永久卡死。
         """
         h = self._require(task_id)
-        interval = h.worker.config.interval_seconds
-        # P1-7：判断是否使用 cron 调度
-        use_cron = getattr(h.worker.config, "use_cron", False)
-        cron_expr = h.task.cron if use_cron else None
-
         while not h.stop_event.is_set():
             # 检查暂停
             await h.pause_event.wait()
             if h.stop_event.is_set():
                 break
             # 为本轮 run_once 设置独立 request_id
+            h.next_run_at = None
             current_rid = self._init_request_id()
             # 单轮执行：返回 True 表示应跳出主循环
             if await self._run_one_iteration(h, task_id, current_rid):
@@ -511,7 +552,7 @@ class TaskScheduler:
             if not h.pause_event.is_set():
                 continue
             # 等待下一轮（可被 stop 提前唤醒）
-            await self._wait_for_next_round(h, cron_expr, interval, task_id)
+            await self._wait_for_next_round(h, task_id)
         logger.info(f"任务 {task_id} 循环退出")
 
     @staticmethod
@@ -554,18 +595,26 @@ class TaskScheduler:
             # should_continue=True → 不 break（返回 False）；False → break（返回 True）
             return not should_continue
 
-    async def _wait_for_next_round(
-        self, h: "_WorkerHandle", cron_expr: str | None, interval: int, task_id: str
-    ) -> None:
-        """等待下一轮执行：cron 模式按表达式，interval 模式用固定间隔
+    async def _wait_for_next_round(self, h: "_WorkerHandle", task_id: str) -> None:
+        """按最新任务配置等待下一轮，可被停止或调度变更提前唤醒。"""
+        from xianyu_hunter.modules.schedule_policy import compute_next_run
 
-        可被 stop_event 提前唤醒，避免 stop 时还要等到下一轮。
-        """
-        wait_seconds = self._compute_next_wait_seconds(cron_expr, interval, task_id)
+        h.schedule_event.clear()
+        next_run = compute_next_run(h.task, min_interval_seconds=self._get_min_cron_interval_seconds())
+        h.next_run_at = next_run
+        wait_seconds = max(0.0, (next_run - datetime.now(timezone.utc)).total_seconds())
+        stop_wait = asyncio.create_task(h.stop_event.wait())
+        schedule_wait = asyncio.create_task(h.schedule_event.wait())
         try:
-            await asyncio.wait_for(h.stop_event.wait(), timeout=wait_seconds)
-        except asyncio.TimeoutError:
-            pass
+            await asyncio.wait(
+                (stop_wait, schedule_wait),
+                timeout=wait_seconds,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+        finally:
+            stop_wait.cancel()
+            schedule_wait.cancel()
+            await asyncio.gather(stop_wait, schedule_wait, return_exceptions=True)
 
     async def _execute_run_once_locked(
         self, h: "_WorkerHandle", task_id: str

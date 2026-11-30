@@ -166,6 +166,9 @@ def _build_task_from_raw(
         cron=raw.get("cron") or "*/1 * * * *",
         use_cron=bool(raw.get("use_cron") or 0),
         interval_seconds=float(raw.get("interval_seconds") or 60.0),
+        jitter_seconds=int(raw.get("jitter_seconds") or 0),
+        quiet_hours_start=raw.get("quiet_hours_start"),
+        quiet_hours_end=raw.get("quiet_hours_end"),
         # 捡漏价格触发开关：DB 存 INTEGER(0/1)，bool() 转换
         notify_bargain_only=bool(raw.get("notify_bargain_only") or 0),
         auto_buy_bargain_only=bool(raw.get("auto_buy_bargain_only") or 0),

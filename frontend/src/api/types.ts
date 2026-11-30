@@ -242,6 +242,11 @@ export interface Task {
   use_cron: number
   // 固定间隔调度模式下的循环间隔（秒），仅 use_cron=false 时生效
   interval_seconds: number
+  jitter_seconds: number
+  quiet_hours_start: string | null
+  quiet_hours_end: string | null
+  dry_run: number
+  next_run_at?: string | null
   // AI 评估任务级配置：null/undefined 表示沿用全局 eval.pass_score
   // 注意：DB 默认值 60（NOT NULL），此处类型仍允许 null 以支持"未设置"语义
   eval_threshold: number | null
@@ -284,6 +289,10 @@ export interface TaskCreateBody {
   cron?: string
   use_cron?: boolean
   interval_seconds?: number
+  jitter_seconds?: number
+  quiet_hours_start?: string | null
+  quiet_hours_end?: string | null
+  dry_run?: boolean
   // AI 评估任务级配置：undefined=不更新（编辑模式），null=清除覆盖沿用全局
   eval_threshold?: number | null
   ai_prompt?: string | null

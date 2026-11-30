@@ -12,6 +12,9 @@ export const taskApi = {
       { params },
     ).then((r) => r.data),
 
+  previewSchedule: (body: Partial<TaskCreateBody>) =>
+    client.post<{ next_run_at: string; timezone: string }>('/api/tasks/schedule-preview', body).then((r) => r.data),
+
   // 下拉候选（T02654）：list 的 limit 被后端压到 200，且每项带 config 大字段；
   // 需要「全量任务」当选项时必须走这个轻接口，否则选不到分页范围外的任务
   options: () =>

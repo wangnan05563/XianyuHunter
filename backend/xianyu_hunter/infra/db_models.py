@@ -72,6 +72,9 @@ class TaskRow(Base):
     use_cron: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     # 固定间隔调度模式下的循环间隔（秒），仅 use_cron=0 时生效
     interval_seconds: Mapped[float] = mapped_column(Float, nullable=False, default=60.0)
+    jitter_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    quiet_hours_start: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    quiet_hours_end: Mapped[str | None] = mapped_column(String(5), nullable=True)
     # T02963 裁决：入库兜底同样取 notify（与 API 契约一致），避免第三份默认值
     mode: Mapped[str] = mapped_column(String, nullable=False, default="notify")
     notifier_channels: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON
@@ -1346,6 +1349,10 @@ def init_db(db_path: str = "data/xianyu.db") -> None:
             conn.commit()
     except Exception as e:
         logger.exception("迁移 tasks.auto_buy_bargain_only 失败: {}", e)
+
+    _migrate_add_column(engine, "tasks", "jitter_seconds", _ADD_COL_INT_NOT_NULL_DEFAULT_0)
+    _migrate_add_column(engine, "tasks", "quiet_hours_start", "VARCHAR")
+    _migrate_add_column(engine, "tasks", "quiet_hours_end", "VARCHAR")
 
     # 演练模式开关（PRD FR-C3-1）：与 auto_buy_bargain_only 同模式迁移
     try:

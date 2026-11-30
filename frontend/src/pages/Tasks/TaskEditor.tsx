@@ -155,6 +155,10 @@ const taskToFormData = (task: Task): TaskCreateBody => ({
   // 捡漏价格触发开关：DB 存 INTEGER(0/1)，前端用 Boolean() 转 bool
   notify_bargain_only: Boolean(task.notify_bargain_only),
   auto_buy_bargain_only: Boolean(task.auto_buy_bargain_only),
+  dry_run: Boolean(task.dry_run),
+  jitter_seconds: task.jitter_seconds ?? 0,
+  quiet_hours_start: task.quiet_hours_start ?? null,
+  quiet_hours_end: task.quiet_hours_end ?? null,
   search_config: task.search_config ?? null,
   price_config: task.price_config ?? null,
   antidetect_config: task.antidetect_config ?? null,
@@ -221,7 +225,7 @@ const restoreDraftIfNeeded = <D extends { formData?: TaskCreateBody; cron?: stri
   if (!draft) return false
   // 仅在 URL 未提供预填充时恢复草稿，避免覆盖 AI/模板传入的数据
   if (draft.formData?.keyword && !prefillKeyword) {
-    setters.setFormData(draft.formData)
+    setters.setFormData({ dry_run: true, jitter_seconds: 0, quiet_hours_start: null, quiet_hours_end: null, ...draft.formData })
     setters.setCron(draft.cron || '*/5 * * * *')
     setters.setUseCron(draft.useCron ?? false)
     setters.setIntervalSeconds(draft.intervalSeconds ?? 60)
@@ -402,6 +406,10 @@ export default function TaskEditor() {
     // 捡漏价格触发开关默认关闭，保持向后兼容
     notify_bargain_only: false,
     auto_buy_bargain_only: false,
+    dry_run: true,
+    jitter_seconds: 0,
+    quiet_hours_start: null,
+    quiet_hours_end: null,
     search_config: null,
     price_config: null,
     antidetect_config: null,
@@ -412,6 +420,20 @@ export default function TaskEditor() {
   // 与后端 Task.use_cron 字段对齐，修复之前前端配 cron 但 use_cron 恒 False 的断层
   const [useCron, setUseCron] = useState(false)
   const [intervalSeconds, setIntervalSeconds] = useState(60)
+  const [nextRunAt, setNextRunAt] = useState<string | null>(null)
+  const [previewingSchedule, setPreviewingSchedule] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    setPreviewingSchedule(true)
+    const timer = setTimeout(() => {
+      taskApi.previewSchedule(buildTaskSubmitBody(formData, cron, useCron, intervalSeconds))
+        .then((result) => { if (!cancelled) setNextRunAt(result.next_run_at) })
+        .catch(() => { if (!cancelled) setNextRunAt(null) })
+        .finally(() => { if (!cancelled) setPreviewingSchedule(false) })
+    }, 300)
+    return () => { cancelled = true; clearTimeout(timer) }
+  }, [formData.dry_run, formData.jitter_seconds, formData.quiet_hours_start, formData.quiet_hours_end, cron, useCron, intervalSeconds])
 
   // 全局快捷入口 Modal 状态
   const [evalModalOpen, setEvalModalOpen] = useState(false)
@@ -1139,6 +1161,28 @@ export default function TaskEditor() {
               </Form.Item>
             )}
 
+            <Form.Item label="任务级演练" tooltip="完整执行抢单链路，在订单确认页后、提交订单前硬中止；不占真实额度">
+              <Space>
+                <Switch
+                  checked={Boolean(formData.dry_run)}
+                  onChange={(checked) => setFormData({ ...formData, dry_run: checked })}
+                  aria-label="任务级演练开关"
+                />
+                <span>{formData.dry_run ? '演练中（不产生真实订单）' : '实盘模式（评估通过可能真实下单）'}</span>
+              </Space>
+            </Form.Item>
+            <Form.Item label="随机抖动（秒）" tooltip="在 0 至该值之间确定性偏移，避免多个任务同时触发">
+              <InputNumber min={0} max={300} value={formData.jitter_seconds ?? 0} onChange={(value) => setFormData({ ...formData, jitter_seconds: value ?? 0 })} aria-label="随机抖动秒数" />
+            </Form.Item>
+            <Form.Item label="免打扰时段（UTC）" tooltip="为空表示关闭；支持 22:00–08:00 跨午夜，结束后恢复调度">
+              <Space.Compact>
+                <input aria-label="免打扰开始时间" type="time" value={formData.quiet_hours_start ?? ''} onChange={(event) => setFormData({ ...formData, quiet_hours_start: event.target.value || null, quiet_hours_end: formData.quiet_hours_end ?? (event.target.value ? '08:00' : null) })} />
+                <span>至</span>
+                <input aria-label="免打扰结束时间" type="time" value={formData.quiet_hours_end ?? ''} onChange={(event) => setFormData({ ...formData, quiet_hours_end: event.target.value || null, quiet_hours_start: formData.quiet_hours_start ?? (event.target.value ? '22:00' : null) })} />
+              </Space.Compact>
+            </Form.Item>
+            <Alert type="info" showIcon message={previewingSchedule ? '正在计算下次运行…' : `下次运行（UTC）：${nextRunAt ? new Date(nextRunAt).toLocaleString(undefined, { timeZone: 'UTC' }) : '暂不可预览'}`} style={{ marginBottom: 16 }} />
+
             {/* 危险操作风险提示（提交前预览） */}
             {risks.length > 0 && (
               <Alert
@@ -1176,7 +1220,10 @@ export default function TaskEditor() {
     use_cron: useCron,
     interval_seconds: intervalSeconds,
     cron,
-    eval_threshold: formData.eval_threshold,
+    dry_run: formData.dry_run,
+    jitter_seconds: formData.jitter_seconds,
+    quiet_hours_start: formData.quiet_hours_start,
+    quiet_hours_end: formData.quiet_hours_end,
     ai_prompt: formData.ai_prompt,
     search_config: formData.search_config,
     antidetect_config: formData.antidetect_config,

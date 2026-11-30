@@ -48,6 +48,9 @@ class Task:
     use_cron: bool = False
     # 固定间隔调度模式下的循环间隔（秒），仅 use_cron=False 时生效
     interval_seconds: float = 60.0
+    jitter_seconds: int = 0
+    quiet_hours_start: str | None = None
+    quiet_hours_end: str | None = None
     notifier_channels: list[str] = field(default_factory=lambda: ["serverchan"])
     # 通知触发开关：True=仅对价格≤捡漏价(P10)的商品触发通知
     # mode 优先级矩阵：mode=notify 时此开关仍生效（仅通知模式本身就只通知）

@@ -9,12 +9,13 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from loguru import logger
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from xianyu_hunter.domain.task import TaskMode
 from xianyu_hunter.container import Container
 from xianyu_hunter.infra.yaml_config import get_config
 from xianyu_hunter.modules.scheduler import ResumeBlockedError
+from xianyu_hunter.modules.schedule_policy import compute_next_run
 from xianyu_hunter.web.deps import get_container
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
@@ -57,7 +58,21 @@ def _check_task_ownership(
     return t
 
 
-class TaskCreate(BaseModel):
+class _TaskScheduleInput(BaseModel):
+    cron: str | None = "*/5 * * * *"
+    use_cron: bool | None = False
+    interval_seconds: int | None = Field(None, ge=30, le=3600)
+    jitter_seconds: int | None = Field(0, ge=0, le=300)
+    quiet_hours_start: str | None = Field(None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    quiet_hours_end: str | None = Field(None, pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+
+
+def _validate_quiet_pair(start: str | None, end: str | None) -> None:
+    if (start is None) != (end is None):
+        raise ValueError("免打扰开始和结束时间必须同时设置或同时关闭")
+
+
+class TaskCreate(_TaskScheduleInput):
     keyword: str = Field(..., min_length=1, max_length=80)
     name: str = ""
     min_price: float | None = None
@@ -92,7 +107,7 @@ class TaskCreate(BaseModel):
     # mode=notify 时无意义（仅通知模式不下单）；mode=auto/semi_auto/confirm 时生效
     auto_buy_bargain_only: bool = Field(False, description="权威源：仅对价格≤捡漏价的商品执行自动下单")
     # 演练模式（PRD FR-C3-1）：True 时抢单在支付页打开前硬中止，不产生真实订单
-    dry_run: bool = Field(False, description="演练模式：抢单链路完整走一遍但下单前硬中止")
+    dry_run: bool = Field(True, description="演练模式：抢单链路完整走一遍但下单前硬中止")
     # 任务级配置覆盖（JSON dict）：为空表示沿用全局配置
     # 为什么用 dict 而非结构化模型：任务级覆盖字段稀疏，dict 灵活且与前端表单直通；
     # 合并逻辑在 startup.py 中实现（任务级覆盖全局）
@@ -103,8 +118,13 @@ class TaskCreate(BaseModel):
     # 与 search_config 等保持一致的 dict 存储模式，None 表示沿用全局
     eval_config: dict[str, Any] | None = None
 
+    @model_validator(mode="after")
+    def _validate_quiet_window(self):
+        _validate_quiet_pair(self.quiet_hours_start, self.quiet_hours_end)
+        return self
 
-class TaskUpdate(BaseModel):
+
+class TaskUpdate(_TaskScheduleInput):
     name: str | None = None
     keyword: str | None = None
     min_price: float | None = None
@@ -116,10 +136,7 @@ class TaskUpdate(BaseModel):
     # 与 TaskCreate 对齐：允许编辑闲鱼筛选标签和排除词（JSON 序列化存入 DB）
     search_filters: list[str] | None = None
     exclude_words: list[str] | None = None
-    # 调度配置：允许编辑 cron / use_cron / interval_seconds
-    cron: str | None = None
-    use_cron: bool | None = None
-    interval_seconds: int | None = Field(None, ge=30, le=3600)
+    # 调度配置由 _TaskScheduleInput 统一提供三态更新
     # AI 评估任务级配置（与 TaskCreate 对齐）
     eval_threshold: int | None = Field(None, ge=0, le=100)
     ai_prompt: str | None = None
@@ -167,6 +184,8 @@ def list_tasks(
     rows = container.repo.list_tasks_with_last_seen(
         status=effective_status, limit=limit, offset=offset, user_id=user_id, q=keyword,
     )
+    for row in rows:
+        row["next_run_at"] = _next_run_for_task(container, row)
     total = container.repo.count_tasks(status=effective_status, user_id=user_id, q=keyword)
     return {
         "items": rows,
@@ -228,6 +247,9 @@ def create_task(
         "cron": body.cron,
         "use_cron": 1 if body.use_cron else 0,
         "interval_seconds": interval_seconds,
+        "jitter_seconds": body.jitter_seconds or 0,
+        "quiet_hours_start": body.quiet_hours_start,
+        "quiet_hours_end": body.quiet_hours_end,
         # AI 评估任务级配置：序列化存 DB（None 表示沿用全局）
         "eval_threshold": body.eval_threshold,
         "ai_prompt": body.ai_prompt,
@@ -244,7 +266,29 @@ def create_task(
         "user_id": user_id,
     }
     container.repo.upsert_task(task)
+    task["next_run_at"] = compute_next_run(task).isoformat()
     return {"ok": True, "id": tid, "task": task}
+
+
+def _next_run_for_task(container: Container, task: dict[str, Any]) -> str | None:
+    if task.get("status") != "running":
+        return None
+    scheduler = getattr(container, "scheduler", None)
+    scheduled = scheduler.get_next_run_at(task["id"]) if scheduler is not None else None
+    value = scheduled or compute_next_run(task)
+    return value.isoformat() if hasattr(value, "isoformat") else value
+
+
+@router.post("/schedule-preview")
+def preview_schedule(body: _TaskScheduleInput) -> dict[str, Any]:
+    try:
+        _validate_quiet_pair(body.quiet_hours_start, body.quiet_hours_end)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    values = body.model_dump()
+    values["interval_seconds"] = values.get("interval_seconds") or get_config().task_scheduler.default_interval_seconds
+    next_run = compute_next_run(values, min_interval_seconds=get_config().antidetect.min_delay_ms / 1000.0)
+    return {"next_run_at": next_run.isoformat(), "timezone": "UTC"}
 
 
 @router.get("/{task_id}")
@@ -266,6 +310,7 @@ def get_task(
                 t[cfg_field] = None
         elif raw is None:
             t[cfg_field] = None
+    t["next_run_at"] = _next_run_for_task(container, t)
     return t
 
 
@@ -306,7 +351,7 @@ def _drop_null_nullable_core_fields(updates: dict[str, Any]) -> None:
 
     为什么不像 search_config 那样允许 null：这两个是核心调度字段，不是覆盖字段。
     """
-    for field in ("use_cron", "interval_seconds"):
+    for field in ("use_cron", "interval_seconds", "jitter_seconds"):
         if updates.get(field) is None:
             updates.pop(field, None)
 
@@ -347,6 +392,14 @@ def update_task(
     # - 传 null 的字段被包含（清除覆盖/设为 NULL）
     # 这解决了前端"清除覆盖"时 null 被跳过导致旧值保留的 bug
     updates = _normalize_task_updates(body.model_dump(exclude_unset=True))
+    if "quiet_hours_start" in updates or "quiet_hours_end" in updates:
+        try:
+            _validate_quiet_pair(
+                updates.get("quiet_hours_start", t.get("quiet_hours_start")),
+                updates.get("quiet_hours_end", t.get("quiet_hours_end")),
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
     t.update(updates)
     # _row_to_dict 会把 JSON 列反序列化为 list（exclude_words/search_filters 等），
     # 而 upsert_task 直接绑定 dict 值到 SQLite 会报 "type 'list' is not supported"，
@@ -355,7 +408,10 @@ def update_task(
         if isinstance(t.get(f), (list, dict)):
             t[f] = json.dumps(t[f], ensure_ascii=False)
     container.repo.upsert_task(t)
-    return {"ok": True, "task": t}
+    scheduler = getattr(container, "scheduler", None)
+    if scheduler is not None:
+        scheduler.update_task(task_id, updates)
+    return {"ok": True, "task": t, "next_run_at": _next_run_for_task(container, t)}
 
 
 @router.delete("/{task_id}")
@@ -701,6 +757,8 @@ async def trigger_dry_run(
         # 临时覆盖 task.dry_run（无论任务配置如何，演练入口强制演练），
         # 执行完恢复原值，避免污染常驻 worker 的任务配置
         orig = worker.task.dry_run
+        handle = container.scheduler._workers.get(task_id) if from_scheduler else None
+        revision = handle.config_revision if handle is not None else None
         worker.task.dry_run = True
         try:
             if from_scheduler:
@@ -713,7 +771,8 @@ async def trigger_dry_run(
         except Exception:  # noqa: BLE001
             logger.exception(f"[Task {task_id}] 演练执行异常")
         finally:
-            worker.task.dry_run = orig
+            if handle is None or handle.config_revision == revision:
+                worker.task.dry_run = orig
             _dry_run_running.discard(task_id)
 
     dry_run_task = asyncio.create_task(_run_dry_run())

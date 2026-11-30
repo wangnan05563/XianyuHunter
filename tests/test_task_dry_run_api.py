@@ -28,11 +28,11 @@ def _create_task(client, **overrides) -> str:
     return resp.json()["id"]
 
 
-def test_create_task_dry_run_default_false(client):
-    """不传 dry_run 时默认关闭（向后兼容）"""
+def test_create_task_dry_run_default_true(client):
+    """PRD FR-21：新建任务自动进入演练模式"""
     task_id = _create_task(client)
     t = client.get(f"/api/tasks/{task_id}", headers=_auth_headers()).json()
-    assert bool(t.get("dry_run") in (1, True)) is False
+    assert t.get("dry_run") in (1, True)
 
 
 def test_create_task_with_dry_run(client):
