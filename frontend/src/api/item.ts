@@ -24,6 +24,62 @@ export interface PriceDropPoint {
   source_label: string
 }
 
+export interface PriceBenchmark {
+  price_type: 'listing'
+  price_type_label: string
+  tier: 'market' | 'reference' | 'unavailable'
+  label: string
+  window_days: PriceRange
+  candidate_count: number
+  matched_count: number
+  sample_count: number
+  excluded_count: number
+  median_price: number | null
+  p25_price: number | null
+  p75_price: number | null
+  min_price: number | null
+  max_price: number | null
+  current_percentile: number | null
+  current_vs_median_pct: number | null
+  updated_at: string | null
+  confidence: {
+    score: number
+    label: string
+    summary: string
+    factors: Array<{
+      label: string
+      points: number
+      max_points: number
+      detail: string
+    }>
+  }
+  match_summary: {
+    task_id: string | null
+    keyword: string | null
+    modes: string[]
+    description: string
+  }
+  outlier_rule: {
+    method: string
+    multiplier: number
+    q1: number | null
+    q3: number | null
+    lower_bound: number | null
+    upper_bound: number | null
+    applied: boolean
+    explanation: string
+  }
+  excluded_samples: Array<{
+    item_id: string
+    title: string
+    price: number
+    captured_at: string | null
+    reason: string
+  }>
+  insufficient_reason: string | null
+  note: string
+}
+
 export interface PriceIntelligence {
   item_id: string
   days: PriceRange
@@ -40,6 +96,7 @@ export interface PriceIntelligence {
   psychological_price_source: string | null
   points: PriceSnapshotPoint[]
   drops: PriceDropPoint[]
+  benchmark: PriceBenchmark
 }
 
 // 商品 API：提供商品摘要的单条与批量查询

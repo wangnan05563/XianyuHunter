@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Any
 
 from xianyu_hunter.infra.repository import Repository
+from xianyu_hunter.modules.market_benchmark import MarketBenchmarkService
 
 SOURCE_LABELS = {
     "collect": "采集",
@@ -75,6 +76,15 @@ class PriceIntelligenceService:
                 f"样本不足：当前区间仅有 {len(points)} 个采集点，暂不展示价格走势与区间最低结论。"
             )
 
+        current_price = _snapshot(bounds.get("latest"))
+        benchmark = MarketBenchmarkService(self.repo).build(
+            item_id,
+            days=days,
+            user_id=user_id,
+            task=task,
+            current_price=current_price["price"] if current_price else None,
+        )
+
         return {
             "item_id": item_id,
             "days": days,
@@ -84,13 +94,14 @@ class PriceIntelligenceService:
             "total_sample_count": bounds.get("count", 0),
             "sufficient": sufficient,
             "insufficient_reason": insufficient_reason,
-            "current_price": _snapshot(bounds.get("latest")),
+            "current_price": current_price,
             "range_low": range_low,
             "historical_low": historical_low,
             "psychological_price": psychological_price,
             "psychological_price_source": "task.max_price" if psychological_price is not None else None,
             "points": points,
             "drops": drops,
+            "benchmark": benchmark,
         }
 
     @staticmethod

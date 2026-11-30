@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Button, Empty, Space, Spin, Tag } from 'antd'
 import ReactECharts, { type EChartOption } from '@/components/charts/EChart'
+import PriceBenchmarkCard from './PriceBenchmarkCard'
 import { itemApi, type PriceIntelligence, type PriceRange } from '../api/item'
 import { formatDateTime, formatShortDateTime } from '../utils/timeFormat'
 
@@ -182,6 +183,12 @@ export default function PriceTrendChart({
               <div style={{ fontSize: 16, fontWeight: 600 }}>{metric.value}</div>
             </div>
           ))}
+        </div>
+      )}
+
+      {data && (
+        <div style={{ marginBottom: 12 }}>
+          <PriceBenchmarkCard benchmark={data.benchmark} />
         </div>
       )}
 

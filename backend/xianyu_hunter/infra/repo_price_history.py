@@ -13,7 +13,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from xianyu_hunter.infra.db_models import PriceHistoryRow
+from xianyu_hunter.infra.db_models import ItemRow, PriceHistoryRow
 
 
 class PriceHistoryMixin:
@@ -140,6 +140,56 @@ class PriceHistoryMixin:
                 stmt = stmt.where(PriceHistoryRow.user_id == user_id)
             val = conn.execute(stmt).scalar()
         return float(val) if val is not None else None
+
+    def list_latest_listing_samples(
+        self,
+        *,
+        days: int,
+        user_id: str | None = None,
+        exclude_item_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=days)
+        with self.engine.connect() as conn:
+            stmt = (
+                select(
+                    PriceHistoryRow.item_id,
+                    PriceHistoryRow.price,
+                    PriceHistoryRow.source,
+                    PriceHistoryRow.captured_at,
+                    ItemRow.title,
+                    ItemRow.task_id,
+                )
+                .join(ItemRow, ItemRow.id == PriceHistoryRow.item_id)
+                .where(PriceHistoryRow.captured_at >= since)
+                .where(ItemRow.is_sold == 0)
+            )
+            if user_id is not None:
+                stmt = stmt.where(
+                    PriceHistoryRow.user_id == user_id,
+                    ItemRow.user_id == user_id,
+                )
+            if exclude_item_id is not None:
+                stmt = stmt.where(PriceHistoryRow.item_id != exclude_item_id)
+            stmt = stmt.order_by(
+                PriceHistoryRow.item_id.asc(),
+                PriceHistoryRow.captured_at.desc(),
+                PriceHistoryRow.id.desc(),
+            )
+            rows = conn.execute(stmt).all()
+
+        latest: dict[str, dict[str, Any]] = {}
+        for item_id, price, source, captured_at, title, task_id in rows:
+            if item_id in latest:
+                continue
+            latest[item_id] = {
+                "item_id": item_id,
+                "title": title,
+                "task_id": task_id,
+                "price": float(price),
+                "source": source,
+                "captured_at": captured_at,
+            }
+        return list(latest.values())
 
     def get_price_bounds(
         self, item_id: str, user_id: str | None = None
