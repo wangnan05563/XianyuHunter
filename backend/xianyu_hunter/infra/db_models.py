@@ -99,6 +99,7 @@ class TaskRow(Base):
     # eval_config: 覆盖 AppConfig.eval 的部分字段（auto_collect_official/auto_collect_max_per_run 等）
     # 与 search_config/price_config/antidetect_config 保持一致的 JSON 存储模式
     eval_config: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON
+    execution_state: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON
     status: Mapped[str] = mapped_column(String, nullable=False, default="running")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
@@ -1176,6 +1177,7 @@ def init_db(db_path: str = "data/xianyu.db") -> None:
     _migrate_add_column(engine, "tasks", "antidetect_config", "TEXT")
     # eval_config: 任务级覆盖 AppConfig.eval（auto_collect_official/auto_collect_max_per_run 等）
     _migrate_add_column(engine, "tasks", "eval_config", "TEXT")
+    _migrate_add_column(engine, "tasks", "execution_state", "TEXT")
     # 增量迁移：items 表新增销售状态字段（buyer/collector 检测写入）
     _migrate_add_column(engine, "items", "is_sold", "INTEGER")
     _migrate_add_column(engine, "items", "sold_detected_at", "TEXT")

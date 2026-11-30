@@ -204,6 +204,28 @@ export interface TaskOption {
   keyword: string
 }
 
+export type TaskExecutionStageKey = 'collect' | 'dedup' | 'evaluate' | 'decide' | 'execute' | 'review'
+export type TaskExecutionStageStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped'
+export type TaskExecutionStatus = 'running' | 'paused' | 'completed' | 'error'
+
+export interface TaskExecutionStage {
+  key: TaskExecutionStageKey
+  label: string
+  status: TaskExecutionStageStatus
+  duration_ms: number
+  failure_reason: string | null
+}
+
+export interface TaskExecutionState {
+  run_id: string
+  status: TaskExecutionStatus
+  current_stage: TaskExecutionStageKey | null
+  started_at: string
+  updated_at: string
+  finished_at: string | null
+  stages: TaskExecutionStage[]
+}
+
 export interface Task {
   id: string
   name: string
@@ -239,6 +261,7 @@ export interface Task {
   price_config: TaskPriceOverride | null
   antidetect_config: TaskAntidetectOverride | null
   eval_config: TaskEvalOverride | null
+  execution_state: TaskExecutionState | null
   status: string
   created_at: string
   updated_at: string

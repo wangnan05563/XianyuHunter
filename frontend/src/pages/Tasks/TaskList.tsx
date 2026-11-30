@@ -20,6 +20,7 @@ import { AI_DISABLED_FALLBACK, extractApiError, isAiDisabledError } from '../../
 import { taskSilence } from '../../utils/taskSilence'
 import { formatPriceRange } from '../../utils/priceRange'
 import { TipButton } from '@/components/TipButton'
+import { TaskExecutionStepper } from './TaskExecutionStepper'
 import './taskList.css'
 
 // 让 Tag/span 等非原生交互元素获得键盘可访问性（S6848：onClick 需配合键盘事件）
@@ -821,6 +822,15 @@ export default function TaskList() {
       render: (status: string) => <Tag color={taskStatusColor(status)}>{taskStatusLabel(status)}</Tag>,
     },
     {
+      title: '执行阶段',
+      key: 'execution',
+      width: 280,
+      responsive: ['lg'] as Array<'lg'>,
+      render: (_: unknown, record: Task) => (
+        <TaskExecutionStepper state={record.execution_state} compact />
+      ),
+    },
+    {
       title: '采集周期',
       key: 'interval',
       width: 120,
@@ -1116,6 +1126,9 @@ export default function TaskList() {
                       <Tag>{taskModeLabel(task.mode)}</Tag>
                       <Tag color={taskStatusColor(task.status)}>{taskStatusLabel(task.status)}</Tag>
                     </Space>
+                    <div style={{ marginBottom: 8 }}>
+                      <TaskExecutionStepper state={task.execution_state} compact />
+                    </div>
                     <div style={{ borderTop: '1px solid var(--xh-border-secondary)', paddingTop: 8, display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                       <TipButton tip="编辑该任务" size="small" icon={<EditOutlined />} onClick={() => navigate(`/tasks/${task.id}/edit`)}>编辑</TipButton>
                       {startPauseBtn}

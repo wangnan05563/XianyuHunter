@@ -34,6 +34,7 @@ from xianyu_hunter.modules.collector import Collector
 from xianyu_hunter.modules.dedup import ItemDedup
 from xianyu_hunter.modules.evaluator import Evaluator, PriceRange
 from xianyu_hunter.modules.price_strategy import MarketContext, PriceStrategy
+from xianyu_hunter.modules.task_execution import TaskExecutionTracker
 
 logger = get_logger()
 
@@ -108,6 +109,7 @@ class TaskWorker:
         self.buyer = buyer
         self.config = config or TaskConfig()
         self.repo = repo
+        self._execution = TaskExecutionTracker(repo, task.id)
         # EventBus 用于把评估通过等业务事件投递给 NotifierHub
         # 为什么需要：NotifierHub 订阅 EVAL_PASSED 事件，但旧版 worker 不持有 bus，
         # 评估通过后只写数据库 events 表（用于时间线），从未通过 EventBus 触发事件，
@@ -259,6 +261,7 @@ class TaskWorker:
         流程：搜索 → 去重 → 详情+卖家 → 价格过滤 → 评估 → 落单 → 写 task_links
         本方法只负责阶段编排，单阶段实现细节在对应的私有方法中
         """
+        self._execution.reset_run()
         stats = RunStats()
         evaluations: list[EvalResult] = []
         buy_results: list[BuyResult] = []
@@ -286,9 +289,12 @@ class TaskWorker:
                 return RunResult(stats=stats)
 
             # 1. 搜索阶段：超时/会话失效直接返回，调用方据 stats 决策
+            self._execution.start_run()
             items = await self._search_phase(stats)
             if items is None:
+                self._execution.fail_stage("collect", "搜索超时或闲鱼会话失效，任务已暂停")
                 return RunResult(stats=stats, should_pause=True)
+            self._execution.complete_stage("collect")
 
             # FR-05 评估通道暂停：搜索已完成但不再进入详情/评估。
             # 不写 task_links：PRD 的评估暂停语义是“新条目先不评估、不落业务表”，
@@ -301,7 +307,9 @@ class TaskWorker:
                 return RunResult(stats=stats)
 
             # 2. 去重 + 限流：返回 None 表示本轮无可处理商品
+            self._execution.start_stage("dedup")
             new_items = self._dedup_and_limit(items, stats)
+            self._execution.complete_stage("dedup")
             if new_items is None:
                 return RunResult(stats=stats)
 
@@ -319,8 +327,12 @@ class TaskWorker:
             )
             if early_return is not None:
                 return early_return
+        except Exception as e:  # noqa: BLE001
+            self._execution.fail_current_stage(str(e))
+            raise
         finally:
             self._finalize_run(stats, new_items)
+            self._execution.finish_run()
 
         logger.info(
             f"[Task {self.task.id}] 本轮完成: 找到 {stats.found} / "
@@ -412,12 +424,15 @@ class TaskWorker:
                     stats.finished_at = datetime.now(timezone.utc)
                     return RunResult(stats=stats, evaluations=evaluations, buy_results=buy_results, should_pause=True)
 
+                self._execution.start_stage("collect")
                 detail, seller, should_pause = await self._collect_detail_and_seller(
                     summary, shared_pages, _has_browser
                 )
                 if should_pause:
+                    self._execution.fail_stage("collect", "闲鱼会话失效，任务已暂停")
                     stats.finished_at = datetime.now(timezone.utc)
                     return RunResult(stats=stats, evaluations=evaluations, buy_results=buy_results, should_pause=True)
+                self._execution.complete_stage("collect")
                 if not detail or not seller:
                     continue
 
@@ -449,8 +464,12 @@ class TaskWorker:
         """
         try:
             # 4. 价格过滤 + 5. 评估
+            self._execution.start_stage("evaluate")
             eval_result = self._evaluate_item(detail, seller, market_ctx, stats, evaluations)
             if eval_result is None:
+                self._execution.complete_stage("evaluate")
+                self._execution.start_stage("decide")
+                self._execution.complete_stage("decide")
                 return False
 
             # 写入 events 表，供评估明细/事件中心展示
@@ -461,6 +480,9 @@ class TaskWorker:
             # 但不一定会触发抢单（抢单需达到 auto_buy_score，见下方落单判断）
             _pass_score = eval_cfg.pass_score if eval_cfg else 60
             if not eval_result.should_pass(_pass_score):
+                self._execution.complete_stage("evaluate")
+                self._execution.start_stage("decide")
+                self._execution.complete_stage("decide")
                 return False
             stats.passed += 1
 
@@ -469,12 +491,23 @@ class TaskWorker:
                 detail, eval_result, eval_cfg, settings, _has_browser
             )
             if ai_eval_result is None:
+                self._execution.complete_stage("evaluate")
+                self._execution.start_stage("decide")
+                self._execution.complete_stage("decide")
                 return False
             eval_result = ai_eval_result
 
             # 5.6 AI 深度分析（可选，消耗更多 token）
             if not await self._run_ai_deep_analyze(detail, eval_cfg, settings, _has_browser):
+                self._execution.complete_stage("evaluate")
+                self._execution.start_stage("decide")
+                self._execution.complete_stage("decide")
                 return False
+
+            self._execution.complete_stage("evaluate")
+            self._execution.start_stage("decide")
+            self._execution.complete_stage("decide")
+            self._execution.start_stage("execute")
 
             # 触发 EVAL_PASSED 事件，让 NotifierHub 等订阅者收到通知
             # 为什么放在 AI 评估/深度分析之后：避免 AI reject 后仍发通知造成误报，
@@ -487,8 +520,12 @@ class TaskWorker:
 
             # 6. 落单
             action = await self._attempt_buy(detail, eval_result, eval_cfg, stats, buy_results)
+            self._execution.complete_stage("execute")
+            self._execution.start_stage("review")
+            self._execution.complete_stage("review")
             return action == "break"
         except Exception as e:  # noqa: BLE001
+            self._execution.fail_current_stage(str(e))
             logger.exception(f"[Task {self.task.id}] 处理 {summary.id} 出错")
             # 捕获到 error_logs 表，供错误日志页面展示
             # 这里是单商品处理异常，记录后由调用方 continue 跳过该商品，不影响整体流程

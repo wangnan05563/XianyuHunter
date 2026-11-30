@@ -147,6 +147,14 @@ class TasksMixin:
                 stmt = stmt.where(TaskRow.user_id == user_id)
             conn.execute(stmt.values(status=status, updated_at=_utcnow()))
 
+    def update_task_execution_state(self, task_id: str, state_json: str) -> None:
+        with self.engine.begin() as conn:
+            conn.execute(
+                TaskRow.__table__.update()
+                .where(TaskRow.id == task_id)
+                .values(execution_state=state_json, updated_at=_utcnow())
+            )
+
     def delete_task_cascade(self, task_id: str) -> dict[str, int]:
         """级联删除任务的所有关联数据（不含任务行本身）
 

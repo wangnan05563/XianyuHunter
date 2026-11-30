@@ -81,6 +81,7 @@ class RepositoryBase:
                 "exclude_words", "notifier_channels", "image_urls",
                 "raw_json", "recent_posts_json", "dimension_scores",
                 "reject_reasons", "payload", "display", "search_filters",
+                "execution_state",
             ):
                 try:
                     val = json.loads(val) if val else None
