@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, model_validator
 
 from xianyu_hunter.domain.task import TaskMode
 from xianyu_hunter.container import Container
+from xianyu_hunter.infra.db_models import _utcnow
 from xianyu_hunter.infra.yaml_config import get_config
 from xianyu_hunter.modules.scheduler import ResumeBlockedError
 from xianyu_hunter.modules.schedule_policy import compute_next_run
@@ -215,25 +216,42 @@ def list_task_options(
     return {"items": rows, "count": len(rows)}
 
 
-@router.post("")
-def create_task(
-    body: TaskCreate,
-    request: Request,
-    container: Container = Depends(get_container),
-) -> dict[str, Any]:
+_JSON_CONFIG_FIELDS = ("search_config", "price_config", "antidetect_config", "eval_config")
+_JSON_LIST_FIELDS = ("exclude_words", "search_filters", "notifier_channels")
+
+
+def _decode_task_fields(task: dict[str, Any]) -> dict[str, Any]:
+    decoded = dict(task)
+    for field in (*_JSON_CONFIG_FIELDS, *_JSON_LIST_FIELDS, "execution_state"):
+        value = decoded.get(field)
+        if isinstance(value, str):
+            try:
+                decoded[field] = json.loads(value) if value else None
+            except json.JSONDecodeError:
+                pass
+    return decoded
+
+
+def _serialize_task_for_write(task: dict[str, Any]) -> dict[str, Any]:
+    serialized = dict(task)
+    for field in (*_JSON_CONFIG_FIELDS, *_JSON_LIST_FIELDS, "execution_state"):
+        if isinstance(serialized.get(field), (list, dict)):
+            serialized[field] = json.dumps(serialized[field], ensure_ascii=False)
+    return serialized
+
+
+def _task_row_from_create(body: TaskCreate, task_id: str, user_id: str) -> dict[str, Any]:
     if body.min_price is not None and body.max_price is not None and body.min_price > body.max_price:
         raise HTTPException(status_code=400, detail="min_price 不能大于 max_price")
     try:
         mode = TaskMode(body.mode)
-    except ValueError:
-        raise HTTPException(status_code=400, detail=f"未知 mode: {body.mode}")
-    # interval_seconds None 时从全局配置兜底
-    # 为什么不从 Pydantic 默认值取：让全局配置可热更新生效，无需重启
-    interval_seconds = body.interval_seconds if body.interval_seconds is not None else get_config().task_scheduler.default_interval_seconds
-    tid = f"t{uuid.uuid4().hex[:8]}"
-    user_id = getattr(request.state, "user_id", "default")
-    task = {
-        "id": tid,
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"未知 mode: {body.mode}") from exc
+    interval_seconds = body.interval_seconds
+    if interval_seconds is None:
+        interval_seconds = get_config().task_scheduler.default_interval_seconds
+    return {
+        "id": task_id,
         "name": body.name or body.keyword,
         "keyword": body.keyword,
         "min_price": body.min_price,
@@ -243,31 +261,66 @@ def create_task(
         "region": body.region,
         "exclude_words": json.dumps(body.exclude_words, ensure_ascii=False),
         "search_filters": json.dumps(body.search_filters, ensure_ascii=False),
-        # 持久化调度配置，scheduler 启动时从 DB 读取并注入 TaskConfig
         "cron": body.cron,
         "use_cron": 1 if body.use_cron else 0,
         "interval_seconds": interval_seconds,
         "jitter_seconds": body.jitter_seconds or 0,
         "quiet_hours_start": body.quiet_hours_start,
         "quiet_hours_end": body.quiet_hours_end,
-        # AI 评估任务级配置：序列化存 DB（None 表示沿用全局）
         "eval_threshold": body.eval_threshold,
         "ai_prompt": body.ai_prompt,
-        # 捡漏价格触发开关：bool→int 存储（与 use_cron 一致）
         "notify_bargain_only": 1 if body.notify_bargain_only else 0,
         "auto_buy_bargain_only": 1 if body.auto_buy_bargain_only else 0,
         "dry_run": 1 if body.dry_run else 0,
-        # 任务级配置覆盖：JSON 序列化存 DB（None 或空 dict 表示沿用全局）
         "search_config": json.dumps(body.search_config, ensure_ascii=False) if body.search_config else None,
         "price_config": json.dumps(body.price_config, ensure_ascii=False) if body.price_config else None,
         "antidetect_config": json.dumps(body.antidetect_config, ensure_ascii=False) if body.antidetect_config else None,
         "eval_config": json.dumps(body.eval_config, ensure_ascii=False) if body.eval_config else None,
-        # 多用户隔离：任务归属当前登录账号
         "user_id": user_id,
     }
+
+
+@router.post("")
+def create_task(
+    body: TaskCreate,
+    request: Request,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    tid = f"t{uuid.uuid4().hex[:8]}"
+    user_id = getattr(request.state, "user_id", "default")
+    task = _task_row_from_create(body, tid, user_id)
     container.repo.upsert_task(task)
     task["next_run_at"] = compute_next_run(task).isoformat()
     return {"ok": True, "id": tid, "task": task}
+
+
+class CloneTaskBody(BaseModel):
+    name: str | None = Field(None, max_length=120)
+
+
+@router.post("/{task_id}/clone")
+def clone_task(
+    task_id: str,
+    body: CloneTaskBody,
+    request: Request,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    source = _decode_task_fields(_check_task_ownership(container, task_id, request))
+    create_values = {key: source.get(key) for key in TaskCreate.model_fields}
+    create_values["keyword"] = source.get("keyword") or "未命名"
+    create_values["name"] = body.name or f"{source.get('name') or source['keyword']} 副本"
+    try:
+        parsed = TaskCreate.model_validate(create_values)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    tid = f"t{uuid.uuid4().hex[:8]}"
+    cloned = _task_row_from_create(parsed, tid, getattr(request.state, "user_id", "default"))
+    cloned.update(status="paused", dry_run=1)
+    if source.get("notifier_channels") is not None:
+        cloned["notifier_channels"] = json.dumps(source["notifier_channels"], ensure_ascii=False)
+    container.repo.upsert_task(cloned)
+    cloned["next_run_at"] = None
+    return {"ok": True, "id": tid, "task": cloned}
 
 
 def _next_run_for_task(container: Container, task: dict[str, Any]) -> str | None:
@@ -401,13 +454,7 @@ def update_task(
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
     t.update(updates)
-    # _row_to_dict 会把 JSON 列反序列化为 list（exclude_words/search_filters 等），
-    # 而 upsert_task 直接绑定 dict 值到 SQLite 会报 "type 'list' is not supported"，
-    # 因此写回前必须重新序列化（既有缺陷，PATCH 空列表任务时必现）
-    for f in ("exclude_words", "search_filters", "notifier_channels"):
-        if isinstance(t.get(f), (list, dict)):
-            t[f] = json.dumps(t[f], ensure_ascii=False)
-    container.repo.upsert_task(t)
+    container.repo.upsert_task(_serialize_task_for_write(t))
     scheduler = getattr(container, "scheduler", None)
     if scheduler is not None:
         scheduler.update_task(task_id, updates)
@@ -782,6 +829,157 @@ async def trigger_dry_run(
     note = "演练已触发：全链路（搜索→评估→抢单中止）后台执行中" if from_scheduler \
         else "演练已触发（当前为 Web 模式，仅覆盖搜索/评估段，抢单段需启动浏览器）"
     return {"ok": True, "id": task_id, "message": note}
+
+
+# ============== FR-20 模板克隆与批量配置编辑 ==============
+class BatchEditBody(BaseModel):
+    task_ids: list[str] = Field(..., min_length=1, max_length=200)
+    updates: TaskUpdate = Field(default_factory=TaskUpdate)
+    confirm_dangerous: bool = False
+
+
+class BatchEditPreviewBody(BaseModel):
+    task_ids: list[str] = Field(..., min_length=1, max_length=200)
+    updates: TaskUpdate = Field(default_factory=TaskUpdate)
+
+
+_BATCH_FIELD_LABELS = {
+    "name": "任务名称", "keyword": "关键词", "min_price": "最低价", "max_price": "最高价",
+    "max_publish_days": "发布天数", "mode": "任务模式", "region": "地区",
+    "exclude_words": "排除词", "search_filters": "搜索筛选", "cron": "Cron",
+    "use_cron": "Cron 模式", "interval_seconds": "执行间隔", "jitter_seconds": "抖动",
+    "quiet_hours_start": "免打扰开始", "quiet_hours_end": "免打扰结束",
+    "eval_threshold": "评估阈值", "ai_prompt": "评估提示词",
+    "notify_bargain_only": "仅捡漏通知", "auto_buy_bargain_only": "仅捡漏下单",
+    "dry_run": "演练模式", "search_config": "搜索覆盖", "price_config": "价格覆盖",
+    "antidetect_config": "反检测覆盖", "eval_config": "评估覆盖",
+}
+_DANGEROUS_BATCH_FIELDS = {
+    "mode", "notify_bargain_only", "auto_buy_bargain_only", "dry_run",
+    "eval_threshold", "ai_prompt", "price_config", "eval_config",
+}
+
+
+def _batch_display_value(field: str, value: Any) -> Any:
+    value = _decode_task_fields({field: value})[field]
+    if field in ("use_cron", "notify_bargain_only", "auto_buy_bargain_only", "dry_run"):
+        return bool(value) if value is not None else None
+    return value
+
+
+def _validate_batch_merge(task: dict[str, Any], updates: dict[str, Any]) -> None:
+    merged = _decode_task_fields(task)
+    merged.update(_decode_task_fields(updates))
+    merged["name"] = merged.get("name") or merged.get("keyword") or ""
+    if merged.get("min_price") is not None and merged.get("max_price") is not None:
+        if merged["min_price"] > merged["max_price"]:
+            raise ValueError("min_price 不能大于 max_price")
+    TaskMode(merged.get("mode"))
+    TaskCreate.model_validate({key: merged.get(key) for key in TaskCreate.model_fields})
+
+
+def _build_batch_preview(
+    body: BatchEditBody | BatchEditPreviewBody, request: Request, container: Container,
+) -> dict[str, Any]:
+    if "status" in body.updates.model_fields_set:
+        raise HTTPException(status_code=400, detail="批量配置编辑不支持修改任务状态")
+    updates = _normalize_task_updates(body.updates.model_dump(exclude_unset=True))
+    user_id = getattr(request.state, "user_id", "default")
+    tasks: list[dict[str, Any]] = []
+    errors: list[dict[str, str]] = []
+    dangerous_fields: list[str] = []
+    for task_id in dict.fromkeys(body.task_ids):
+        task = container.repo.get_task(task_id)
+        if task is None:
+            errors.append({"id": task_id, "message": _TASK_NOT_FOUND})
+            continue
+        if task.get("user_id") != user_id:
+            errors.append({"id": task_id, "message": _FORBIDDEN_TASK})
+            continue
+        try:
+            _validate_batch_merge(task, updates)
+        except ValueError as exc:
+            detail = str(exc)
+            if exc.args and isinstance(exc.args[0], list):
+                detail = "; ".join(item.get("msg", str(item)) for item in exc.args[0])
+            errors.append({"id": task_id, "message": detail})
+            continue
+        changes = []
+        for field, raw_new in updates.items():
+            if field not in _BATCH_FIELD_LABELS:
+                continue
+            old = _batch_display_value(field, task.get(field))
+            new = _batch_display_value(field, raw_new)
+            if old == new:
+                continue
+            dangerous = field in _DANGEROUS_BATCH_FIELDS
+            if dangerous and field not in dangerous_fields:
+                dangerous_fields.append(field)
+            changes.append({
+                "field": field, "label": _BATCH_FIELD_LABELS[field],
+                "old": old, "new": new, "dangerous": dangerous,
+            })
+        tasks.append({
+            "id": task_id, "name": task.get("name"), "keyword": task.get("keyword"),
+            "status": task.get("status"), "updated_at": task["updated_at"].isoformat(), "changes": changes,
+        })
+    return {
+        "tasks": tasks, "errors": errors, "dangerous": bool(dangerous_fields),
+        "dangerous_fields": dangerous_fields,
+        "changed_count": sum(bool(item["changes"]) for item in tasks),
+    }
+
+
+@router.post("/batch-preview")
+def preview_batch_edit(
+    body: BatchEditPreviewBody,
+    request: Request,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    return _build_batch_preview(body, request, container)
+
+
+@router.post("/batch-edit")
+def apply_batch_edit(
+    body: BatchEditBody,
+    request: Request,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    preview = _build_batch_preview(body, request, container)
+    if preview["errors"]:
+        raise HTTPException(status_code=409, detail=preview)
+    if preview["dangerous"] and not body.confirm_dangerous:
+        raise HTTPException(status_code=409, detail={**preview, "message": "危险字段修改需要确认"})
+    updates = _normalize_task_updates(body.updates.model_dump(exclude_unset=True))
+    changed_items = [item for item in preview["tasks"] if item["changes"]]
+    if not changed_items:
+        return {"ok": True, **preview, "updated_count": 0, "runtime_warnings": []}
+    user_id = getattr(request.state, "user_id", "default")
+    changes = [
+        (item["id"], updates, item["updated_at"])
+        for item in changed_items
+    ]
+    failures = container.repo.update_task_configs(changes, user_id=user_id)
+    if failures:
+        if any(reason == "forbidden" for reason in failures.values()):
+            raise HTTPException(status_code=403, detail={"message": _FORBIDDEN_TASK, "errors": failures})
+        raise HTTPException(status_code=409, detail={
+            "message": "部分任务配置已变化，请刷新预览后重试",
+            "errors": failures,
+        })
+    runtime_warnings = []
+    scheduler = getattr(container, "scheduler", None)
+    if scheduler is not None:
+        for task_id, _, _ in changes:
+            try:
+                scheduler.update_task(task_id, updates)
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("批量配置已写入但运行时热更新失败：task={} error={}", task_id, exc)
+                runtime_warnings.append({"id": task_id, "message": str(exc)})
+    return {
+        "ok": True, **preview, "updated_count": len(changed_items),
+        "runtime_warnings": runtime_warnings,
+    }
 
 
 # ============== F-03 任务批量控制 ==============

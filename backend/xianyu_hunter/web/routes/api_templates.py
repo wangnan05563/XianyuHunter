@@ -14,9 +14,11 @@ import uuid
 from typing import Callable
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
+from xianyu_hunter.domain.task import TaskMode
 from xianyu_hunter.infra import yaml_io
+from xianyu_hunter.web.routes.api_tasks import TaskCreate
 
 router = APIRouter(prefix="/api/templates", tags=["templates"])
 
@@ -26,16 +28,16 @@ PRESET_FILE = os.path.normpath(os.path.join(DATA_DIR, 'preset_templates.yaml'))
 USER_FILE = os.path.normpath(os.path.join(DATA_DIR, 'user_templates.json'))
 
 
-class TemplateCreate(BaseModel):
-    """用户另存为模板时的入参"""
-    name: str = Field(..., min_length=1, max_length=80)
-    keyword: str = Field(..., min_length=1, max_length=80)
-    min_price: float | None = None
-    max_price: float | None = None
-    # 与 TaskCreate 同口径（T02963 裁决：默认 notify，不自动下单）
-    mode: str = "notify"
+class TemplateCreate(TaskCreate):
+    """模板完整复用任务创建契约，额外保存展示元数据。"""
     icon: str = "\U0001F4CB"
     category: str = "其他"
+
+
+def _with_config_defaults(template: dict) -> dict:
+    defaults = TaskCreate(keyword=template.get("keyword") or "未命名").model_dump()
+    defaults.update(template)
+    return defaults
 
 
 # 模板文件的「指纹 memo」：路径 -> ((mtime_ns, size, 读取代次), 解析结果)
@@ -108,7 +110,7 @@ def list_templates(category: str | None = None):
     """列出所有模板（预置 + 私有），支持 category 过滤"""
     presets = _load_presets()
     users = _load_user()
-    all_templates = presets + users
+    all_templates = [_with_config_defaults(t) for t in presets + users]
     if category:
         all_templates = [t for t in all_templates if t.get('category') == category]
     return {"items": all_templates, "total": len(all_templates)}
@@ -117,23 +119,21 @@ def list_templates(category: str | None = None):
 @router.post("")
 def save_template(body: TemplateCreate):
     """保存为私有模板（从现有任务另存）"""
-    if body.min_price is not None and body.max_price is not None and body.min_price > body.max_price:
-        raise HTTPException(status_code=400, detail="min_price 不能大于 max_price")
+    try:
+        TaskMode(body.mode)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"未知 mode: {body.mode}") from exc
     users = _load_user()
     # 用 uuid 生成唯一 ID，避免序号冲突
     tid = f"usr_{uuid.uuid4().hex[:6]}"
-    tpl = {
+    tpl = body.model_dump()
+    tpl.update({
         "id": tid,
-        "name": body.name,
-        "keyword": body.keyword,
-        "min_price": body.min_price,
-        "max_price": body.max_price,
-        "mode": body.mode,
         "icon": body.icon,
         "category": body.category,
         "is_preset": False,
         "created_at": time.strftime('%Y-%m-%dT%H:%M:%S'),
-    }
+    })
     users.append(tpl)
     _save_user(users)
     return {"ok": True, "id": tid, "template": tpl}

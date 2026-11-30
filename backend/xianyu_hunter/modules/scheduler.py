@@ -12,13 +12,14 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
 from xianyu_hunter.domain.events import EventType
-from xianyu_hunter.domain.task import Task, TaskStatus
+from xianyu_hunter.domain.task import Task, TaskMode, TaskStatus
 from xianyu_hunter.infra.logger import get_logger
 
 if TYPE_CHECKING:
@@ -106,6 +107,10 @@ class TaskScheduler:
         self._resume_cooldown: dict[str, float] = {}
         # FR-05：全局采集暂停状态持有者；None 时保持旧的单任务行为（测试兼容）
         self._risk_guard: Any | None = None
+        self._runtime_config_builder: Any | None = None
+
+    def set_runtime_config_builder(self, builder: Any) -> None:
+        self._runtime_config_builder = builder
 
     def set_risk_guard(self, risk_guard: Any | None) -> None:
         """注入全局暂停守卫（Container 构造后调用一次）"""
@@ -411,23 +416,37 @@ class TaskScheduler:
         return h.loop_task is not None and not h.loop_task.done()
 
     def update_task(self, task_id: str, updates: dict[str, Any]) -> None:
-        """热更新已注册任务的调度与演练配置，并唤醒当前等待。"""
+        """热更新任务配置，并唤醒当前等待。"""
         h = self._workers.get(task_id)
         if h is None:
             return
-        for field in ("cron", "use_cron", "interval_seconds", "jitter_seconds",
-                      "quiet_hours_start", "quiet_hours_end", "dry_run"):
+        fields = (
+            "name", "keyword", "min_price", "max_price", "max_publish_days", "mode", "region",
+            "exclude_words", "search_filters", "cron", "use_cron", "interval_seconds",
+            "jitter_seconds", "quiet_hours_start", "quiet_hours_end", "eval_threshold", "ai_prompt",
+            "notify_bargain_only", "auto_buy_bargain_only", "dry_run", "search_config",
+            "price_config", "antidetect_config", "eval_config",
+        )
+        for field in fields:
             if field not in updates:
                 continue
             value = updates[field]
-            if field in ("use_cron", "dry_run"):
+            if field in ("use_cron", "notify_bargain_only", "auto_buy_bargain_only", "dry_run"):
                 value = bool(value)
-            elif field == "interval_seconds":
+            elif field in ("interval_seconds", "jitter_seconds") and value is not None:
                 value = float(value)
+            elif field == "mode":
+                value = TaskMode(value)
+            elif field in ("exclude_words", "search_filters", "search_config", "price_config",
+                           "antidetect_config", "eval_config") and isinstance(value, str):
+                value = json.loads(value) if value else ([] if field in ("exclude_words", "search_filters") else None)
             setattr(h.task, field, value)
             setattr(h.worker.task, field, value)
-        h.worker.config.interval_seconds = h.task.interval_seconds
-        h.worker.config.use_cron = h.task.use_cron
+        if self._runtime_config_builder is not None:
+            h.worker.price, h.worker.config = self._runtime_config_builder(h.task)
+        else:
+            h.worker.config.interval_seconds = h.task.interval_seconds
+            h.worker.config.use_cron = h.task.use_cron
         h.config_revision += 1
         h.next_run_at = None
         self._wake_schedule(h)

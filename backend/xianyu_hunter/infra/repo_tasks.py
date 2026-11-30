@@ -5,6 +5,9 @@
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
+from typing import Any
+
 from sqlalchemy import desc, func, or_, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
@@ -24,6 +27,46 @@ class TasksMixin:
             update_cols = {c: stmt.excluded[c] for c in task.keys() if c != "id"}
             stmt = stmt.on_conflict_do_update(index_elements=["id"], set_=update_cols)
             conn.execute(stmt)
+
+    def update_task_configs(
+        self,
+        changes: list[tuple[str, dict, Any]],
+        user_id: str,
+    ) -> dict[str, str]:
+        """按版本和归属原子更新任务配置，任一冲突则整批回滚。"""
+        failures: dict[str, str] = {}
+        with self.engine.begin() as conn:
+            for task_id, updates, expected_updated_at in changes:
+                if isinstance(expected_updated_at, str):
+                    expected_updated_at = datetime.fromisoformat(expected_updated_at)
+                if expected_updated_at.tzinfo is not None:
+                    expected_updated_at = expected_updated_at.astimezone(timezone.utc).replace(tzinfo=None)
+                current = conn.execute(
+                    select(TaskRow.user_id, TaskRow.updated_at).where(TaskRow.id == task_id)
+                ).first()
+                if current is None:
+                    failures[task_id] = "not_found"
+                    continue
+                if current.user_id != user_id:
+                    failures[task_id] = "forbidden"
+                    continue
+                if current.updated_at != expected_updated_at:
+                    failures[task_id] = "conflict"
+                    continue
+                result = conn.execute(
+                    TaskRow.__table__.update()
+                    .where(
+                        TaskRow.id == task_id,
+                        TaskRow.user_id == user_id,
+                        TaskRow.updated_at == expected_updated_at,
+                    )
+                    .values(**updates, updated_at=_utcnow())
+                )
+                if result.rowcount != 1:
+                    failures[task_id] = "conflict"
+            if failures:
+                conn.rollback()
+        return failures
 
     def get_task(self, task_id: str, user_id: str | None = None) -> dict | None:
         # user_id 多用户隔离：与 list_tasks 保持一致

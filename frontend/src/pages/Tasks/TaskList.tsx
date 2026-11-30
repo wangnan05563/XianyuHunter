@@ -3,7 +3,7 @@ import { Table, Space, Tag, Modal, message, Input, Spin, Empty, Card, Select, Al
 import type { MenuProps, TablePaginationConfig } from 'antd'
 import { PlusOutlined, EditOutlined, PlayCircleOutlined, PauseCircleOutlined, ThunderboltOutlined, AppstoreOutlined, DeleteOutlined, CopyOutlined, StopOutlined, ClearOutlined, LinkOutlined, ReloadOutlined, EyeOutlined, MinusCircleOutlined, MoreOutlined, SaveOutlined, SearchOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
-import { taskApi, aiApi, templateApi, taskLinkApi, configApi, Task, TaskOption, TaskTemplate, AIParseTaskResult, TaskLink, LiveProgress, LiveFilterSummary, TaskPrecheckResult } from '../../api'
+import { taskApi, aiApi, templateApi, taskLinkApi, configApi, Task, TaskOption, TaskTemplate, AIParseTaskResult, TaskLink, LiveProgress, LiveFilterSummary, TaskPrecheckResult, templateToTaskCreate, taskToTemplateCreate } from '../../api'
 import {
   TASK_MODE,
   TASK_STATUS,
@@ -21,6 +21,7 @@ import { taskSilence } from '../../utils/taskSilence'
 import { formatPriceRange } from '../../utils/priceRange'
 import { TipButton } from '@/components/TipButton'
 import { TaskExecutionStepper } from './TaskExecutionStepper'
+import TaskBatchEditModal from './TaskBatchEditModal'
 import './taskList.css'
 
 // 让 Tag/span 等非原生交互元素获得键盘可访问性（S6848：onClick 需配合键盘事件）
@@ -79,9 +80,13 @@ export default function TaskList() {
   const [tplCategory, setTplCategory] = useState('全部')
   const [tplSearch, setTplSearch] = useState('')
   const [tplLoading, setTplLoading] = useState(false)
+  const [quickTemplate, setQuickTemplate] = useState<TaskTemplate | null>(null)
+  const [quickName, setQuickName] = useState('')
+  const [quickCreating, setQuickCreating] = useState(false)
 
   // ---- 批量操作状态 ----
   const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([])
+  const [batchEditOpen, setBatchEditOpen] = useState(false)
 
   // ---- 视图模式：桌面默认表格，移动默认卡片 ----
   // 为什么用 usePersistentState：用户切换视图模式后刷新应保持，但首次访问需根据屏幕宽度决定默认值
@@ -367,16 +372,29 @@ export default function TaskList() {
   })
 
   const applyTemplate = (tpl: TaskTemplate) => {
-    const mode = isTaskMode(tpl.mode) ? tpl.mode : TASK_MODE.NOTIFY
-    const params = new URLSearchParams({
-      keyword: tpl.keyword,
-      name: tpl.name,
-      mode,
-    })
-    if (tpl.min_price != null) params.set('min_price', String(tpl.min_price))
-    if (tpl.max_price != null) params.set('max_price', String(tpl.max_price))
+    setQuickName(tpl.name)
+    setQuickTemplate(tpl)
     setTplModalOpen(false)
-    navigate(`/tasks/new?${params.toString()}`)
+  }
+
+  const createFromTemplate = async () => {
+    if (!quickTemplate) return
+    if (!quickName.trim()) {
+      message.warning('请输入任务名称')
+      return
+    }
+    setQuickCreating(true)
+    try {
+      const result = await taskApi.create(templateToTaskCreate(quickTemplate, quickName.trim()))
+      message.success('已按模板创建任务')
+      setQuickTemplate(null)
+      setTplModalOpen(false)
+      navigate(`/tasks/${result.id}`)
+    } catch {
+      message.error('按模板创建任务失败')
+    } finally {
+      setQuickCreating(false)
+    }
   }
 
   const deleteTemplate = async (id: string) => {
@@ -431,30 +449,20 @@ export default function TaskList() {
     }
   }
 
-  // 复制任务：跳转到新建页，携带原任务参数
-  const cloneTask = (task: Task) => {
-    const params = new URLSearchParams({
-      keyword: task.keyword + ' 副本',
-      name: (task.name || task.keyword) + ' 副本',
-      mode: task.mode,
-    })
-    if (task.min_price != null) params.set('min_price', String(task.min_price))
-    if (task.max_price != null) params.set('max_price', String(task.max_price))
-    navigate(`/tasks/new?${params.toString()}`)
+  const cloneTask = async (task: Task) => {
+    try {
+      await taskApi.clone(task.id, `${task.name || task.keyword} 副本`)
+      message.success('已复制为暂停的演练任务')
+      load()
+    } catch {
+      message.error('复制任务失败')
+    }
   }
 
   // 另存为模板
   const saveAsTemplate = async (task: Task) => {
     try {
-      await templateApi.create({
-        name: task.name || task.keyword,
-        keyword: task.keyword,
-        min_price: task.min_price,
-        max_price: task.max_price,
-        mode: task.mode,
-        icon: '📋',
-        category: '其他',
-      })
+      await templateApi.create(taskToTemplateCreate(task))
       message.success('已保存为私有模板')
     } catch {
       message.error('保存模板失败')
@@ -1094,6 +1102,7 @@ export default function TaskList() {
           message={
             <Space>
               <span>已选 {selectedRowKeys.length} 项</span>
+              <TipButton tip="预览并批量修改选中任务配置" size="small" icon={<EditOutlined />} onClick={() => setBatchEditOpen(true)}>批量编辑</TipButton>
               <TipButton tip="批量暂停选中任务" size="small" icon={<PauseCircleOutlined />} onClick={() => handleBatchAction('pause')}>暂停</TipButton>
               <TipButton tip="批量恢复选中任务" size="small" icon={<PlayCircleOutlined />} onClick={() => handleBatchAction('resume')}>恢复</TipButton>
               <TipButton tip="批量停止选中任务" size="small" icon={<StopOutlined />} danger onClick={() => handleBatchAction('stop')}>停止</TipButton>
@@ -1495,6 +1504,40 @@ export default function TaskList() {
         </div>
       </Modal>
 
+      {batchEditOpen && (
+        <TaskBatchEditModal
+          taskIds={selectedRowKeys.map(String)}
+          onCancel={() => setBatchEditOpen(false)}
+          onApplied={() => {
+            setBatchEditOpen(false)
+            setSelectedRowKeys([])
+            load()
+          }}
+        />
+      )}
+
+      <Modal
+        title="按模板创建任务"
+        open={quickTemplate !== null}
+        onCancel={() => { if (!quickCreating) setQuickTemplate(null) }}
+        onOk={() => void createFromTemplate()}
+        okText="确认创建"
+        cancelText="取消"
+        confirmLoading={quickCreating}
+      >
+        {quickTemplate && (
+          <Space direction="vertical" size="small" style={{ width: '100%' }}>
+            <Alert type="info" showIcon message="模板的筛选、评估与调度配置将完整应用；新任务固定开启演练模式。" />
+            <label htmlFor="template-task-name">任务名称</label>
+            <Input id="template-task-name" value={quickName} onChange={(event) => setQuickName(event.target.value)} maxLength={120} />
+            <div>关键词：{quickTemplate.keyword}</div>
+            <div>价格：{formatPriceRange(quickTemplate.min_price, quickTemplate.max_price)} · 模式：{taskModeLabel(quickTemplate.mode)}</div>
+            <div>排除词：{quickTemplate.exclude_words?.join('、') || '无'}</div>
+            <div>评估阈值：{quickTemplate.eval_threshold ?? '沿用全局'} · 最近发布：{quickTemplate.max_publish_days ?? '不限'} 天</div>
+          </Space>
+        )}
+      </Modal>
+
       {/* ===== 模板市场 Modal ===== */}
       <Modal
         title="📦 模板市场"
@@ -1569,6 +1612,12 @@ export default function TaskList() {
                 <div style={{ fontSize: 12, color: 'var(--xh-text-secondary)', marginBottom: 4 }}>关键词：{tpl.keyword}</div>
                 <div style={{ fontSize: 12, color: 'var(--xh-text-secondary)', marginBottom: 4 }}>
                   价格：{formatPriceRange(tpl.min_price, tpl.max_price)}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--xh-text-secondary)', marginBottom: 4 }}>
+                  排除词：{tpl.exclude_words?.join('、') || '无'}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--xh-text-secondary)', marginBottom: 4 }}>
+                  评估阈值：{tpl.eval_threshold ?? '沿用全局'}
                 </div>
                 <div style={{ display: 'flex', gap: 4, marginTop: 4 }}>
                   <Tag color={tpl.is_preset ? 'blue' : 'orange'} style={{ fontSize: 11 }}>

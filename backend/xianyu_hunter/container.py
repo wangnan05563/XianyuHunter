@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -384,6 +384,21 @@ class Container:
             )
         return self.price_strategy
 
+    def build_task_runtime_config(self, raw: dict) -> tuple[PriceStrategy, TaskConfig]:
+        task_search_override = _parse_json_field(raw.get("search_config"), "search_config")
+        effective_search = _merge_task_search_config(self.config.search, task_search_override)
+        task_config = TaskConfig(
+            search_page_size=effective_search["page_size"],
+            search_sort_type=effective_search["sort_type"],
+            search_timeout=effective_search["timeout"],
+            search_regions=effective_search["regions"],
+            search_filter_tags=effective_search["filter_tags"],
+            search_max_pages=effective_search["max_pages"],
+            use_cron=bool(raw.get("use_cron") or 0),
+            interval_seconds=float(raw.get("interval_seconds") or 60.0),
+        )
+        return self.build_task_price_strategy(raw), task_config
+
     def build_worker_from_raw_task(self, raw: dict) -> TaskWorker | None:
         """从 DB 的 raw task dict 构造 TaskWorker
 
@@ -410,20 +425,7 @@ class Container:
         )
 
         # 复用公共方法构造任务级价格策略，避免逻辑重复
-        worker_price_strategy = self.build_task_price_strategy(raw)
-
-        # 合并任务级搜索参数覆盖
-        effective_search = _merge_task_search_config(self.config.search, task_search_override)
-        task_config = TaskConfig(
-            search_page_size=effective_search["page_size"],
-            search_sort_type=effective_search["sort_type"],
-            search_timeout=effective_search["timeout"],
-            search_regions=effective_search["regions"],
-            search_filter_tags=effective_search["filter_tags"],
-            search_max_pages=effective_search["max_pages"],
-            use_cron=task.use_cron,
-            interval_seconds=task.interval_seconds,
-        )
+        worker_price_strategy, task_config = self.build_task_runtime_config(raw)
 
         # P1: 注入官方采集回调，延迟导入避免循环依赖（startup → app → container）
         official_collect_fn = _official_collect_partial(self)
@@ -553,6 +555,9 @@ def build_default_container(
     container.wire_notifier()
     # F-16：给 Scheduler 注入 repo，使其能触发依赖任务
     container.scheduler.set_repo(repo)
+    container.scheduler.set_runtime_config_builder(
+        lambda task: container.build_task_runtime_config(asdict(task))
+    )
     # FR-05：调度器启动/恢复/依赖激活都要先看全局采集暂停状态。
     container.scheduler.set_risk_guard(risk_guard)
     # 智能客服子容器构造（在主容器就绪后，复用 repo.engine 和 event_bus）

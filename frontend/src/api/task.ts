@@ -2,6 +2,36 @@ import client from './client'
 import { API_BASE } from '../utils/apiBase'
 import type { Task, TaskOption, TaskCreateBody, TaskRun, TaskDep, TaskLink, FieldMap, TaskPrecheckResult } from './types'
 
+export type TaskBatchUpdate = Partial<TaskCreateBody>
+
+export interface BatchFieldChange {
+  field: keyof TaskBatchUpdate
+  label: string
+  old: unknown
+  new: unknown
+  dangerous: boolean
+}
+
+export interface BatchTaskPreview {
+  id: string
+  name: string
+  keyword: string
+  status: string
+  updated_at: string
+  changes: BatchFieldChange[]
+}
+
+export interface BatchEditPreview {
+  tasks: BatchTaskPreview[]
+  errors: Array<{ id: string; message: string }>
+  dangerous: boolean
+  dangerous_fields: Array<keyof TaskBatchUpdate>
+  changed_count: number
+  updated_count?: number
+  runtime_warnings?: Array<{ id: string; message: string }>
+  message?: string
+}
+
 // 任务 API：负责任务的 CRUD 与运行控制
 // start/pause/resume/stop 统一委托 control 端点，避免后端多次实现相似逻辑
 export const taskApi = {
@@ -22,7 +52,19 @@ export const taskApi = {
 
   get: (id: string) => client.get<Task>(`/api/tasks/${id}`).then((r) => r.data),
 
-  create: (body: TaskCreateBody) => client.post('/api/tasks', body).then((r) => r.data),
+  create: (body: TaskCreateBody) =>
+    client.post<{ ok: boolean; id: string; task: Task }>('/api/tasks', body).then((r) => r.data),
+
+  clone: (id: string, name?: string) =>
+    client.post<{ ok: boolean; id: string; task: Task }>(`/api/tasks/${id}/clone`, { name }).then((r) => r.data),
+
+  batchPreview: (taskIds: string[], updates: TaskBatchUpdate) =>
+    client.post<BatchEditPreview>('/api/tasks/batch-preview', { task_ids: taskIds, updates }).then((r) => r.data),
+
+  batchEdit: (taskIds: string[], updates: TaskBatchUpdate, confirmDangerous: boolean) =>
+    client.post<BatchEditPreview>('/api/tasks/batch-edit', {
+      task_ids: taskIds, updates, confirm_dangerous: confirmDangerous,
+    }).then((r) => r.data),
 
   update: (id: string, body: Partial<TaskCreateBody>) =>
     client.patch(`/api/tasks/${id}`, body).then((r) => r.data),

@@ -18,7 +18,7 @@ export type {
   ValidationReport,
 } from './paramCalculator'
 export { taskApi, cronApi, taskDetailApi, taskLinkApi } from './task'
-export type { LiveProgress, LiveFilterSummary, LiveFilteredItem } from './task'
+export type { LiveProgress, LiveFilterSummary, LiveFilteredItem, BatchEditPreview, BatchFieldChange, BatchTaskPreview, TaskBatchUpdate } from './task'
 export { statsApi } from './stats'
 export { aiApi } from './ai'
 export { priceApi } from './price'
@@ -99,7 +99,7 @@ export type {
   RiskPauseChange,
   RiskPauseResponse,
 } from './risk'
-export { templateApi } from './template'
+export { templateApi, templateToTaskCreate, taskToTemplateCreate } from './template'
 export type { TaskTemplate, TemplateCreateBody } from './template'
 export { exportApi } from './export'
 export type { ExportDataset, ExportDatasetInfo, ExportParams } from './export'

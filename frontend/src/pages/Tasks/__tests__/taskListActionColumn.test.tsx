@@ -20,6 +20,10 @@ const apiMocks = vi.hoisted(() => ({
   del: vi.fn(),
   stop: vi.fn(),
   start: vi.fn(),
+  clone: vi.fn(),
+  create: vi.fn(),
+  templateList: vi.fn(),
+  templateCreate: vi.fn(),
 }))
 
 vi.mock('../../../api', async (importOriginal) => {
@@ -27,7 +31,11 @@ vi.mock('../../../api', async (importOriginal) => {
   const a = actual as Record<string, Record<string, unknown>>
   return {
     ...actual,
-    taskApi: { ...a.taskApi, list: apiMocks.list, options: apiMocks.options, delete: apiMocks.del, stop: apiMocks.stop, start: apiMocks.start },
+    taskApi: {
+      ...a.taskApi, list: apiMocks.list, options: apiMocks.options, delete: apiMocks.del,
+      stop: apiMocks.stop, start: apiMocks.start, clone: apiMocks.clone, create: apiMocks.create,
+    },
+    templateApi: { ...a.templateApi, list: apiMocks.templateList, create: apiMocks.templateCreate },
     taskLinkApi: { ...a.taskLinkApi, count: apiMocks.count },
     configApi: { ...a.configApi, get: apiMocks.configGet },
     aiApi: { ...a.aiApi, getConfig: apiMocks.aiConfig },
@@ -89,6 +97,10 @@ beforeEach(() => {
   apiMocks.del.mockResolvedValue({ ok: true })
   apiMocks.stop.mockResolvedValue({ ok: true })
   apiMocks.start.mockResolvedValue({ ok: true })
+  apiMocks.clone.mockResolvedValue({ ok: true, id: 'tclone' })
+  apiMocks.create.mockResolvedValue({ ok: true, id: 'tnew' })
+  apiMocks.templateList.mockResolvedValue({ items: [], total: 0 })
+  apiMocks.templateCreate.mockResolvedValue({ ok: true, id: 'tpl1' })
 })
 
 describe('操作列收纳：只留高频动作常驻', () => {
@@ -148,6 +160,60 @@ describe('操作列收纳：只留高频动作常驻', () => {
 
     fireEvent.click(screen.getByRole('button', { name: bySuffix('删除') }))
     await waitFor(() => expect(apiMocks.del).toHaveBeenCalledWith('t2'))
+  })
+})
+
+describe('FR-20 模板与克隆', () => {
+  it('模板三步内创建，完整携带筛选、评估和调度配置并强制演练', async () => {
+    const template = {
+      id: 'preset_camera', name: '相机模板', keyword: '索尼相机', min_price: 1000, max_price: 5000,
+      max_publish_days: 7, mode: 'notify', region: '上海', exclude_words: ['维修'], search_filters: ['verified'],
+      cron: '*/10 * * * *', use_cron: true, interval_seconds: 120, jitter_seconds: 5,
+      quiet_hours_start: '22:00', quiet_hours_end: '08:00', dry_run: false, eval_threshold: 80,
+      ai_prompt: '优先个人卖家', notify_bargain_only: true, auto_buy_bargain_only: false,
+      search_config: { max_pages: 2 }, price_config: { market_ratio: 0.8 },
+      antidetect_config: null, eval_config: { auto_collect_official: true },
+      icon: '📷', category: '相机', is_preset: true,
+    }
+    apiMocks.templateList.mockResolvedValue({ items: [template], total: 1 })
+    renderPage()
+    await screen.findByText('运行中的任务')
+    fireEvent.click(screen.getByRole('button', { name: /模板市场/ }))
+    fireEvent.click(await screen.findByRole('button', { name: '使用模板：相机模板' }))
+    fireEvent.change(screen.getByLabelText('任务名称'), { target: { value: '我的相机任务' } })
+    fireEvent.click(screen.getByRole('button', { name: bySuffix('创建') }))
+    await waitFor(() => expect(apiMocks.create).toHaveBeenCalledWith(expect.objectContaining({
+      name: '我的相机任务', keyword: '索尼相机', exclude_words: ['维修'], search_filters: ['verified'],
+      eval_threshold: 80, eval_config: { auto_collect_official: true }, cron: '*/10 * * * *',
+      quiet_hours_start: '22:00', dry_run: true,
+    })))
+  })
+
+  it('克隆调用服务端且保留原关键词', async () => {
+    renderPage()
+    await screen.findByText('运行中的任务')
+    fireEvent.click(screen.getAllByLabelText('更多操作')[0])
+    fireEvent.click(await screen.findByText('复制为新任务'))
+    await waitFor(() => expect(apiMocks.clone).toHaveBeenCalledWith('t1', '运行中的任务 副本'))
+  })
+
+  it('另存模板携带完整任务配置', async () => {
+    apiMocks.list.mockResolvedValue({ items: [{
+      ...ROWS[0], max_publish_days: 10, exclude_words: '["假货"]', search_filters: '["verified"]',
+      use_cron: 1, interval_seconds: 180, eval_threshold: 85, dry_run: 0,
+      search_config: '{"max_pages":2}', price_config: '{"market_ratio":0.8}',
+      antidetect_config: '{"qps":2}', eval_config: '{"auto_collect_official":true}',
+    }], total: 1 })
+    renderPage()
+    await screen.findByText('运行中的任务')
+    fireEvent.click(screen.getAllByLabelText('更多操作')[0])
+    fireEvent.click(await screen.findByText('另存为模板'))
+    await waitFor(() => expect(apiMocks.templateCreate).toHaveBeenCalledWith(expect.objectContaining({
+      keyword: 'iPhone', max_publish_days: 10, exclude_words: ['假货'], search_filters: ['verified'],
+      use_cron: true, interval_seconds: 180, eval_threshold: 85, dry_run: false,
+      search_config: { max_pages: 2 }, price_config: { market_ratio: 0.8 },
+      antidetect_config: { qps: 2 }, eval_config: { auto_collect_official: true },
+    })))
   })
 })
 

@@ -5,6 +5,13 @@
   keyword: 索尼A7M4 95新 套机
   min_price: 10000
   max_price: 14000
+  max_publish_days: 7
+  exclude_words: ["维修", "配件", "镜头单独"]
+  search_filters: [personal_idle, verified]
+  eval_threshold: 75
+  eval_config:
+    auto_collect_official: true
+    auto_collect_max_per_run: 5
   mode: notify
   icon: "\U0001F4F7"
   category: 相机
@@ -15,6 +22,13 @@
   keyword: 富士X100V 二手
   min_price: 7000
   max_price: 9000
+  max_publish_days: 7
+  exclude_words: ["维修", "配件", "快门更换"]
+  search_filters: [personal_idle, verified]
+  eval_threshold: 75
+  eval_config:
+    auto_collect_official: true
+    auto_collect_max_per_run: 5
   mode: notify
   icon: "\U0001F4F7"
   category: 相机
@@ -25,6 +39,13 @@
   keyword: Switch OLED 二手
   min_price: 1500
   max_price: 2000
+  max_publish_days: 14
+  exclude_words: ["账号", "租赁", "仅数字版"]
+  search_filters: [verified]
+  eval_threshold: 70
+  eval_config:
+    auto_collect_official: true
+    auto_collect_max_per_run: 3
   mode: notify
   icon: "\U0001F3AE"
   category: 游戏
@@ -35,6 +56,13 @@
   keyword: PS5 光驱版 二手
   min_price: 2500
   max_price: 3200
+  max_publish_days: 14
+  exclude_words: ["账号", "租赁", "仅数字版", "故障机"]
+  search_filters: [verified]
+  eval_threshold: 75
+  eval_config:
+    auto_collect_official: true
+    auto_collect_max_per_run: 3
   mode: notify
   icon: "\U0001F3AE"
   category: 游戏
@@ -45,6 +73,13 @@
   keyword: AJ1 芝加哥 43码
   min_price: 1500
   max_price: 3000
+  max_publish_days: 30
+  exclude_words: ["修鞋", "瑕疵", "鞋盒缺失"]
+  search_filters: [personal_idle, verified]
+  eval_threshold: 80
+  eval_config:
+    auto_collect_official: true
+    auto_collect_max_per_run: 3
   mode: notify
   icon: "\U0001F45F"
   category: 球鞋
@@ -55,6 +90,13 @@
   keyword: Yeezy 350 斑马
   min_price: 1200
   max_price: 2000
+  max_publish_days: 30
+  exclude_words: ["修鞋", "瑕疵", "鞋盒缺失"]
+  search_filters: [personal_idle, verified]
+  eval_threshold: 80
+  eval_config:
+    auto_collect_official: true
+    auto_collect_max_per_run: 3
   mode: notify
   icon: "\U0001F45F"
   category: 球鞋
@@ -65,6 +107,13 @@
   keyword: 演唱会 门票 转让
   min_price: 200
   max_price: 1500
+  max_publish_days: 14
+  exclude_words: ["抽奖", "代拍", "内部渠道", "非实名"]
+  search_filters: [account_guarantee]
+  eval_threshold: 90
+  eval_config:
+    auto_collect_official: true
+    auto_collect_max_per_run: 3
   mode: confirm
   icon: "\U0001F3AB"
   category: 票务
@@ -75,6 +124,13 @@
   keyword: 话剧 音乐剧 门票
   min_price: 100
   max_price: 800
+  max_publish_days: 14
+  exclude_words: ["抽奖", "代拍", "内部渠道", "非实名"]
+  search_filters: [account_guarantee]
+  eval_threshold: 90
+  eval_config:
+    auto_collect_official: true
+    auto_collect_max_per_run: 3
   mode: notify
   icon: "\U0001F3AB"
   category: 票务
@@ -85,6 +141,13 @@
   keyword: MacBook Air M3 二手
   min_price: 6000
   max_price: 8000
+  max_publish_days: 7
+  exclude_words: ["维修", "组装机", "监管机", "配件"]
+  search_filters: [personal_idle, verified]
+  eval_threshold: 80
+  eval_config:
+    auto_collect_official: true
+    auto_collect_max_per_run: 5
   mode: notify
   icon: "\U0001F4BB"
   category: 数码
@@ -95,6 +158,13 @@
   keyword: iPad Pro M4 二手
   min_price: 5000
   max_price: 7500
+  max_publish_days: 7
+  exclude_words: ["维修", "组装机", "监管机", "配件"]
+  search_filters: [personal_idle, verified]
+  eval_threshold: 80
+  eval_config:
+    auto_collect_official: true
+    auto_collect_max_per_run: 5
   mode: notify
   icon: "\U0001F4BB"
   category: 数码
