@@ -367,3 +367,14 @@ dist/
 
 # Inno Setup Lite 脚本是 build-exe.ps1 6.5 的生成物，不入库（源模板是 installer.iss）
 installer-lite.iss
+
+# ---------- 构建缓存外置（2026-11-30）----------
+# 本机外置路径配置：cache_home / venv_build_home 指向仓库外的大体积缓存
+# （Full 构建的 playwright 浏览器 ~1GB、模型 ~100MB、PyInstaller workpath ~257MB）。
+# 入库模板是 config.build-paths.json（全 null，保证 clone 后可移植），本文件只放本机路径。
+/scripts/config.build-paths.local.json
+
+# ---------- UI 审计截图（2026-11-30）----------
+# ui_sweep.py / visual_gate.py 的输出目录，单轮可达 100MB+，属可再生审计证据，不入库。
+# 历史教训：该目录长期未被忽略，体积随迭代线性增长且从未被清理。
+/ui-audit/

@@ -10,14 +10,15 @@
 #   powershell -File scripts/build-exe.ps1 -FailOnSizeRegression   # 体积回归即失败（发布流水线用）
 #
 # 产物：release/xianyu-hunter/ 目录 + release/XianyuHunter-Setup-v*.exe
-#       体积归因报表：.cache/size-report/size-<UTC>-<engine>.json（当次）
-#                     .cache/size-report/latest.json（下次构建的基线）
+#       体积归因报表：<缓存根>/size-report/size-<UTC>-<engine>.json（当次）
+#                     <缓存根>/size-report/latest.json（下次构建的基线）
 #
-# 缓存策略（避免重复下载）：
-# - .venv-build/         venv 增量更新（pip install 自动跳过已安装包）
+# 缓存策略（避免重复下载；缓存根可外置，见 config.build-paths*.json）：
+# - .venv-build/         构建 venv（可外置为 junction，指向 XH_VENV_BUILD_HOME）
 # - frontend/node_modules/ 按 package-lock.json mtime 增量
-# - .cache/playwright_browsers/  Chromium 缓存，复制到 dist
-# - .cache/models/bge-small-zh-v1.5/  sentence-transformers 模型缓存，复制到 dist
+# - <缓存根>/playwright_browsers/  Chromium 缓存，复制到 dist
+# - <缓存根>/models/bge-small-zh-v1.5/  sentence-transformers 模型缓存，复制到 dist
+# 缓存根默认是仓库内 .cache；配置后不再占用仓库目录（Full 构建可省 ~1.5GB）。
 #
 # 构建步骤：
 # 1. venv 增量更新 + 依赖安装
@@ -46,7 +47,11 @@ param(
     [switch]$FailOnSizeRegression,
     # 断点续跑：复用 release\xianyu-hunter 现有 PyInstaller 产物，从 [5/7] 外置资源开始。
     # 仅在 PyInstaller 已成功、后续步骤失败时使用；正式发布会重新全量构建。
-    [switch]$SkipPyInstaller
+    [switch]$SkipPyInstaller,
+    # 跳过 [5.4] 的构建期浏览器 smoke（Chromium 直启 + Playwright 驱动兼容性）。
+    # 给受限环境用（如 agent 沙箱内直接 spawn chrome.exe 会无限挂起，两类 smoke 都只能
+    # 超时失败）；正式发布机不要跳过——smoke 的价值正是防"文件齐全但启动不了"的包。
+    [switch]$SkipChromiumSmoke
 )
 
 $ErrorActionPreference = "Stop"
@@ -69,26 +74,67 @@ $env:XH_EMBEDDING_ENGINE = $EmbeddingEngine
 foreach ($p in @("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy")) {
     Remove-Item Env:\$p -ErrorAction SilentlyContinue
 }
-# 配置 pip 使用阿里云镜像（国内访问最快，避免 PyPI 偶发超时）
-# 构建隔离环境会继承此变量，确保 setuptools/wheel 也能从镜像下载
-$env:PIP_INDEX_URL = "https://mirrors.aliyun.com/pypi/simple/"
-$env:PIP_TRUSTED_HOST = "mirrors.aliyun.com"
+# pip 源与重试预算在下方 $buildPaths 解析后统一设置（源必须可切换，不能写死）
 
-# 缓存目录（独立于 dist，dist 每次删除不影响缓存）
-$cacheDir = "$repoRoot\.cache"
+# ============== 构建缓存根（可外置）==============
+# 为什么可配：Full 构建的缓存会到 1.5GB 量级（playwright 浏览器 ~1GB、sentence-transformers
+# 模型 ~100MB、PyInstaller workpath ~257MB）。这些是「机器级可复用缓存」而非项目内容，
+# 留在仓库内会让工作空间凭空膨胀，也无法与其他项目共用同一份浏览器/模型。
+# 解析优先级（高 → 低）：
+#   1) 环境变量 XH_BUILD_CACHE_HOME / XH_VENV_BUILD_HOME
+#   2) scripts/config.build-paths.local.json（本机覆盖，已 gitignore）
+#   3) scripts/config.build-paths.json（入库模板，默认全 null）
+#   4) 仓库内默认 .cache / .venv-build（零配置即可构建，保持可移植）
+$buildPaths = @{}
+foreach ($cfgName in @("config.build-paths.json", "config.build-paths.local.json")) {
+    $cfgPath = Join-Path $PSScriptRoot $cfgName
+    if (-not (Test-Path -LiteralPath $cfgPath)) { continue }
+    try {
+        $cfg = Get-Content -Raw -Encoding UTF8 $cfgPath | ConvertFrom-Json
+        foreach ($prop in $cfg.PSObject.Properties) {
+            if ($prop.Name -like "_*") { continue }
+            if ($null -ne $prop.Value -and "$($prop.Value)".Trim()) { $buildPaths[$prop.Name] = "$($prop.Value)" }
+        }
+    } catch {
+        Write-Host "[WARN] 解析 $cfgName 失败（该文件忽略）：$_" -ForegroundColor Yellow
+    }
+}
+
+function Resolve-BuildPath([string]$envName, [string]$key, [string]$default) {
+    $v = [Environment]::GetEnvironmentVariable($envName)
+    if (-not $v) { $v = $buildPaths[$key] }
+    if (-not $v) { $v = $default }
+    if (-not $v) { return $null }
+    if (-not [System.IO.Path]::IsPathRooted($v)) { $v = Join-Path $repoRoot $v }
+    return [System.IO.Path]::GetFullPath($v)
+}
+
+$cacheDir = Resolve-BuildPath "XH_BUILD_CACHE_HOME" "cache_home" "$repoRoot\.cache"
+
+# pip 源：默认阿里云，可用 config.build-paths*.json 的 pip_index_url / pip_trusted_host 覆盖。
+# 为什么要可切换：实测该源在部分时段 DNS 解析失败（getaddrinfo 11001）或限速到 ~300KB/s，
+# torch 单个 wheel 就 127MB，写死一个源等于把构建可靠性绑死在单点网络质量上。
+# 构建隔离环境会继承 PIP_* 变量，确保 setuptools/wheel 也从同一源下载。
+$env:PIP_INDEX_URL = if ($buildPaths["pip_index_url"]) { $buildPaths["pip_index_url"] } else { "https://mirrors.aliyun.com/pypi/simple/" }
+$env:PIP_TRUSTED_HOST = if ($buildPaths["pip_trusted_host"]) { $buildPaths["pip_trusted_host"] } else { "mirrors.aliyun.com" }
+# 大 wheel + 慢链路下，pip 默认 15s 超时 / 5 次重试必然中断；统一放宽（对所有 pip 调用生效）
+$pipRetryArgs = @("--retries", "10", "--timeout", "120")
 $pwCacheDir = "$cacheDir\playwright_browsers"
 $modelCacheDir = "$cacheDir\models\bge-small-zh-v1.5"
-# PyInstaller 工作目录（--workpath）。原本放在 release/.work，现独立到 .cache：
+# PyInstaller 工作目录（--workpath）。原本放在 release/.work，现独立到缓存的 pyinstaller-work：
 #   为什么：workpath 是构建期临时缓存而非发布产物。release 被整体清理时本无需连带清掉它，
 #   迁出后 release 只含纯产物（整目录删除可由脚本完整重建），且 workpath 增量缓存得以保留，
 #   减少 release 体积（约 -257MB）与磁盘压力。
 $pyiWorkDir = "$cacheDir\pyinstaller-work"
-# 体积归因报表落盘目录：刻意放在 .cache 下（不进 dist、不进安装包），
+# 体积归因报表落盘目录：刻意放在缓存下（不进 dist、不进安装包），
 # latest.json 作为下一次构建的回归基线（T04106）
 $sizeReportDir = "$cacheDir\size-report"
 $buildVenv = ".venv-build"
 $buildPython = "$buildVenv\Scripts\python.exe"
 $buildVenvReadyMarker = "$buildVenv\.xh-build-ready"
+# 构建 venv 的外置落点（null = 直接建在仓库内 .venv-build）。配置后仓库内只留一个 junction，
+# 真实的 site-packages（含 torch 等 ~1GB）落在仓库外，备份/索引/杀毒不再扫进项目目录。
+$venvBuildHome = Resolve-BuildPath "XH_VENV_BUILD_HOME" "venv_build_home" $null
 
 function Get-BuildVersion {
     # 版本唯一来源：pyproject.toml（与发布器/运行时 __init__.py 对齐）。
@@ -106,14 +152,60 @@ function Get-BuildVersion {
     return $null
 }
 
-function New-BuildVenv {
-    if (Test-Path $buildVenv) {
+# ---- 构建 venv 与 junction 的安全处理 ----
+# 为什么需要这组 helper：
+#   1) 断链的 junction/符号链接对 Test-Path 返回 False → 脚本误判「不存在」直接建 venv，
+#      在残留链接上创建会失败（实测：.venv-build 指向已被清理的外盘目录，构建报"目录已存在"）。
+#   2) `Remove-Item -Recurse` 对 junction 可能穿透到真实目标，外置 venv 时等于删掉整个
+#      site-packages（~1GB）。因此统一按「父目录枚举判存在 → reparse 属性判链接 → 只摘链接」。
+function Test-PathEntry([string]$p) {
+    if (Test-Path -LiteralPath $p) { return $true }
+    $parent = Split-Path -Parent $p
+    $leaf = Split-Path -Leaf $p
+    if (-not $parent -or -not (Test-Path -LiteralPath $parent)) { return $false }
+    return [bool](Get-ChildItem -LiteralPath $parent -Force -ErrorAction SilentlyContinue |
+                  Where-Object { $_.Name -eq $leaf })
+}
+
+function Remove-BuildVenv {
+    if (-not (Test-PathEntry $buildVenv)) { return }
+    $item = Get-Item -LiteralPath $buildVenv -Force -ErrorAction SilentlyContinue
+    $isLink = $item -and ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint)
+    if ($isLink) {
+        & cmd /c rmdir "$buildVenv" 2>&1 | Out-Null
+        Write-Host "  已摘除 .venv-build 链接（不触碰外部真实目录）" -ForegroundColor DarkGray
+    } else {
         Write-Host "  删除损坏的 $buildVenv 后重建..." -ForegroundColor Yellow
         Remove-Item -Recurse -Force $buildVenv -ErrorAction SilentlyContinue
     }
-    Write-Host "  创建新 venv...（约 10 秒）"
-    python -m venv $buildVenv
+}
+
+function Ensure-BuildVenvLink {
+    if (-not $venvBuildHome) { return }
+    if (Test-PathEntry $buildVenv) { return }
+    New-Item -ItemType Directory -Force $venvBuildHome | Out-Null
+    & cmd /c mklink /J "$buildVenv" "$venvBuildHome" 2>&1 | Out-Null
+    if (-not (Test-PathEntry $buildVenv)) { throw "创建 .venv-build 链接失败：$buildVenv -> $venvBuildHome" }
+    Write-Host "  .venv-build -> $venvBuildHome（外置）" -ForegroundColor DarkGray
+}
+
+function New-BuildVenv {
+    Remove-BuildVenv
+    # 直接在「真实目录」建 venv，不经 junction 建：
+    # venv 会把 venvlauncher.exe 复制成 Scripts\python.exe，经重解析点落地时在部分环境会静默失败
+    # （实测报 "Unable to copy ...\venvlauncher.exe to ...\.venv-build\Scripts\python.exe"），
+    # 留下没有 python.exe 的坏 venv，随后所有 pip 调用直接 FileNotFoundError。
+    $venvTarget = if ($venvBuildHome) { $venvBuildHome } else { $buildVenv }
+    if ($venvBuildHome) { New-Item -ItemType Directory -Force $venvBuildHome | Out-Null }
+    Write-Host "  创建新 venv（$venvTarget）..."
+    python -m venv $venvTarget
     if ($LASTEXITCODE -ne 0) { throw "venv 创建失败" }
+    # 失败模式必须显式断言：坏 venv 的表现是后面 pip 抛 FileNotFoundError，根因很难回溯
+    if (-not (Test-Path "$venvTarget\Scripts\python.exe")) {
+        throw "venv 创建后缺少 Scripts\python.exe：$venvTarget（多为目标被其他进程占用，或重解析点上复制失败）"
+    }
+    Ensure-BuildVenvLink
+    if (-not (Test-Path $buildPython)) { throw "构建 venv 入口不可用：$buildPython" }
 }
 
 function Test-BuildPip {
@@ -148,7 +240,7 @@ function Invoke-BuildPip {
         [switch]$RetryAfterRebuild
     )
 
-    & $buildPython -m pip @PipArgs
+    & $buildPython -m pip @PipArgs @pipRetryArgs
     if ($LASTEXITCODE -eq 0) { return }
 
     if ($RetryAfterRebuild) {
@@ -158,7 +250,7 @@ function Invoke-BuildPip {
             & $buildPython -m ensurepip --upgrade *> $null
             if (-not (Test-BuildPip)) { throw "build venv 中 pip 不可用" }
         }
-        & $buildPython -m pip @PipArgs
+        & $buildPython -m pip @PipArgs @pipRetryArgs
         if ($LASTEXITCODE -eq 0) { return }
     }
 
@@ -179,8 +271,9 @@ function Assert-BuildDiskSpace {
     if ($freeMB -lt $requiredFreeMB) {
         Write-Host "[ERROR] 磁盘剩余空间不足：$freeMB MB < 需 $requiredFreeMB MB" -ForegroundColor Red
         Write-Host "  已占用较大的目录（按需清理后重试；脚本 -Clean 参数会清空所有缓存）：" -ForegroundColor Yellow
-        foreach ($d in @("data", ".venv-build", ".venv", "frontend\node_modules", ".cache")) {
-            $p = Join-Path $repoRoot $d
+        foreach ($d in @("data", ".venv-build", ".venv", "frontend\node_modules", $cacheDir)) {
+            # 缓存根可能已外置为绝对路径，不能用 Join-Path（会拼成非法路径）
+            if ([System.IO.Path]::IsPathRooted($d)) { $p = $d } else { $p = Join-Path $repoRoot $d }
             if (Test-Path $p) {
                 $s = [long](Get-ChildItem -Recurse -Force $p -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
                 Write-Host ("    {0,-36} {1,8} MB" -f $d, [math]::Round($s / 1MB, 0))
@@ -193,7 +286,15 @@ function Assert-BuildDiskSpace {
 # -Clean：清理所有缓存
 if ($Clean) {
     Write-Host "[Clean] 清理所有缓存..." -ForegroundColor Yellow
-    foreach ($p in @(".venv-build", "frontend\node_modules", $cacheDir, "release")) {
+    # .venv-build 可能是外置 junction：只摘链接，避免穿透删除外部 site-packages
+    Remove-BuildVenv
+    # 但 -Clean 的语义是「清掉缓存」：外置 venv 的真实内容不在仓库内，必须显式清空，
+    # 否则下次构建会复用旧 site-packages，清理名不副实。
+    if ($venvBuildHome -and (Test-Path -LiteralPath $venvBuildHome)) {
+        Write-Host "  清空外置 venv：$venvBuildHome"
+        Remove-Item -Recurse -Force (Join-Path $venvBuildHome "*") -ErrorAction SilentlyContinue
+    }
+    foreach ($p in @("frontend\node_modules", $cacheDir, "release")) {
         if (Test-Path $p) {
             Write-Host "  删除 $p"
             Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue
@@ -209,6 +310,13 @@ Write-Host "  闲鱼猎人 EXE 构建" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host "仓库目录: $repoRoot"
 Write-Host "缓存目录: $cacheDir"
+if ($venvBuildHome) { Write-Host "构建 venv: $venvBuildHome（外置）" }
+# 体积门禁提醒：缓存若落在仓库内，Full 构建后仓库会凭空多出 ~1.5GB（浏览器 + 模型 + workpath），
+# 备份、全盘搜索、杀毒扫描都会被拖慢。默认只告警不阻断，避免把正常的零配置构建打成失败。
+if ($cacheDir.StartsWith($repoRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+    Write-Host "[WARN] 构建缓存在仓库内：Full 构建后约 +1.5GB（playwright/模型/workpath）。" -ForegroundColor Yellow
+    Write-Host "       建议在 scripts/config.build-paths.local.json 配置 cache_home 指向仓库外。" -ForegroundColor Yellow
+}
 if ($SkipDeps) { Write-Host "模式: SkipDeps（跳过依赖安装）" }
 if ($SkipSPA)  { Write-Host "模式: SkipSPA（跳过 SPA 构建）" }
 if ($DepsOnly) { Write-Host "模式: DepsOnly（仅验证构建依赖）" }
@@ -219,14 +327,17 @@ else { Write-Host "Embedding 引擎: st（sentence-transformers + torch，默认
 Write-Host "`n[1/7] 准备构建 venv..." -ForegroundColor Yellow
 # 为什么不每次删除重建：pip install 对已安装包会自动跳过，删除重建会让所有包重新解压
 # 仅在 venv 不存在或 -Clean 时创建
-if (-not (Test-Path $buildPython)) {
+# 记下「本次运行前是否已存在」：新建的 venv 天然没有健康标记，若不区分就会在下一步
+# 被判成"上次构建中断的半成品"而立刻重建一遍（实测每次全新构建都白跑一轮 venv 创建）。
+$venvExistedBefore = Test-Path $buildPython
+if (-not $venvExistedBefore) {
     Write-Host "  venv 不存在"
     New-BuildVenv
 } else {
     Write-Host "  venv 已存在，增量更新" -ForegroundColor DarkGray
 }
 
-if ((-not $SkipDeps) -and (Test-Path $buildPython) -and (-not (Test-Path $buildVenvReadyMarker))) {
+if ((-not $SkipDeps) -and $venvExistedBefore -and (Test-Path $buildPython) -and (-not (Test-Path $buildVenvReadyMarker))) {
     Write-Host "  [WARN] build venv 缺少健康标记，可能是上次构建中断留下的半成品，重建..." -ForegroundColor Yellow
     New-BuildVenv
 }
@@ -245,13 +356,21 @@ if (-not (Test-BuildPip)) {
 if (-not $SkipDeps) {
     Write-Host "  安装项目依赖（pip 自动跳过已安装包）..."
     # 安装项目依赖 + 构建期 extra（.[build] 含 onnx，供 ONNX 导出 / int8 量化使用，运行期不进包）
-    Invoke-BuildPip -PipArgs @("install", "-e", ".[build]", "--quiet") -FailureMessage "项目依赖安装失败" -RetryAfterRebuild
+    # 先落地 setuptools/wheel，再用 --no-build-isolation 装本项目。
+    # 为什么：默认的 PEP 517 隔离会在临时 venv 里重新下载 setuptools/wheel，只要索引瞬时不可达
+    # 就直接失败（实测：tsinghua 源短时不可达 → "Could not find a version that satisfies
+    # the requirement setuptools>=68.0 (from versions: none)"，而手工 pip download 同一时刻成功）。
+    # pyproject 的 build-system.requires 仅 setuptools>=68 + wheel，本地已有即等价，且少一次下载。
+    Invoke-BuildPip -PipArgs @("install", "setuptools", "wheel", "--quiet") `
+        -FailureMessage "构建基础包（setuptools/wheel）安装失败"
+    Invoke-BuildPip -PipArgs @("install", "-e", ".[build]", "--quiet", "--no-build-isolation") `
+        -FailureMessage "项目依赖安装失败" -RetryAfterRebuild
 
     Invoke-BuildPip -PipArgs @("install", "pyinstaller", "--quiet") -FailureMessage "PyInstaller 安装失败"
 
     # 系统托盘可选依赖：pystray + pillow
     # launcher.py 中 try/except 导入，未安装时控制台模式仍可用
-    & $buildPython -m pip install pystray pillow --quiet
+    & $buildPython -m pip install pystray pillow --quiet @pipRetryArgs
     if ($LASTEXITCODE -ne 0) {
         Write-Host "  [WARN] pystray/pillow 安装失败，托盘功能将不可用" -ForegroundColor Red
     }
@@ -426,11 +545,11 @@ if ($SkipPyInstaller) {
 } else {
 Write-Host "`n[4/7] 运行 PyInstaller 打包..." -ForegroundColor Yellow
 Write-Host "  预计耗时：约 1-3 分钟" -ForegroundColor DarkGray
-# 清理旧产物（dist 每次重建，但缓存独立在 .cache/ 不受影响）
+# 清理旧产物（dist 每次重建，但缓存独立在缓存根，不受影响）
 if (Test-Path "release\xianyu-hunter") {
     Remove-Item -Recurse -Force "release\xianyu-hunter" -ErrorAction SilentlyContinue
 }
-# workpath 已迁至 .cache/pyinstaller-work，删除 release 下旧 .work 残留，避免继续占用发布目录空间
+# workpath 已迁至 <缓存根>/pyinstaller-work，删除 release 下旧 .work 残留，避免继续占用发布目录空间
 if (Test-Path "release\.work") {
     Remove-Item -Recurse -Force "release\.work" -ErrorAction SilentlyContinue
 }
@@ -519,7 +638,7 @@ if (Test-Path "config\menu_registry.yaml") {
 
 # 5.4 Playwright Chromium（从缓存复制，避免重复下载 ~150MB）
 # 为什么用缓存：dist 每次打包都会删除重建，直接下载到 dist 会每次重下
-# 缓存到 .cache/playwright_browsers/，复制到 release/xianyu-hunter/playwright_browsers/
+# 缓存到 <缓存根>/playwright_browsers/，复制到 release/xianyu-hunter/playwright_browsers/
 Write-Host "  [5.4] Playwright Chromium..." -ForegroundColor Yellow
 $pwTarget = "release\xianyu-hunter\playwright_browsers"
 # 只认“完整内核”，且与 infra/browser_kernel.py 的 chromium_executable() 保持同一套布局口径。
@@ -780,8 +899,15 @@ if ($BundleBrowser) {
     if (-not $chromeExe) {
         throw "打包目录 $pwTarget 没有完整 Chromium，无法执行构建期 smoke。"
     }
-    $chromeVersion = Invoke-ChromiumSmoke $chromeExe
-    Invoke-PlaywrightSmoke $chromeExe
+    if ($SkipChromiumSmoke) {
+        # 受限环境（agent 沙箱）内 spawn chrome.exe 会挂起，两类 smoke 都无法通过；
+        # 跳过时必须显式留痕，避免正式发布误带此参数。
+        Write-Host "  [WARN] 已跳过 Chromium / Playwright smoke（-SkipChromiumSmoke）：本次构建产物未经启动验证" -ForegroundColor Yellow
+        $chromeVersion = "skipped"
+    } else {
+        $chromeVersion = Invoke-ChromiumSmoke $chromeExe
+        Invoke-PlaywrightSmoke $chromeExe
+    }
     Write-BundleManifest $true "release\xianyu-hunter" $chromeExe $chromeVersion
 } else {
     # Lite 形态也要写清单：运行时据此选择 %APPDATA% 下载目录，而不是误判 Full。
@@ -852,7 +978,7 @@ if ($EmbeddingEngine -eq "onnx") {
 } else {
     # 5.5 sentence-transformers 模型（从缓存复制，避免重复下载 ~100MB）
     # 为什么用缓存：同上，dist 每次重建会导致重新下载
-    # 缓存到 .cache/models/bge-small-zh-v1.5/，复制到 release/xianyu-hunter/models/
+    # 缓存到 <缓存根>/models/bge-small-zh-v1.5/，复制到 release/xianyu-hunter/models/
     Write-Host "  [5.5] sentence-transformers 模型..." -ForegroundColor Yellow
     $modelTarget = "release\xianyu-hunter\models\bge-small-zh-v1.5"
     if (Test-Path "$modelCacheDir\config.json") {
@@ -1139,7 +1265,7 @@ if (-not $iscc) {
 # ============== 7. 体积归因报表 + 版本间体积回归门禁 ==============
 # 为什么放在安装包之后：报表要同时覆盖 PyInstaller 清单、外置资源与安装包实际内容，
 # 前面任何一步跳过都看不到全貌（T04106）。
-# 落盘目录是 .cache\size-report\，不在 release 下，[Files] 段拷不到它，不会进发布包。
+# 落盘目录是 <缓存根>\size-report\，不在 release 下，[Files] 段拷不到它，不会进发布包。
 Write-Host "`n[7/7] 体积归因报表与回归门禁..." -ForegroundColor Yellow
 if (-not (Test-Path $sizeReportDir)) { New-Item -ItemType Directory -Path $sizeReportDir | Out-Null }
 $stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")

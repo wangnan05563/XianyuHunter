@@ -1,15 +1,16 @@
 """打包产物体积归因：读取 PyInstaller 的 COLLECT/PYZ 清单 + 外置资源目录，
 输出分组件体积表、瘦身杠杆测算，并与上一版落盘结果做体积回归比对。
-数据口径见 docs/requirements/打包体积优化评估报告-20261102.md。
+数据口径由构建产物实测生成，体积单位统一为 MiB。
 
 用法：
-    # 单次报表（构建之后运行，workpath 默认 .cache/pyinstaller-work/xianyu-hunter）
+    # 单次报表（构建之后运行，workpath 默认 <缓存根>/pyinstaller-work/xianyu-hunter，
+    # 缓存根由 scripts/config.build-paths*.json 或环境变量 XH_BUILD_CACHE_HOME 决定）
     python scripts/analyze_bundle_size.py
 
     # 发布链调用：落盘 JSON + 与基线比对 + 回归即非零退出（供 CI 阻断）
     python scripts/analyze_bundle_size.py \\
-        --json-out .cache/size-report/size-20261103T120000Z-onnx.json \\
-        --baseline .cache/size-report/latest.json \\
+        --json-out <缓存根>/size-report/size-20261103T120000Z-onnx.json \\
+        --baseline <缓存根>/size-report/latest.json \\
         --fail-on-regression
 
 体积回归阈值：单个顶层组件「+50 MB」或「+5%」先到为准（可用 --regress-mb/--regress-pct 覆盖）。
@@ -28,6 +29,40 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MB = 1048576.0
+
+
+def _resolve_cache_home() -> Path:
+    """构建缓存根，与 build-exe.ps1 共用同一套解析顺序。
+
+    优先级：环境变量 XH_BUILD_CACHE_HOME → config.build-paths.local.json →
+    config.build-paths.json → 仓库内 .cache。
+    单一来源的必要性：缓存外置后若本脚本仍写死 `.cache/...`，体积报表会读到空目录，
+    表现为「浏览器/模型 0MB」的假报表，比报错更难发现。
+    """
+    env = os.environ.get("XH_BUILD_CACHE_HOME")
+    if env:
+        return Path(env).expanduser().resolve()
+    merged: dict[str, str] = {}
+    for name in ("config.build-paths.json", "config.build-paths.local.json"):
+        cfg = Path(__file__).resolve().parent / name
+        if not cfg.is_file():
+            continue
+        try:
+            data = json.loads(cfg.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        for key, value in data.items():
+            if key.startswith("_") or value in (None, ""):
+                continue
+            merged[key] = str(value)
+    raw = merged.get("cache_home")
+    if not raw:
+        return REPO_ROOT / ".cache"
+    path = Path(raw).expanduser()
+    return path if path.is_absolute() else (REPO_ROOT / path).resolve()
+
+
+CACHE_HOME = _resolve_cache_home()
 # 回归判定用到「新增组件」的绝对阈值下限：低于此体积的新组件只提示不报警，
 # 避免一个 200 KB 的新模块被当成 +∞% 的回归
 NEW_COMPONENT_MIN_MB = 5.0
@@ -196,10 +231,11 @@ def _print_diff(baseline: dict, current: dict, regress_mb: float, regress_pct: f
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__ or "", add_help=False)
-    parser.add_argument("--workpath", default=".cache/pyinstaller-work/xianyu-hunter")
+    parser.add_argument("--workpath", default=str(CACHE_HOME / "pyinstaller-work" / "xianyu-hunter"))
     parser.add_argument("--top-files", type=int, default=20, help="单文件体积表条数（默认 20）")
     parser.add_argument("--json-out", default=None, help="本次分组统计落盘路径（JSON）")
-    parser.add_argument("--baseline", default=".cache/size-report/latest.json", help="上一版落盘结果")
+    parser.add_argument("--baseline", default=str(CACHE_HOME / "size-report" / "latest.json"),
+                        help="上一版落盘结果")
     parser.add_argument("--regress-mb", type=float, default=50.0, help="单组件绝对上涨阈值（MB）")
     parser.add_argument("--regress-pct", type=float, default=5.0, help="单组件百分比上涨阈值")
     parser.add_argument("--fail-on-regression", action="store_true",
@@ -290,7 +326,7 @@ def main() -> int:
               f"早于 spec 修改时间 {spec_mtime.isoformat(timespec='seconds')}——命中属预期，须重跑构建才能验证排除效果")
 
     print("\n== 外置资源 ==")
-    pw = REPO_ROOT / ".cache/playwright_browsers"
+    pw = CACHE_HOME / "playwright_browsers"
     pw_children = {}
     for child in sorted(pw.iterdir()) if pw.is_dir() else []:
         size = _dir_size(child)
@@ -300,7 +336,7 @@ def main() -> int:
         else:
             marker = ""
         print(f"{child.name:<30}{size / MB:10.2f} MB {marker}")
-    models_path = REPO_ROOT / ".cache/models/bge-small-zh-v1.5"
+    models_path = CACHE_HOME / "models" / "bge-small-zh-v1.5"
     print(f"{'models/bge-small-zh-v1.5':<30}{_dir_size(models_path) / MB:10.2f} MB")
 
     spa_built_after = None
@@ -376,7 +412,13 @@ def main() -> int:
         current["regression_warnings"] = warnings
         json_out.write_text(json.dumps(current, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
                             encoding="utf-8")
-        print(f"\n分组统计已落盘：{json_out.relative_to(REPO_ROOT)}")
+        # 缓存根外置后 json_out 不在仓库内，relative_to 会抛 ValueError——
+        # 这发生在归因全部完成之后，等于"报表算完却没写成基线"，比报错更难排查。
+        try:
+            display = json_out.relative_to(REPO_ROOT)
+        except ValueError:
+            display = json_out
+        print(f"\n分组统计已落盘：{display}")
 
     if warnings:
         print(f"\n[WARN] 体积回归：{len(warnings)} 个顶层组件超阈值"
