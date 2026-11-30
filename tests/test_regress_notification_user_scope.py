@@ -345,7 +345,8 @@ def test_price_drop_notification_follows_task_user(repo):
     }
     _emit_drop_notifications(repo, None, info, user_id="alice")
     rows = repo.list_notifications(user_id="alice")
-    assert [r["dedup_key"] for r in rows] == ["price_drop:i-9:80.00"]
+    # FR-08 同轮去重：无 run_id 时使用稳定指纹（sha256 前 16 位）而非旧价串
+    assert [r["dedup_key"] for r in rows] and rows[0]["dedup_key"].startswith("price_drop:i-9:")
     assert rows[0]["category"] == "price"
     # 事件时间线同样按 alice 归属
     assert repo.list_events(limit=10, user_id="alice")

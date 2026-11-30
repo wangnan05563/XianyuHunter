@@ -238,10 +238,11 @@ def render(event: Event) -> tuple[str, str]:
 
 
 def _price_dropped(event: Event) -> tuple[str, str]:
-    """降价提醒模板（PRD FR-F1-4）：现价、历史最低、降幅、深链
+    """降价提醒模板（FR-08 修订）：现价 / 历史最低 / 降幅 / 阈值 / 市场基准 + 证据卡深链
 
-    payload（price_watch.observe_price 构造，扁平格式）：
-    item_title / item_id / new_price / prev_min_price / drop_pct / source
+    payload（price_watch._build_drop_info 构造，扁平格式）：
+    item_title / item_id / new_price / prev_min_price / drop_pct / threshold /
+    source / task_id / deep_link / adjust_link / benchmark
     """
     p = event.payload or {}
     item_id = p.get("item_id") or event.item_id or ""
@@ -250,30 +251,78 @@ def _price_dropped(event: Event) -> tuple[str, str]:
     prev_min = _format_price(p.get("prev_min_price"))
     drop_pct = p.get("drop_pct")
     drop_str = f"{float(drop_pct) * 100:.1f}%" if isinstance(drop_pct, (int, float)) else "—"
+    threshold = p.get("threshold")
+    threshold_str = (
+        f"{float(threshold) * 100:.1f}%"
+        if isinstance(threshold, (int, float)) and float(threshold) > 0 else "默认"
+    )
     source = p.get("source", "")
+    benchmark = p.get("benchmark") or {}
+    deep_link = p.get("deep_link") or ""
+    adjust_link = p.get("adjust_link") or ""
 
     display_title = _format_title(title, item_id)
     head = f"[降价] {display_title} {new_price}"
     body_lines = [
         f"# 📉 降价提醒  {display_title}",
         f"\n现价 <font color=\"#F5222D\">**{new_price}**</font>"
-        f"（历史最低 {prev_min}，降幅 <font color=\"#F5222D\">{drop_str}</font>）",
+        f"（历史最低 {prev_min}，降幅 <font color=\"#F5222D\">{drop_str}</font>，"
+        f"触发阈值 {threshold_str}）",
         f"**ID：** `{item_id}`" if item_id else "",
         f"**来源：** {source}" if source else "",
-        "",
-        "捡漏窗口通常很短，建议尽快判断是否出手。",
     ]
+    benchmark_line = _format_benchmark_line(benchmark)
+    if benchmark_line:
+        body_lines.append(benchmark_line)
+    body_lines.append("")
+    body_lines.append("捡漏窗口通常很短，建议尽快判断是否出手。")
     if item_id:
         body_lines.append(
             f"\n🔗 [<font color=\"#0088FF\">查看商品详情</font>]"
             f"({GOOFISH_ITEM_URL.format(item_id=item_id)})"
         )
+        # 证据卡深链（FR-08）：带 task/focus/days 的参数化站内链接，PC 端点击直达
+        base = _get_web_base_url()
+        if deep_link:
+            body_lines.append(
+                f"[📊 打开价格证据卡]({base}/xianyu{deep_link})"
+            )
+        if adjust_link:
+            body_lines.append(
+                f"[⚙️ 调整提醒阈值]({base}/xianyu{adjust_link})"
+            )
         # 移动端深链（PRD FR-F1-4）：/m/ 商品列表，手机推送点开直达
         body_lines.append(
-            f"[📱 打开移动端商品页]({_get_web_base_url()}/xianyu/m/items/)"
+            f"[📱 打开移动端商品页]({base}/xianyu/m/items/)"
         )
     body_lines.append(f"\n<font color=\"#999999\">{SEP}_系统自动发送_</font>")
     return head, "\n".join(line for line in body_lines if line)
+
+
+def _format_benchmark_line(benchmark: dict) -> str:
+    """把 market benchmark 缩略字段渲染成一行；样本不足或异常时给出说明。"""
+    if not benchmark:
+        return ""
+    if benchmark.get("insufficient_reason"):
+        return f"**市场基准：** 样本不足（{benchmark['insufficient_reason']}）"
+    tier = benchmark.get("label") or benchmark.get("tier") or ""
+    median = _format_price(benchmark.get("median_price"))
+    p25 = _format_price(benchmark.get("p25_price"))
+    p75 = _format_price(benchmark.get("p75_price"))
+    sample = benchmark.get("sample_count")
+    percentile = benchmark.get("current_percentile")
+    if not (tier or median):
+        return ""
+    parts = [f"**市场基准：** {tier}" if tier else "**市场基准：**"]
+    if median and median != "—":
+        parts.append(f"中位 {median}")
+    if p25 != "—" and p75 != "—":
+        parts.append(f"P25-P75 {p25}~{p75}")
+    if isinstance(percentile, (int, float)):
+        parts.append(f"当前分位 {float(percentile) * 100:.0f}%")
+    if sample:
+        parts.append(f"样本 {sample}")
+    return " ｜ ".join(parts)
 
 
 def _price_dropped_summary(event: Event) -> tuple[str, str]:

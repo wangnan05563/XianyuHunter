@@ -489,6 +489,7 @@ def list_links(
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
     keyword: str | None = Query(None, description="标题关键词模糊匹配（仅 type=item 有效）"),
+    item_id: str | None = Query(None, description="商品 ID 精确过滤（仅 type=item 有效）"),
     region: str | None = Query(None, description="地区精确匹配（仅 type=item 有效）"),
     brand: str | None = Query(None, description="品牌精确匹配（仅 type=item 有效）"),
     sold_filter: str = Query("all", pattern="^(all|onsale|sold)$", description="销售状态过滤：all=全部 / onsale=在售 / sold=已售"),
@@ -525,6 +526,7 @@ def list_links(
         task_id=task_id, link_type=type, limit=limit, offset=offset,
         search_keyword=search_keyword, search_region=search_region,
         search_brand=search_brand, sold_filter=sold_filter, task=task,
+        user_id=user_id, item_id=item_id,
     )
     total_for_type = counts.get(type, len(items)) if type else counts.get("total", len(items))
 

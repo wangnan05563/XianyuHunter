@@ -349,6 +349,9 @@ class TaskLinkRow(Base):
     display: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON 冗余
     source: Mapped[str] = mapped_column(String, nullable=False, default="auto")  # 'auto' | 'manual'
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # FR-08：任务-商品降价阈值覆盖。NULL 表示继承任务 price_config.price_drop_threshold；
+    # 仅 link_type='item' 使用，seller 行保持 NULL。
+    price_drop_threshold: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=_utcnow, onupdate=_utcnow
@@ -1191,6 +1194,8 @@ def init_db(db_path: str = "data/xianyu.db") -> None:
     with engine.connect() as conn:
         conn.execute(sa_text("UPDATE items SET data_source='search' WHERE data_source IS NULL"))
         conn.commit()
+    # FR-08：任务-商品降价阈值覆盖（NULL=继承任务配置）
+    _migrate_add_column(engine, "task_links", "price_drop_threshold", "REAL")
     # 增量迁移：为 task_links 添加 task_id+source 复合索引（refresh_links 批量删除用）
     _migrate_create_index(engine, "task_links", "ix_task_links_task_source", "task_id, source")
 

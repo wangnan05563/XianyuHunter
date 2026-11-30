@@ -5,7 +5,7 @@
 - POST /api/v3/inbox/read         批量标记已读（正文：{"ids": [动作卡 id]}）
 - POST /api/v3/inbox/read_all     全部当前收件箱标记已读，并同步旧通知中心
 - POST /api/v3/inbox/{item_id}/read 单条已读（前端点击卡片或“标记已读”）
-- POST /api/v3/inbox/{item_id}/act  动作卡（批准/暂停/重试/演练/自愈/查看；危险动作二次确认）
+- POST /api/v3/inbox/{item_id}/act  动作卡（批准/暂停/重试/演练/自愈/查看/调整提醒；危险动作二次确认）
 
 动作卡执行失败返回 HTTP 200 + status=failed 的结构化回执，不把卡片关闭；
 审计回放走 /api/v3/audit/{trace_id}。
@@ -34,7 +34,7 @@ _MAX_BATCH = 200
 
 
 class InboxActRequest(BaseModel):
-    action: Literal["approve", "dry_run", "pause", "retry", "self_heal", "view"]
+    action: Literal["approve", "dry_run", "pause", "retry", "self_heal", "view", "adjust_alert"]
     confirm: bool = False
     confirmation_token: str | None = Field(default=None, max_length=128)
     request_id: str | None = Field(default=None, max_length=64)

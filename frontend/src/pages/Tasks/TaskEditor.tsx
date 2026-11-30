@@ -399,8 +399,7 @@ export default function TaskEditor() {
     exclude_words: [],
     search_filters: [],
     // 任务级覆盖字段默认 null = 沿用全局配置
-    // price_config 不在 UI 暴露编辑入口（min_price/max_price 已在 Step 2 覆盖），
-    // 但需保留字段以便编辑模式下原样回显和保存，避免丢失已有配置
+    // price_config 保留完整对象，Step 2 只合并降价阈值，避免覆盖其他价格策略字段
     eval_threshold: null,
     ai_prompt: null,
     // 捡漏价格触发开关默认关闭，保持向后兼容
@@ -581,6 +580,24 @@ export default function TaskEditor() {
     setFormData({ ...formData, search_config: Object.keys(current).length > 0 ? current : null })
   }
 
+  // 任务级降价阈值：UI 收百分比，持久化为 0–1 小数；只修改该字段，保留其他价格策略。
+  const updatePriceDropThreshold = (percent: number | null) => {
+    setFormData((currentForm) => {
+      const next = { ...currentForm.price_config }
+      if (percent == null) {
+        delete next.price_drop_threshold
+      } else if (Number.isFinite(percent) && percent >= 0 && percent < 100) {
+        next.price_drop_threshold = percent / 100
+      } else {
+        return currentForm
+      }
+      return {
+        ...currentForm,
+        price_config: Object.keys(next).length > 0 ? next : null,
+      }
+    })
+  }
+
   // validateAllSteps=false 供「直接创建」快捷通道使用：沿用全局默认，不做逐步校验
   const handleSubmit = (validateAllSteps = true) => {
     if (validateAllSteps) {
@@ -625,6 +642,11 @@ export default function TaskEditor() {
 
   // 实时预览：闲鱼搜索 URL
   const searchUrl = buildSearchUrl(formData.keyword, formData.search_filters ?? [])
+
+  const priceDropThreshold = formData.price_config?.price_drop_threshold
+  const priceDropThresholdPercent = typeof priceDropThreshold === 'number'
+    ? Number((priceDropThreshold * 100).toFixed(6))
+    : null
 
   // 当前生效值：任务级覆盖优先，回退全局（用于 UI 展示"当前生效"提示）
   const effective = {
@@ -843,6 +865,28 @@ export default function TaskEditor() {
                 max={formData.max_price ?? null}
                 onChange={(min, max) => setFormData({ ...formData, min_price: min, max_price: max })}
               />
+            </Form.Item>
+
+            <Form.Item
+              id="wizard-field-price-drop-threshold"
+              label="任务降价阈值（百分比）"
+              help="0 ≤ 阈值 < 100；留空沿用默认阈值。商品级覆盖优先，此处设置本任务的默认提醒阈值。"
+            >
+              <Space.Compact style={{ width: 200 }}>
+                <InputNumber
+                  aria-label="任务降价阈值（百分比）"
+                  min={0}
+                  max={99.99}
+                  step={0.1}
+                  value={priceDropThresholdPercent}
+                  onChange={(value) => updatePriceDropThreshold(value)}
+                  placeholder="沿用默认阈值"
+                  style={{ width: '100%' }}
+                />
+                <div className="ant-input-number-group-addon" style={{ display: 'flex', alignItems: 'center', padding: '0 11px', background: 'var(--xh-bg-spotlight, rgba(0,0,0,0.06))', border: '1px solid var(--xh-border-color, #d9d9d9)', borderLeft: 'none', borderRadius: '0 6px 6px 0' }}>
+                  %
+                </div>
+              </Space.Compact>
             </Form.Item>
 
             <Form.Item
@@ -1226,6 +1270,7 @@ export default function TaskEditor() {
     quiet_hours_end: formData.quiet_hours_end,
     ai_prompt: formData.ai_prompt,
     search_config: formData.search_config,
+    price_config: formData.price_config,
     antidetect_config: formData.antidetect_config,
     eval_config: formData.eval_config,
   },

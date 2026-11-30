@@ -224,3 +224,85 @@ def test_benchmark_excludes_non_positive_prices_and_marks_empty_state(repo):
     assert benchmark["excluded_count"] == 1
     assert benchmark["excluded_samples"][0]["reason"] == "无效在售价：价格必须大于 0"
     assert benchmark["outlier_rule"]["applied"] is False
+
+
+# ── FR-08 降价提醒配置 API ────────────────────────────────────────────────
+
+def _mk_alert_client(repo):
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_container] = lambda: SimpleNamespace(repo=repo)
+    return TestClient(app)
+
+
+def _seed_alert_scenario(repo, *, user_id="default", item_id="ia1", task_id="ta1",
+                         task_threshold=None):
+    repo.upsert_task({
+        "id": task_id, "name": task_id, "keyword": "k", "user_id": user_id,
+        "price_config": (
+            __import__("json").dumps({"price_drop_threshold": task_threshold})
+            if task_threshold is not None else None
+        ),
+    })
+    repo.upsert_item({
+        "id": item_id, "task_id": task_id, "title": "商品A", "price": 100.0,
+        "user_id": user_id,
+    })
+    repo.upsert_task_link(task_id, "item", item_id, user_id=user_id)
+
+
+def test_alert_config_inherits_task_threshold_then_overrides_per_item(repo):
+    """FR-08：任务级阈值默认生效，商品级覆盖优先，null 恢复继承"""
+    _seed_alert_scenario(repo, task_threshold=0.1)
+    client = _mk_alert_client(repo)
+
+    g = client.get("/api/v3/price-intelligence/ia1/alert-config", params={"task_id": "ta1"})
+    assert g.status_code == 200, g.text
+    body = g.json()
+    assert body["source"] == "task"
+    assert body["task_threshold"] == pytest.approx(0.1)
+    assert body["item_threshold"] is None
+    assert body["effective_threshold"] == pytest.approx(0.1)
+
+    put = client.put(
+        "/api/v3/price-intelligence/ia1/alert-config",
+        params={"task_id": "ta1"},
+        json={"threshold": 0.25},
+    )
+    assert put.status_code == 200, put.text
+    assert put.json()["source"] == "item"
+    assert put.json()["effective_threshold"] == pytest.approx(0.25)
+    assert put.json()["item_threshold"] == pytest.approx(0.25)
+
+    reset = client.put(
+        "/api/v3/price-intelligence/ia1/alert-config",
+        params={"task_id": "ta1"},
+        json={"threshold": None},
+    )
+    assert reset.status_code == 200, reset.text
+    assert reset.json()["source"] == "task"
+    assert reset.json()["item_threshold"] is None
+
+
+def test_alert_config_requires_task_ownership_and_valid_threshold(repo):
+    """FR-08：跨用户/未关联商品/越界阈值 → 404 / 422"""
+    _seed_alert_scenario(repo, user_id="alice", task_threshold=0.05)
+    client = _mk_alert_client(repo)
+    other_link = client.get(
+        "/api/v3/price-intelligence/no-such-item/alert-config",
+        params={"task_id": "ta1"},
+    )
+    assert other_link.status_code == 404
+
+    missing_task = client.get(
+        "/api/v3/price-intelligence/ia1/alert-config",
+        params={"task_id": "missing-task"},
+    )
+    assert missing_task.status_code == 404
+
+    bad_range = client.put(
+        "/api/v3/price-intelligence/ia1/alert-config",
+        params={"task_id": "ta1"},
+        json={"threshold": 1.2},
+    )
+    assert bad_range.status_code == 422

@@ -44,6 +44,8 @@ _ACTION_META: dict[str, dict[str, Any]] = {
     "retry": {"label": "重试任务", "danger": True, "confirmation": "double", "close": True},
     "self_heal": {"label": "一键自愈", "danger": False, "confirmation": "single", "close": False},
     "view": {"label": "查看", "danger": False, "confirmation": "none", "close": False},
+    # FR-08：行动中心「调整提醒」直达该商品的阈值覆盖面板，动作本身只是导航，不改卡片状态。
+    "adjust_alert": {"label": "调整提醒", "danger": False, "confirmation": "none", "close": False},
 }
 
 _VIEW_LABEL = {
@@ -169,6 +171,14 @@ def build_action_cards(repo: Repository, row: ActionInboxRow) -> list[dict[str, 
     if row.type == "account":
         cards.append(_card("self_heal"))
         cards.append(_card("view", label=_VIEW_LABEL["account"]))
+        return cards
+
+    if row.type == "price":
+        # FR-08：降价卡片除了查看价格趋势，还应能就地调整阈值。
+        link_ok = bool(row.deep_link)
+        cards.append(_card("adjust_alert", enabled=link_ok,
+                           disabled_reason=None if link_ok else "缺少商品引用，无法调整提醒"))
+        cards.append(_card("view", label=_VIEW_LABEL["price"]))
         return cards
 
     cards.append(_card("view", label=_VIEW_LABEL.get(row.type, "查看")))
@@ -539,6 +549,8 @@ class ActionCardService:
     ) -> dict[str, Any]:
         if action == "view":
             return self._view(row)
+        if action == "adjust_alert":
+            return self._adjust_alert(row)
         if action == "approve":
             return self._approve(row, user_id, request_id, note)
         if action == "dry_run":
@@ -560,6 +572,20 @@ class ActionCardService:
             "outcome": "navigate",
             "message": "已打开查看入口。",
             "deep_link": row.deep_link or "/inbox",
+            "closes_item": False,
+        }
+
+    @staticmethod
+    def _adjust_alert(row: ActionInboxRow) -> dict[str, Any]:
+        """FR-08：把用户送到证据卡并自动展开该商品的降价提醒面板。"""
+        link = row.deep_link or "/items"
+        if "alert=1" not in link:
+            link = f"{link}{'&' if '?' in link else '?'}alert=1"
+        return {
+            "ok": True,
+            "outcome": "navigate",
+            "message": "已打开该商品的降价提醒设置。",
+            "deep_link": link,
             "closes_item": False,
         }
 

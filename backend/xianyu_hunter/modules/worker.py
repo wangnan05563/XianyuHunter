@@ -277,6 +277,8 @@ class TaskWorker:
         self._bargain_price_cache = None
         self._bargain_source_cache = None
         self._bargain_price_loaded = False
+        # FR-08：搜索返回后已观察完整结果时，收尾不再重复观察新增商品。
+        self._price_observation_done = False
 
         try:
             # FR-05：采集通道暂停时，本轮连搜索都不发起；返回正常结果而不是
@@ -295,6 +297,9 @@ class TaskWorker:
                 self._execution.fail_stage("collect", "搜索超时或闲鱼会话失效，任务已暂停")
                 return RunResult(stats=stats, should_pause=True)
             self._execution.complete_stage("collect")
+            # FR-08：必须在增量去重前观察完整搜索结果，否则已有商品不会进入
+            # new_items，永远无法发现它们降价。首轮抑制与同轮去重由 price_watch 负责。
+            self._price_observation_done = self._observe_collected_prices(items)
 
             # FR-05 评估通道暂停：搜索已完成但不再进入详情/评估。
             # 不写 task_links：PRD 的评估暂停语义是“新条目先不评估、不落业务表”，
@@ -1175,6 +1180,37 @@ class TaskWorker:
                 except Exception:
                     pass
 
+    def _observe_collected_prices(self, items) -> bool:
+        """FR-08：搜索完成、增量去重前观察本轮完整价格。
+
+        items 是原始搜索结果（含已入库商品），去重后 new_items 只剩新增，若把价格
+        检测放在 dedup.save 里，已有商品永远观察不到降价。这里直接把 ItemSummary
+        转 price_watch 需要的 dict，交给 observe_prices 做首轮抑制 + 同轮逐商品去重。
+        观察失败返回 False，_finalize_run 保留旧路径（dedup.save 里再观察一次）。
+        """
+        if not self.repo or not self.event_bus or not items:
+            return False
+        try:
+            from xianyu_hunter.modules.price_watch import observe_prices
+            payload = [
+                {"id": getattr(it, "id", None), "price": getattr(it, "price", None),
+                 "title": getattr(it, "title", None)}
+                for it in items
+            ]
+            observe_prices(
+                self.repo,
+                self.event_bus,
+                payload,
+                "collect",
+                task_id=self.task.id,
+                user_id=_active_user_id_for_background_write(),
+                run_id=self._execution.current_run_id,
+            )
+            return True
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[Task {}] 搜索结果价格观察失败，回退到保存阶段观察: {}", self.task.id, exc)
+            return False
+
     def _finalize_run(self, stats: RunStats, new_items: list[ItemSummary] | None) -> None:
         """收尾：设置完成时间 + 持久化 items + 兜底写入 task_links + 写入 search_done 事件"""
         stats.finished_at = datetime.now(timezone.utc)
@@ -1183,10 +1219,14 @@ class TaskWorker:
             try:
                 # 归属取后台写入口径（与 save_event 同一 helper，T02684）：worker 不在
                 # request 上下文里，get_active_user_id() 是唯一可信来源；拿不到降级 default
+                # FR-08：搜索阶段已观察完整结果时，保存阶段不再重复观察同轮，避免同商品
+                # 同轮重复通知；未观察（异常回退）仍走原路径。
                 self.dedup.save(
                     new_items,
                     task_id=self.task.id,
                     user_id=_active_user_id_for_background_write(),
+                    observe_prices=not self._price_observation_done,
+                    run_id=self._execution.current_run_id,
                 )
             except Exception as e:
                 logger.warning("[Task {}] 持久化 items 失败: {}", self.task.id, e)

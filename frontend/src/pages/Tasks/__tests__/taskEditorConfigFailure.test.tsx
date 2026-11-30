@@ -9,6 +9,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 const { apiMocks } = vi.hoisted(() => ({
   apiMocks: {
     configGet: vi.fn(),
+    taskGet: vi.fn(),
     taskCreate: vi.fn(),
     taskUpdate: vi.fn(),
   },
@@ -20,7 +21,7 @@ vi.mock('../../../api', async (importOriginal) => {
   return {
     ...actual,
     configApi: { ...a.configApi, get: apiMocks.configGet },
-    taskApi: { ...a.taskApi, create: apiMocks.taskCreate, update: apiMocks.taskUpdate },
+    taskApi: { ...a.taskApi, get: apiMocks.taskGet, create: apiMocks.taskCreate, update: apiMocks.taskUpdate },
   }
 })
 
@@ -38,6 +39,16 @@ function renderNew() {
     <MemoryRouter initialEntries={['/tasks/new?keyword=iPhone']}>
       <Routes>
         <Route path="/tasks/new" element={<TaskEditor />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+function renderEdit() {
+  return render(
+    <MemoryRouter initialEntries={['/tasks/t1/edit']}>
+      <Routes>
+        <Route path="/tasks/:id/edit" element={<TaskEditor />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -92,5 +103,33 @@ describe('任务编辑器全局配置失败态（T02939）', () => {
     await waitFor(() => expect(apiMocks.configGet).toHaveBeenCalled())
     // 只看本页渲染结果：上一条用例的 message.warning 可能还挂在 body 上
     expect(within(container).queryByText(/全局配置加载失败/)).not.toBeInTheDocument()
+  })
+
+  it('Step 2 的降价阈值按百分比回显，保存时合并进 price_config 且不覆盖其他字段', async () => {
+    apiMocks.taskGet.mockResolvedValue({
+      id: 't1', keyword: 'iPhone', name: 'iPhone', min_price: null, max_price: null,
+      max_publish_days: 7, mode: 'confirm', region: null, exclude_words: '[]', search_filters: '[]',
+      eval_threshold: 60, ai_prompt: null, notify_bargain_only: 0, auto_buy_bargain_only: 0,
+      dry_run: 1, jitter_seconds: 0, quiet_hours_start: null, quiet_hours_end: null,
+      search_config: null, price_config: { enabled_max: true, max_price: 900, price_drop_threshold: 0.08 },
+      antidetect_config: null, eval_config: null, cron: '*/5 * * * *', use_cron: 0, interval_seconds: 60,
+    })
+    apiMocks.taskUpdate.mockResolvedValue({ ok: true })
+    renderEdit()
+
+    fireEvent.click(await screen.findByText('价格与过滤'))
+    const input = screen.getByRole('spinbutton', { name: '任务降价阈值（百分比）' })
+    expect(input).toHaveValue('8.0')
+    fireEvent.change(input, { target: { value: '12.5' } })
+    fireEvent.click(screen.getByText('调度与确认'))
+    fireEvent.click(screen.getByRole('button', { name: /保存修改/ }))
+
+    await waitFor(() => expect(apiMocks.taskUpdate).toHaveBeenCalled())
+    expect(apiMocks.taskUpdate.mock.calls[0][0]).toBe('t1')
+    expect(apiMocks.taskUpdate.mock.calls[0][1].price_config).toEqual({
+      enabled_max: true,
+      max_price: 900,
+      price_drop_threshold: 0.125,
+    })
   })
 })

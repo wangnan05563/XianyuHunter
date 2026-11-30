@@ -102,7 +102,7 @@ def test_batch_observe_prices(repo, bus):
 
 
 def test_price_dropped_template_render():
-    """FR-F1-4 推送文案：含现价/历史最低/降幅/商品详情链接"""
+    """FR-08 推送文案：含现价/历史最低/降幅/阈值/市场基准/证据卡深链"""
     from xianyu_hunter.domain.events import Event, EventType
     from xianyu_hunter.modules.notifier.templates import render
 
@@ -112,33 +112,66 @@ def test_price_dropped_template_render():
         payload={
             "item_id": "i1", "item_title": "佳能相机",
             "new_price": 80.0, "prev_min_price": 100.0,
-            "drop_pct": 0.2, "source": "detail",
+            "drop_pct": 0.2, "threshold": 0.1, "source": "detail",
+            "task_id": "t1",
+            "deep_link": "/items?task=t1&focus=i1&days=30",
+            "adjust_link": "/items?task=t1&focus=i1&days=30&alert=1",
+            "benchmark": {
+                "tier": "peak_likely", "label": "近期低点",
+                "median_price": 95.0, "p25_price": 85.0, "p75_price": 110.0,
+                "sample_count": 24, "current_percentile": 0.12,
+            },
         },
     ))
     assert "降价" in title
-    for token in ("¥80.00", "¥100.00", "20.0%", "goofish.com/item?id=i1", "m/items"):
+    for token in (
+        "¥80.00", "¥100.00", "20.0%", "10.0%", "近期低点", "¥95.00",
+        "goofish.com/item?id=i1", "m/items",
+        "/xianyu/items?task=t1&focus=i1&days=30",
+        "/xianyu/items?task=t1&focus=i1&days=30&alert=1",
+    ):
         assert token in body, f"文案缺少 {token}"
 
 
-def test_batch_merge_summary_notification(repo, bus):
-    """FR-F1-5 合并推送：单轮多条降价合并为一条汇总通知与一次渠道推送"""
+def test_multi_item_same_round_per_item(repo, bus):
+    """FR-08 逐商品通知：不同商品同轮多条降价 → 每商品各推一条，不再合并汇总"""
     observe_prices(repo, bus, [
         {"id": "i1", "price": 100.0}, {"id": "i2", "price": 200.0}, {"id": "i3", "price": 50.0},
-    ], "collect")
+    ], "collect", run_id="run-A")
     bus.publish_nowait.reset_mock()
-    # 单轮 3 个商品降价
     drops = observe_prices(repo, bus, [
         {"id": "i1", "price": 80.0}, {"id": "i2", "price": 150.0}, {"id": "i3", "price": 40.0},
-    ], "collect")
+    ], "collect", run_id="run-A")
     assert len(drops) == 3
-    # 渠道推送只发 1 条汇总事件（payload.summary=True）
+    # 每商品各推一次渠道事件（不再合并汇总）
+    assert bus.publish_nowait.call_count == 3
+    payload_ids = sorted(call[0][0].payload["item_id"] for call in bus.publish_nowait.call_args_list)
+    assert payload_ids == ["i1", "i2", "i3"]
+    # 站内通知按商品逐条落库，dedup key 含同轮 run_id
+    keys = sorted(
+        n["dedup_key"] for n in repo.list_notifications(limit=50)
+        if "降价" in (n.get("title") or "")
+    )
+    assert keys == [
+        "price_drop:i1:run-A", "price_drop:i2:run-A", "price_drop:i3:run-A",
+    ]
+
+
+def test_same_item_same_round_deduped(repo, bus):
+    """FR-08 同轮单条：同商品同一 run_id 内多次观察只推一次通知"""
+    observe_prices(repo, bus, [{"id": "ix", "price": 100.0}], "collect", run_id="run-B")
+    bus.publish_nowait.reset_mock()
+    first = observe_prices(
+        repo, bus, [{"id": "ix", "price": 60.0}], "collect", run_id="run-B",
+    )
+    assert len(first) == 1
     assert bus.publish_nowait.call_count == 1
-    evt = bus.publish_nowait.call_args[0][0]
-    assert evt.payload.get("summary") is True
-    assert evt.payload.get("count") == 3
-    # 站内通知为 1 条汇总（非 3 条逐条）
-    notes = [n for n in repo.list_notifications(limit=50) if "降价汇总" in (n.get("title") or "")]
-    assert len(notes) == 1
+    # 同轮再次观察更低价：仍被同 key 拦住，不再推第二条
+    second = observe_prices(
+        repo, bus, [{"id": "ix", "price": 40.0}], "collect", run_id="run-B",
+    )
+    assert len(second) == 1  # 检测结果仍然返回
+    assert bus.publish_nowait.call_count == 1, "同轮重复推送破坏 FR-08 单条去重"
 
 
 def test_first_round_suppress_notify(repo, bus):
@@ -191,16 +224,19 @@ def test_dedup_first_round_suppresses(repo, bus):
 
 
 def test_dedup_save_threads_user_id_to_drop_notification(repo, bus):
-    """T02815：采集链路 dedup.save 透传 user_id → 降价通知归属发起用户，而非 default"""
+    """T02815 + FR-08：dedup.save 透传 user_id，dedup key 使用同轮 run_id 或稳定指纹"""
     from xianyu_hunter.modules.dedup import ItemDedup
 
     dedup = ItemDedup(repo=repo, bus=bus)
     dedup.save([ItemSummary(id="iu1", title="商品U", price=100.0)], task_id="tu1", user_id="alice")
     bus.publish_nowait.reset_mock()
-    dedup.save([ItemSummary(id="iu1", title="商品U", price=60.0)], task_id="tu1", user_id="alice")
+    dedup.save(
+        [ItemSummary(id="iu1", title="商品U", price=60.0)],
+        task_id="tu1", user_id="alice", run_id="run-alice-1",
+    )
 
     mine = repo.list_notifications(user_id="alice")
-    assert [r["dedup_key"] for r in mine] == ["price_drop:iu1:60.00"]
+    assert [r["dedup_key"] for r in mine] == ["price_drop:iu1:run-alice-1"]
     assert repo.list_notifications(user_id="default") == []
     # 事件时间线同样按 alice 归属
     assert repo.list_events(limit=10, user_id="alice")

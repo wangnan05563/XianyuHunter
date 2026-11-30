@@ -217,3 +217,52 @@ def test_user_isolation(tmp_repo: Repository) -> None:
     res = service.list("default", now=_NOW, limit=100)
     assert all(item["type"] != "price" for item in res["items"])
 
+
+
+def test_price_notification_prefers_explicit_link(tmp_repo: Repository) -> None:
+    """FR-08：price_watch 写入带 task/days 的证据卡深链后，行动中心优先使用它"""
+    tmp_repo.add_notification(
+        level="warn", category="price",
+        title="降价提醒：ThinkPad", message="现价 ¥5200.00 ...",
+        link="/items?task=t1&focus=item-1&days=30",
+        dedup_key="price_drop:item-1:run-x",
+        user_id="default",
+    )
+    items = build_inbox_items(tmp_repo, user_id="default")
+    price = next(i for i in items if i["type"] == "price")
+    assert price["deep_link"] == "/items?task=t1&focus=item-1&days=30"
+
+
+def test_price_action_cards_include_adjust_alert(tmp_repo: Repository) -> None:
+    """FR-08：降价卡片附带「调整提醒」动作，可跳转至带 alert=1 的证据页"""
+    from types import SimpleNamespace
+
+    from xianyu_hunter.web.services.action_cards import build_action_cards
+
+    row = SimpleNamespace(
+        user_id="default", type="price", ref_type="notification", ref_id=1,
+        deep_link="/items?task=t1&focus=item-1&days=30",
+    )
+    cards = build_action_cards(tmp_repo, row)
+    actions = [c["action"] for c in cards]
+    assert "adjust_alert" in actions
+    assert "view" in actions
+    adjust = next(c for c in cards if c["action"] == "adjust_alert")
+    assert adjust["enabled"] is True
+    assert adjust["confirmation"] == "none"
+
+
+def test_execute_adjust_alert_appends_flag(tmp_repo: Repository) -> None:
+    """FR-08：动作卡执行返回带 alert=1 的深链，卡片保持 open 只标记已读"""
+    from types import SimpleNamespace
+
+    from xianyu_hunter.web.services.action_cards import ActionCardService
+
+    row = SimpleNamespace(deep_link="/items?task=t1&focus=item-1&days=30")
+    svc = ActionCardService.__new__(ActionCardService)
+    svc.repo = tmp_repo
+    res = svc._adjust_alert(row)
+    assert res["ok"] is True
+    assert res["outcome"] == "navigate"
+    assert res["closes_item"] is False
+    assert res["deep_link"] == "/items?task=t1&focus=item-1&days=30&alert=1"

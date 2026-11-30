@@ -1,27 +1,100 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Alert, Button, Empty, Space, Spin, Tag } from 'antd'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Alert, Button, Empty, InputNumber, Space, Spin, Tag } from 'antd'
 import ReactECharts, { type EChartOption } from '@/components/charts/EChart'
 import PriceBenchmarkCard from './PriceBenchmarkCard'
-import { itemApi, type PriceIntelligence, type PriceRange } from '../api/item'
+import { itemApi, type PriceAlertConfig, type PriceIntelligence, type PriceRange } from '../api/item'
 import { formatDateTime, formatShortDateTime } from '../utils/timeFormat'
 
 const RANGES: readonly PriceRange[] = [7, 30, 90]
+const ALERT_SOURCE_LABELS: Record<PriceAlertConfig['source'], string> = {
+  item: '商品覆盖',
+  task: '任务阈值',
+  default: '默认阈值',
+}
 
 function formatPrice(value: number | null | undefined): string {
   return typeof value === 'number' ? `¥${value.toFixed(2)}` : '—'
 }
 
+function toPercent(value: number): number {
+  return Number((value * 100).toFixed(6))
+}
+
+function formatThreshold(value: number | null | undefined): string {
+  return typeof value === 'number' ? `${toPercent(value)}%` : '—'
+}
+
 export default function PriceTrendChart({
   itemId,
   taskId,
+  initialDays,
+  autoFocusAlert = false,
 }: {
   readonly itemId: string
   readonly taskId?: string
+  readonly initialDays?: PriceRange
+  readonly autoFocusAlert?: boolean
 }) {
-  const [days, setDays] = useState<PriceRange>(30)
+  const [days, setDays] = useState<PriceRange>(initialDays ?? 30)
   const [data, setData] = useState<PriceIntelligence | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [alertConfig, setAlertConfig] = useState<PriceAlertConfig | null>(null)
+  const [alertConfigLoading, setAlertConfigLoading] = useState(false)
+  const [alertConfigError, setAlertConfigError] = useState<string | null>(null)
+  const [alertConfigReload, setAlertConfigReload] = useState(0)
+  const [thresholdInput, setThresholdInput] = useState<number | null>(null)
+  const [thresholdError, setThresholdError] = useState<string | null>(null)
+  const [alertSaving, setAlertSaving] = useState(false)
+  const [alertSaveError, setAlertSaveError] = useState<string | null>(null)
+  const [alertSaveSuccess, setAlertSaveSuccess] = useState<string | null>(null)
+  const alertSettingsRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (initialDays) setDays(initialDays)
+  }, [initialDays])
+
+  useEffect(() => {
+    if (!itemId || !taskId) {
+      setAlertConfig(null)
+      setAlertConfigLoading(false)
+      setAlertConfigError(null)
+      setThresholdInput(null)
+      setThresholdError(null)
+      setAlertSaveError(null)
+      setAlertSaveSuccess(null)
+      return
+    }
+    let cancelled = false
+    setAlertConfigLoading(true)
+    setAlertConfigError(null)
+    setThresholdError(null)
+    setAlertSaveError(null)
+    setAlertSaveSuccess(null)
+    itemApi.getPriceAlertConfig(itemId, taskId)
+      .then((config) => {
+        if (cancelled) return
+        setAlertConfig(config)
+        setThresholdInput(config.item_threshold == null ? null : toPercent(config.item_threshold))
+      })
+      .catch(() => {
+        if (cancelled) return
+        setAlertConfig(null)
+        setAlertConfigError('降价提醒配置加载失败')
+      })
+      .finally(() => {
+        if (!cancelled) setAlertConfigLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [itemId, taskId, alertConfigReload])
+
+  useEffect(() => {
+    if (!autoFocusAlert || !taskId) return
+    const timer = window.setTimeout(() => {
+      alertSettingsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [autoFocusAlert, itemId, taskId])
 
   useEffect(() => {
     setData(null)
@@ -47,6 +120,28 @@ export default function PriceTrendChart({
       cancelled = true
     }
   }, [itemId, days, taskId])
+
+  const persistAlertThreshold = async (threshold: number | null) => {
+    if (!itemId || !taskId || !alertConfig) return
+    if (threshold !== null && (!Number.isFinite(threshold) || threshold < 0 || threshold >= 100)) {
+      setThresholdError('降价阈值需满足 0 ≤ 百分比 < 100')
+      return
+    }
+    setAlertSaving(true)
+    setThresholdError(null)
+    setAlertSaveError(null)
+    setAlertSaveSuccess(null)
+    try {
+      const config = await itemApi.updatePriceAlertConfig(itemId, taskId, threshold == null ? null : threshold / 100)
+      setAlertConfig(config)
+      setThresholdInput(config.item_threshold == null ? null : toPercent(config.item_threshold))
+      setAlertSaveSuccess(threshold === null ? '已沿用任务阈值' : '降价提醒已保存')
+    } catch {
+      setAlertSaveError('降价提醒保存失败，请稍后重试')
+    } finally {
+      setAlertSaving(false)
+    }
+  }
 
   const option = useMemo<EChartOption | null>(() => {
     if (!data?.sufficient) return null
@@ -174,6 +269,91 @@ export default function PriceTrendChart({
           ))}
         </Space>
       </div>
+
+      {taskId && (
+        <div
+          ref={alertSettingsRef}
+          id={`price-alert-settings-${itemId}`}
+          data-testid="price-alert-settings"
+          data-item-id={itemId}
+          style={{ margin: '12px 0', padding: 12, border: '1px solid var(--xh-border-secondary, #f0f0f0)', borderRadius: 8, background: 'var(--xh-bg-container, #fff)' }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <strong>降价提醒</strong>
+            {alertConfigLoading && <Space size={6}><Spin size="small" /><span style={{ fontSize: 12, color: '#666' }}>加载中…</span></Space>}
+          </div>
+
+          {alertConfigError ? (
+            <Alert
+              type="error"
+              showIcon
+              message={alertConfigError}
+              action={<Button size="small" onClick={() => setAlertConfigReload((value) => value + 1)}>重试</Button>}
+            />
+          ) : alertConfig ? (
+            <>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, marginBottom: 10 }}>
+                <div>
+                  <div style={{ fontSize: 12, color: '#666' }}>任务阈值</div>
+                  <div style={{ fontWeight: 600 }}>{formatThreshold(alertConfig.task_threshold)}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: '#666' }}>当前生效阈值</div>
+                  <div style={{ fontWeight: 600 }}>{formatThreshold(alertConfig.effective_threshold)}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, color: '#666' }}>继承来源</div>
+                  <Tag color={alertConfig.source === 'item' ? 'blue' : alertConfig.source === 'task' ? 'green' : 'default'}>
+                    {ALERT_SOURCE_LABELS[alertConfig.source]}
+                  </Tag>
+                </div>
+              </div>
+
+              <Space.Compact style={{ width: 180 }}>
+                <InputNumber
+                  aria-label="商品降价阈值（百分比）"
+                  min={0}
+                  max={99.99}
+                  step={0.1}
+                  value={thresholdInput}
+                  disabled={alertConfigLoading || alertSaving}
+                  placeholder={`沿用任务阈值（${formatThreshold(alertConfig.task_threshold)}）`}
+                  onChange={(value) => {
+                    setThresholdInput(value)
+                    setThresholdError(null)
+                    setAlertSaveError(null)
+                    setAlertSaveSuccess(null)
+                  }}
+                  style={{ width: '100%' }}
+                />
+                <div className="ant-input-number-group-addon" style={{ display: 'flex', alignItems: 'center', padding: '0 11px', background: 'var(--xh-bg-spotlight, rgba(0,0,0,0.06))', border: '1px solid var(--xh-border-color, #d9d9d9)', borderLeft: 'none', borderRadius: '0 6px 6px 0' }}>
+                  %
+                </div>
+              </Space.Compact>
+
+              <Space wrap style={{ marginTop: 8 }}>
+                <Button type="primary" size="small" loading={alertSaving} disabled={alertConfigLoading} onClick={() => void persistAlertThreshold(thresholdInput)}>
+                  保存提醒
+                </Button>
+                <Button
+                  size="small"
+                  loading={alertSaving}
+                  disabled={alertConfigLoading || alertConfig.item_threshold == null}
+                  onClick={() => void persistAlertThreshold(null)}
+                >
+                  沿用任务阈值
+                </Button>
+              </Space>
+
+              {thresholdError && <Alert type="error" showIcon message={thresholdError} style={{ marginTop: 8 }} />}
+              {alertSaveError && <Alert type="error" showIcon message={alertSaveError} style={{ marginTop: 8 }} />}
+              {alertSaveSuccess && <Alert type="success" showIcon message={alertSaveSuccess} style={{ marginTop: 8 }} />}
+            </>
+          ) : alertConfigLoading ? null : (
+            <Alert type="info" showIcon message="暂无降价提醒配置" />
+          )}
+        </div>
+      )}
 
       {data && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, margin: '12px 0' }}>

@@ -72,6 +72,10 @@ const priceItem = {
       action: 'view', label: '查看价格', danger: false, confirmation: 'none',
       requires_confirmation: false, enabled: true, disabled_reason: null,
     },
+    {
+      action: 'adjust_alert', label: '调整提醒', danger: false, confirmation: 'none',
+      requires_confirmation: false, enabled: true, disabled_reason: null,
+    },
   ],
 } as const
 
@@ -136,6 +140,14 @@ describe('InboxPage', () => {
     api.markRead.mockResolvedValue({ ok: true, updated: 1, requested: 1, notifications: 1 })
     api.markAllRead.mockResolvedValue({ ok: true, updated: 2, notifications: 1 })
     api.act.mockImplementation((id: string, params: { action: string; confirm?: boolean; request_id?: string }) => {
+      if (params.action === 'adjust_alert') {
+        return Promise.resolve({
+          ok: true, status: 'success', requires_confirmation: false,
+          action: 'adjust_alert', action_label: '调整提醒', item_id: id,
+          message: '已打开降价提醒设置。', trace_id: 'trace-alert',
+          result: { deep_link: '/items?task=t1&focus=item-1&days=30&alert=1' }, item_status: 'open',
+        })
+      }
       if (params.action === 'view') {
         return Promise.resolve({
           ok: true, status: 'success', requires_confirmation: false,
@@ -209,6 +221,22 @@ describe('InboxPage', () => {
           action: 'approve', confirm: true, confirmation_token: 'token-1',
         }),
       )
+    })
+  })
+
+  it('调整提醒动作使用响应中的 deep_link 导航到商品提醒设置', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('ThinkPad X1 降价了')
+
+    await user.click(screen.getByRole('button', { name: '调整提醒' }))
+
+    expect(api.act).toHaveBeenCalledWith(
+      'p1',
+      expect.objectContaining({ action: 'adjust_alert', confirm: false }),
+    )
+    await waitFor(() => {
+      expect(screen.getByTestId('location')).toHaveTextContent('/items?task=t1&focus=item-1&days=30&alert=1')
     })
   })
 

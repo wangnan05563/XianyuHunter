@@ -3,12 +3,107 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 
 from xianyu_hunter.container import Container
 from xianyu_hunter.modules.price_intelligence import PriceIntelligenceService
+from xianyu_hunter.modules.price_watch import (
+    _valid_threshold,
+    get_task_drop_threshold,
+)
 from xianyu_hunter.web.deps import get_container
+from xianyu_hunter.web.utils import owner_user_id
 
 router = APIRouter(prefix="/api/v3/price-intelligence", tags=["price-intelligence"])
+
+
+class AlertConfigUpdate(BaseModel):
+    threshold: float | None = Field(..., ge=0, lt=1)
+
+
+def _owned_task_and_link(
+    container: Container,
+    request: Request,
+    task_id: str,
+    item_id: str,
+) -> tuple[str, dict, dict]:
+    """同时校验任务与商品关联归属，避免跨用户读写任务-商品配置。"""
+    user_id = owner_user_id(request)
+    task = container.repo.get_task(task_id, user_id=user_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="任务不存在")
+    link = container.repo.get_item_task_link(task_id, item_id, user_id=user_id)
+    if link is None:
+        raise HTTPException(status_code=404, detail="商品未关联到该任务")
+    return user_id, task, link
+
+
+def _alert_config_payload(
+    item_id: str,
+    task_id: str,
+    item_threshold: float | None,
+    task_threshold: float | None,
+) -> dict[str, Any]:
+    normalized_item = _valid_threshold(item_threshold)
+    if normalized_item is not None:
+        effective = normalized_item
+        source = "item"
+    elif task_threshold is not None:
+        effective = task_threshold
+        source = "task"
+    else:
+        effective = 0.0
+        source = "default"
+    return {
+        "item_id": item_id,
+        "task_id": task_id,
+        "item_threshold": normalized_item,
+        "task_threshold": task_threshold,
+        "effective_threshold": effective,
+        "source": source,
+    }
+
+
+@router.get("/{item_id}/alert-config")
+def get_price_alert_config(
+    item_id: str,
+    request: Request,
+    task_id: str = Query(..., description="任务 ID（降价覆盖按任务-商品维度保存）"),
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    user_id, _task, link = _owned_task_and_link(container, request, task_id, item_id)
+    return _alert_config_payload(
+        item_id,
+        task_id,
+        link.get("price_drop_threshold"),
+        get_task_drop_threshold(container.repo, task_id, user_id=user_id),
+    )
+
+
+@router.put("/{item_id}/alert-config")
+def update_price_alert_config(
+    item_id: str,
+    body: AlertConfigUpdate,
+    request: Request,
+    task_id: str = Query(..., description="任务 ID（降价覆盖按任务-商品维度保存）"),
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    user_id, _task, _link = _owned_task_and_link(container, request, task_id, item_id)
+    updated = container.repo.set_item_price_drop_threshold(
+        task_id,
+        item_id,
+        body.threshold,
+        user_id=user_id,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="商品未关联到该任务")
+    link = container.repo.get_item_task_link(task_id, item_id, user_id=user_id) or {}
+    return _alert_config_payload(
+        item_id,
+        task_id,
+        link.get("price_drop_threshold"),
+        get_task_drop_threshold(container.repo, task_id, user_id=user_id),
+    )
 
 
 @router.get("/{item_id}")

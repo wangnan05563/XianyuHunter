@@ -44,6 +44,8 @@ class ItemDedup:
         items: list[ItemSummary],
         task_id: str | None = None,
         user_id: str | None = None,
+        observe_prices: bool = True,
+        run_id: str | None = None,
     ) -> int:
         """批量保存到 items 表（单次事务批量 upsert）
 
@@ -80,12 +82,22 @@ class ItemDedup:
         written = self.repo.batch_upsert_items(dicts)
         # 价格快照落库 + 降价检测（PRD FR-F1-1/FR-F1-3，source=collect）。
         # FR-F1-5 冷启动抑制由 observe_prices 内部自动判定（全批无快照历史即首轮建快照），
-        # 任何异常不阻断商品落库主流程
-        try:
-            from xianyu_hunter.modules.price_watch import observe_prices
+        # 任何异常不阻断商品落库主流程。Worker 已在搜索返回后按完整结果观察过价格时，
+        # 传 observe_prices=False，避免同一轮对新增商品重复观察。
+        if observe_prices:
+            try:
+                from xianyu_hunter.modules.price_watch import observe_prices as observe_price_batch
 
-            observe_prices(self.repo, self.bus, dicts, "collect", task_id=task_id, user_id=user_id)
-        except Exception as e:  # noqa: BLE001
-            import logging
-            logging.getLogger(__name__).warning("价格快照/降价检测失败（不影响商品落库）: %s", e)
+                observe_price_batch(
+                    self.repo,
+                    self.bus,
+                    dicts,
+                    "collect",
+                    task_id=task_id,
+                    user_id=user_id,
+                    run_id=run_id,
+                )
+            except Exception as e:  # noqa: BLE001
+                import logging
+                logging.getLogger(__name__).warning("价格快照/降价检测失败（不影响商品落库）: %s", e)
         return written

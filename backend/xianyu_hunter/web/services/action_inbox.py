@@ -136,7 +136,10 @@ def _notification_deep_link(row: dict[str, Any]) -> str:
     if category == NotificationCategory.AUTH.value:
         return "/accounts"
     if category == NotificationCategory.PRICE.value:
-        # price_watch 的 dedup_key 形如 price_drop:<item_id>:<price>，能解析出商品就直达商品页
+        # FR-08：price_watch 已把带 task/days 的证据卡深链写进 link；优先用它，
+        # 只有旧通知没写 link 时才回退 dedup 解析出的 /items?focus=...
+        if existing.startswith("/"):
+            return existing
         parts = dedup.split(":")
         if len(parts) >= 2 and parts[0] == "price_drop" and parts[1]:
             return f"/items?focus={quote(parts[1], safe='')}"

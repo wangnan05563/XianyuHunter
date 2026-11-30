@@ -32,6 +32,11 @@ class TaskExecutionTracker:
         self._active_started_at = 0.0
         self._failures: dict[str, str] = {}
 
+    @property
+    def current_run_id(self) -> str | None:
+        """当前轮次 ID；未开始或已重置时为 None。"""
+        return str(self._state["run_id"]) if self._state and self._state.get("run_id") else None
+
     def reset_run(self) -> None:
         self._state = None
         self._active_stage = None

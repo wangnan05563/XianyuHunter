@@ -99,6 +99,15 @@ export interface PriceIntelligence {
   benchmark: PriceBenchmark
 }
 
+export interface PriceAlertConfig {
+  item_id: string
+  task_id: string
+  item_threshold: number | null
+  task_threshold: number
+  effective_threshold: number
+  source: 'item' | 'task' | 'default'
+}
+
 // 商品 API：提供商品摘要的单条与批量查询
 export const itemApi = {
   summary: (itemId: string) =>
@@ -114,6 +123,16 @@ export const itemApi = {
   priceIntelligence: (itemId: string, days: PriceRange = 30, taskId?: string) =>
     client.get<PriceIntelligence>(`/api/v3/price-intelligence/${itemId}`, {
       params: { days, ...(taskId ? { task_id: taskId } : {}) },
+    }).then((r) => r.data),
+
+  getPriceAlertConfig: (itemId: string, taskId: string) =>
+    client.get<PriceAlertConfig>(`/api/v3/price-intelligence/${itemId}/alert-config`, {
+      params: { task_id: taskId },
+    }).then((r) => r.data),
+
+  updatePriceAlertConfig: (itemId: string, taskId: string, threshold: number | null) =>
+    client.put<PriceAlertConfig>(`/api/v3/price-intelligence/${itemId}/alert-config`, { threshold }, {
+      params: { task_id: taskId },
     }).then((r) => r.data),
 
   batch: (ids: string[]) =>

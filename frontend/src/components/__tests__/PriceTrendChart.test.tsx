@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import PriceTrendChart from '../PriceTrendChart'
-import { itemApi, type PriceBenchmark, type PriceIntelligence } from '@/api/item'
+import { itemApi, type PriceAlertConfig, type PriceBenchmark, type PriceIntelligence } from '@/api/item'
 
 vi.mock('@/components/charts/EChart', () => ({
   default: ({ option }: { option: unknown }) => (
@@ -104,9 +104,23 @@ function intelligence(overrides: Partial<PriceIntelligence> = {}): PriceIntellig
   }
 }
 
+function alertConfig(overrides: Partial<PriceAlertConfig> = {}): PriceAlertConfig {
+  return {
+    item_id: 'i1',
+    task_id: 't1',
+    item_threshold: 0.08,
+    task_threshold: 0.1,
+    effective_threshold: 0.08,
+    source: 'item',
+    ...overrides,
+  }
+}
+
 describe('PriceTrendChart', () => {
   beforeEach(() => {
     vi.restoreAllMocks()
+    vi.spyOn(itemApi, 'getPriceAlertConfig').mockResolvedValue(alertConfig())
+    vi.spyOn(itemApi, 'updatePriceAlertConfig').mockResolvedValue(alertConfig())
   })
 
   it('loads the selected task and switches between 7/30/90 day ranges', async () => {
@@ -219,5 +233,87 @@ describe('PriceTrendChart', () => {
 
     expect(await screen.findByText('价格走势加载失败')).toBeInTheDocument()
     expect(screen.queryByText(/样本不足/)).not.toBeInTheDocument()
+  })
+
+  it('loads task alert settings and shows task/effective thresholds and inheritance source', async () => {
+    vi.spyOn(itemApi, 'priceIntelligence').mockResolvedValue(intelligence())
+    render(<PriceTrendChart itemId="i1" taskId="t1" />)
+
+    const settings = within(await screen.findByTestId('price-alert-settings'))
+    expect(itemApi.getPriceAlertConfig).toHaveBeenCalledWith('i1', 't1')
+    expect(settings.getByText('任务阈值')).toBeInTheDocument()
+    expect(settings.getByText('10%')).toBeInTheDocument()
+    expect(settings.getByText('当前生效阈值')).toBeInTheDocument()
+    expect(settings.getByText('8%')).toBeInTheDocument()
+    expect(settings.getByText('继承来源')).toBeInTheDocument()
+    expect(settings.getByText('商品覆盖')).toBeInTheDocument()
+    expect(settings.getByRole('spinbutton', { name: '商品降价阈值（百分比）' })).toHaveValue('8.0')
+  })
+
+  it('does not load or render alert settings without a task', async () => {
+    vi.spyOn(itemApi, 'priceIntelligence').mockResolvedValue(intelligence())
+    render(<PriceTrendChart itemId="i1" />)
+
+    expect(await screen.findByTestId('price-chart')).toBeInTheDocument()
+    expect(screen.queryByTestId('price-alert-settings')).not.toBeInTheDocument()
+    expect(itemApi.getPriceAlertConfig).not.toHaveBeenCalled()
+  })
+
+  it('saves an item override with percentage converted to a decimal threshold', async () => {
+    vi.spyOn(itemApi, 'priceIntelligence').mockResolvedValue(intelligence())
+    vi.mocked(itemApi.updatePriceAlertConfig).mockResolvedValue(alertConfig({
+      item_threshold: 0.125,
+      effective_threshold: 0.125,
+    }))
+    render(<PriceTrendChart itemId="i1" taskId="t1" />)
+
+    const input = await screen.findByRole('spinbutton', { name: '商品降价阈值（百分比）' })
+    fireEvent.change(input, { target: { value: '12.5' } })
+    fireEvent.click(screen.getByRole('button', { name: '保存提醒' }))
+
+    await waitFor(() => expect(itemApi.updatePriceAlertConfig).toHaveBeenCalledWith('i1', 't1', 0.125))
+    expect(await screen.findByText('降价提醒已保存')).toBeInTheDocument()
+    expect(input).toHaveValue('12.5')
+  })
+
+  it('clears an item override and falls back to the task threshold', async () => {
+    vi.spyOn(itemApi, 'priceIntelligence').mockResolvedValue(intelligence())
+    vi.mocked(itemApi.updatePriceAlertConfig).mockResolvedValue(alertConfig({
+      item_threshold: null,
+      effective_threshold: 0.1,
+      source: 'task',
+    }))
+    render(<PriceTrendChart itemId="i1" taskId="t1" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '沿用任务阈值' }))
+
+    await waitFor(() => expect(itemApi.updatePriceAlertConfig).toHaveBeenCalledWith('i1', 't1', null))
+    expect(await screen.findByText('已沿用任务阈值')).toBeInTheDocument()
+    expect(screen.getByRole('spinbutton', { name: '商品降价阈值（百分比）' })).toHaveValue('')
+    expect(screen.getAllByText('任务阈值').length).toBeGreaterThan(0)
+    expect(screen.queryByText('默认阈值')).not.toBeInTheDocument()
+  })
+
+  it('shows alert configuration load errors and retries the request', async () => {
+    vi.spyOn(itemApi, 'priceIntelligence').mockResolvedValue(intelligence())
+    vi.mocked(itemApi.getPriceAlertConfig).mockRejectedValueOnce(new Error('boom'))
+    render(<PriceTrendChart itemId="i1" taskId="t1" />)
+
+    expect(await screen.findByText('降价提醒配置加载失败')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /重\s*试/ }))
+
+    expect(await screen.findByText('任务阈值')).toBeInTheDocument()
+    expect(itemApi.getPriceAlertConfig).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps save errors visible instead of reporting a successful override', async () => {
+    vi.spyOn(itemApi, 'priceIntelligence').mockResolvedValue(intelligence())
+    vi.mocked(itemApi.updatePriceAlertConfig).mockRejectedValue(new Error('boom'))
+    render(<PriceTrendChart itemId="i1" taskId="t1" />)
+
+    fireEvent.click(await screen.findByRole('button', { name: '保存提醒' }))
+
+    expect(await screen.findByText('降价提醒保存失败，请稍后重试')).toBeInTheDocument()
+    expect(screen.queryByText('降价提醒已保存')).not.toBeInTheDocument()
   })
 })

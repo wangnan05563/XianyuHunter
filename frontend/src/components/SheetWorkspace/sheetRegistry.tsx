@@ -25,6 +25,7 @@ import {
   BlockOutlined,
   SettingOutlined,
   GlobalOutlined,
+  NotificationOutlined,
 } from '@ant-design/icons'
 import { lazyRetry } from '../../utils/lazyRetry'
 
@@ -86,6 +87,13 @@ export const sheetRegistry: SheetMeta[] = [
   { path: '/about', title: '关于', icon: <InfoCircleOutlined />, component: lazyRetry(() => import('../../pages/About')) },
   { path: '/export', title: '数据导出', icon: <CloudDownloadOutlined />, component: lazyRetry(() => import('../../pages/Export')) },
   { path: '/help', title: '帮助文档', icon: <BlockOutlined />, component: lazyRetry(() => import('../../pages/Help')) },
+  // 四期一级 IA（cf318f5）：App.tsx + cockpitNav 已注册但本表漏同步，
+  // 工作区模式下 openSheet 返回 not_found、URL 回退到仪表盘（维护约定见上方注释）
+  { path: '/opportunities', title: '机会中心', icon: <AimOutlined />, component: lazyRetry(() => import('../../pages/Opportunities/OpportunitiesPage')) },
+  { path: '/price', title: '价格情报', icon: <DollarOutlined />, component: lazyRetry(() => import('../../pages/PriceDashboard')) },
+  { path: '/accounts', title: '账号与风控', icon: <SafetyCertificateOutlined />, component: lazyRetry(() => import('../../pages/AntiCrawl')) },
+  { path: '/inbox', title: '行动中心', icon: <NotificationOutlined />, component: lazyRetry(() => import('../../pages/Inbox')) },
+  { path: '/copilot', title: 'AI 副驾', icon: <RobotOutlined />, component: lazyRetry(() => import('../../pages/Chatbot')) },
 ]
 
 /**

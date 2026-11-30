@@ -6,7 +6,7 @@ export type InboxPriority = 'critical' | 'attention' | 'normal' | 'digest'
 export type InboxReadFilter = 'unread' | 'read'
 
 export interface InboxAction {
-  action: 'approve' | 'dry_run' | 'pause' | 'retry' | 'self_heal' | 'view'
+  action: 'approve' | 'dry_run' | 'pause' | 'retry' | 'self_heal' | 'view' | 'adjust_alert'
   label: string
   danger: boolean
   confirmation: 'none' | 'single' | 'double'

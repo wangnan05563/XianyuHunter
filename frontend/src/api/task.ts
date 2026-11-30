@@ -219,7 +219,7 @@ const dispatchSSEEvent = (
 export const taskLinkApi = {
   list: (
     taskId: string,
-    params: { type?: string; limit?: number; offset?: number; keyword?: string; region?: string; brand?: string; sold_filter?: 'all' | 'onsale' | 'sold' },
+    params: { type?: string; limit?: number; offset?: number; keyword?: string; region?: string; brand?: string; sold_filter?: 'all' | 'onsale' | 'sold'; item_id?: string },
   ) =>
     client
       .get<{ items: TaskLink[]; total: number; total_for_type: number }>(`/api/tasks/${taskId}/links`, { params })

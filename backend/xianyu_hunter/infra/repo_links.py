@@ -15,7 +15,7 @@ from sqlalchemy import select, func, cast, Float
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from xianyu_hunter.domain.urls import build_item_url
-from xianyu_hunter.infra.db_models import ItemRow, TaskLinkRow, TaskRow
+from xianyu_hunter.infra.db_models import ItemRow, TaskLinkRow, TaskRow, _utcnow
 from xianyu_hunter.infra.repository_base import _escape_like
 
 
@@ -485,6 +485,7 @@ class TaskLinksMixin:
         sold_filter: str = "all",
         task: dict | None = None,
         user_id: str | None = None,
+        item_id: str | None = None,
     ) -> tuple[list[dict], dict[str, int]]:
         """单次查询同时返回列表和计数，避免 list + count 两次全量加载
 
@@ -522,6 +523,13 @@ class TaskLinksMixin:
                 stmt = stmt.where(TaskLinkRow.link_type == link_type)
             if user_id is not None:
                 stmt = stmt.where(TaskLinkRow.user_id == user_id)
+            # FR-08：item_id 精确过滤只对商品关联生效；未指定 type 时也只返回该商品行，
+            # 避免 seller 行的 link_key（seller_id）参与匹配。
+            if item_id and (link_type is None or link_type == "item"):
+                stmt = stmt.where(
+                    TaskLinkRow.link_type == "item",
+                    TaskLinkRow.link_key == item_id,
+                )
 
             # 各过滤条件下推 SQL（拆分为独立方法避免主函数认知复杂度过高）
             stmt = self._apply_sold_filter_to_stmt(stmt, sold_filter)
@@ -749,6 +757,68 @@ class TaskLinksMixin:
                 stmt = stmt.where(TaskLinkRow.user_id == user_id)
             result = conn.execute(stmt)
             return (result.rowcount or 0) > 0
+
+    def get_item_task_link(
+        self,
+        task_id: str,
+        item_id: str,
+        user_id: str | None = None,
+    ) -> dict | None:
+        """按任务与商品 ID 读取商品关联，供降价阈值配置做归属校验。"""
+        with self.engine.connect() as conn:
+            stmt = (
+                select(TaskLinkRow)
+                .where(TaskLinkRow.task_id == task_id)
+                .where(TaskLinkRow.link_type == "item")
+                .where(TaskLinkRow.link_key == item_id)
+            )
+            if user_id is not None:
+                stmt = stmt.where(TaskLinkRow.user_id == user_id)
+            row = conn.execute(stmt).first()
+        return dict(row._mapping) if row else None
+
+    def set_item_price_drop_threshold(
+        self,
+        task_id: str,
+        item_id: str,
+        threshold: float | None,
+        user_id: str | None = None,
+    ) -> bool:
+        """设置任务-商品降价阈值；NULL 表示恢复继承任务配置。"""
+        with self.engine.begin() as conn:
+            stmt = (
+                TaskLinkRow.__table__.update()
+                .where(TaskLinkRow.task_id == task_id)
+                .where(TaskLinkRow.link_type == "item")
+                .where(TaskLinkRow.link_key == item_id)
+                .values(price_drop_threshold=threshold, updated_at=_utcnow())
+            )
+            if user_id is not None:
+                stmt = stmt.where(TaskLinkRow.user_id == user_id)
+            result = conn.execute(stmt)
+            return (result.rowcount or 0) > 0
+
+    def get_item_price_drop_thresholds(
+        self,
+        task_id: str,
+        item_ids: list[str],
+        user_id: str | None = None,
+    ) -> dict[str, float]:
+        """批量读取已配置的商品级阈值，避免逐商品查询 task_links。"""
+        if not item_ids:
+            return {}
+        with self.engine.connect() as conn:
+            stmt = (
+                select(TaskLinkRow.link_key, TaskLinkRow.price_drop_threshold)
+                .where(TaskLinkRow.task_id == task_id)
+                .where(TaskLinkRow.link_type == "item")
+                .where(TaskLinkRow.link_key.in_(item_ids))
+                .where(TaskLinkRow.price_drop_threshold.is_not(None))
+            )
+            if user_id is not None:
+                stmt = stmt.where(TaskLinkRow.user_id == user_id)
+            rows = conn.execute(stmt).all()
+        return {str(row[0]): float(row[1]) for row in rows if row[1] is not None}
 
     def get_task_link(self, link_id: int, user_id: str | None = None) -> dict | None:
         """获取单个 task_link 记录（含 link_type/link_key 用于删除联动）

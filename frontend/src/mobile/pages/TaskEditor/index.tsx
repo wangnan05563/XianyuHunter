@@ -11,7 +11,7 @@ import {
 } from '../../../constants/taskStatus'
 import { useEffect, useState } from 'react'
 import { taskApi } from '../../../api'
-import type { Task, TaskCreateBody } from '../../../api/types'
+import type { Task, TaskCreateBody, TaskPriceOverride } from '../../../api/types'
 import { extractApiError } from '../../../utils/apiError'
 
 const { Text } = Typography
@@ -46,6 +46,22 @@ export default function MobileTaskEditor() {
   // 只在挂载时生效；antd 的 onFinish 又只回传**已注册字段**，靠 values.mode 取值会永远是兜底值，
   // 于是「编辑一个 auto 任务保存后变成 notify（只通知不抢单）」——把执行模式静默改掉。
   const [mode, setMode] = useState<TaskModeValue>(TASK_MODE.NOTIFY)
+  // 保留完整价格配置对象，阈值编辑只合并 price_drop_threshold，避免覆盖其他字段。
+  const [priceConfig, setPriceConfig] = useState<TaskPriceOverride | null>(null)
+
+  const updatePriceDropThreshold = (percent: number | null) => {
+    setPriceConfig((current) => {
+      const next = { ...current }
+      if (percent == null) {
+        delete next.price_drop_threshold
+      } else if (Number.isFinite(percent) && percent >= 0 && percent < 100) {
+        next.price_drop_threshold = percent / 100
+      } else {
+        return current
+      }
+      return Object.keys(next).length > 0 ? next : null
+    })
+  }
 
   useEffect(() => {
     if (!id) return
@@ -55,6 +71,7 @@ export default function MobileTaskEditor() {
       .then((task: Task) => {
         if (cancelled) return
         setMode(isTaskMode(task.mode) ? task.mode : TASK_MODE.NOTIFY)
+        setPriceConfig(task.price_config ?? null)
         form.setFieldsValue({
           keyword: task.keyword || '',
           name: task.name || '',
@@ -85,6 +102,7 @@ export default function MobileTaskEditor() {
         mode,
         region: values.region ?? null,
         exclude_words: values.exclude_words ?? [],
+        price_config: priceConfig,
       }
       if (isEdit && id) {
         await taskApi.update(id, body)
@@ -100,6 +118,11 @@ export default function MobileTaskEditor() {
       setSaving(false)
     }
   }
+
+  const priceDropThreshold = priceConfig?.price_drop_threshold
+  const priceDropThresholdPercent = typeof priceDropThreshold === 'number'
+    ? Number((priceDropThreshold * 100).toFixed(6))
+    : null
 
   if (loading) return <div style={{ textAlign: 'center', padding: 48 }}><Spin /></div>
 
@@ -156,6 +179,27 @@ export default function MobileTaskEditor() {
             <InputNumber placeholder="不限" min={0} max={9999999} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
+
+        <Form.Item
+          label="任务降价阈值（百分比）"
+          help="0 ≤ 阈值 < 100；留空沿用默认阈值。商品级覆盖优先。"
+        >
+          <Space.Compact style={{ width: '100%' }}>
+            <InputNumber
+              aria-label="任务降价阈值（百分比）"
+              min={0}
+              max={99.99}
+              step={0.1}
+              value={priceDropThresholdPercent}
+              onChange={(value) => updatePriceDropThreshold(value)}
+              placeholder="沿用默认阈值"
+              style={{ width: '100%' }}
+            />
+            <div className="ant-input-number-group-addon" style={{ display: 'flex', alignItems: 'center', padding: '0 11px', background: 'var(--xh-bg-spotlight, rgba(0,0,0,0.06))', border: '1px solid var(--xh-border-color, #d9d9d9)', borderLeft: 'none', borderRadius: '0 6px 6px 0' }}>
+              %
+            </div>
+          </Space.Compact>
+        </Form.Item>
 
         <Form.Item name="max_publish_days" label="最大发布天数">
           <InputNumber placeholder="不限" min={1} max={3650} style={{ width: '100%' }} />

@@ -177,6 +177,8 @@ export interface TaskPriceOverride {
   market_ratio?: number
   enabled_top_n?: boolean
   top_n?: number
+  // 降价提醒阈值，使用 0–1 小数；UI 以百分比编辑后除以 100 持久化
+  price_drop_threshold?: number
 }
 
 // 任务级反检测参数覆盖：null 表示沿用全局 AppConfig.antidetect

@@ -91,6 +91,28 @@ describe('移动端任务编辑器的 mode 提交（T02850 / T02908）', () => {
     expect(mocks.update.mock.calls[0][1].mode).toBe(TASK_MODE.AUTO)
   })
 
+  it('编辑：降价阈值按百分比回显，保存时保留其他 price_config 字段', async () => {
+    mocks.get.mockResolvedValue({
+      id: 't7', keyword: '球鞋', name: '', mode: TASK_MODE.NOTIFY,
+      min_price: null, max_price: null, max_publish_days: null, region: null, exclude_words: '[]',
+      price_config: { enabled_min: true, min_price: 100, price_drop_threshold: 0.08 },
+    })
+    wrap('/m/tasks/t7/edit/')
+
+    const input = await screen.findByRole('spinbutton', { name: '任务降价阈值（百分比）' })
+    expect(input).toHaveValue('8.0')
+    await userEvent.clear(input)
+    await userEvent.type(input, '12.5')
+    await userEvent.click(screen.getByRole('button', { name: /保.*存/ }))
+
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    expect(mocks.update.mock.calls[0][1].price_config).toEqual({
+      enabled_min: true,
+      min_price: 100,
+      price_drop_threshold: 0.125,
+    })
+  })
+
   it('编辑：不动模式控件时保留任务原有 mode，不被兜底值覆盖', async () => {
     mocks.get.mockResolvedValue({
       id: 't7', keyword: '球鞋', name: '', mode: TASK_MODE.SEMI_AUTO,

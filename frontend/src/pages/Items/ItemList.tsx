@@ -4,13 +4,13 @@ import { Card, Table, Tag, Select, Input, Space, Spin, Tooltip, message, Paginat
 import { TipButton } from '@/components/TipButton'
 import PriceTrendChart from '@/components/PriceTrendChart'
 import { ReloadOutlined, SearchOutlined, DeleteOutlined, LinkOutlined, AppstoreOutlined, UnorderedListOutlined, LoginOutlined, ThunderboltOutlined, ClockCircleOutlined, LoadingOutlined, CheckCircleOutlined, SettingOutlined } from '@ant-design/icons'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { AxiosError } from 'axios'
 import dayjs from 'dayjs'
 import 'dayjs/locale/zh-cn'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import { taskApi, taskLinkApi, type Task, type TaskLink, type FieldMap } from '../../api'
-import { itemApi } from '../../api/item'
+import { itemApi, type PriceRange } from '../../api/item'
 import LazyImage from '../../components/LazyImage'
 import { useAutoRefresh, DEFAULT_INTERVAL, MIN_INTERVAL, MAX_INTERVAL } from '../../hooks/useAutoRefresh'
 import { usePersistentState } from '../../hooks/usePersistentState'
@@ -190,18 +190,41 @@ function applyRefreshToDisplay(
 }
 
 // S6478：行展开内容改为模块级渲染函数，避免在组件内定义返回 JSX 的函数
-function renderPriceTrendRow(record: TaskLink, taskId?: string) {
-  return <PriceTrendChart itemId={record.link_key ?? ''} taskId={taskId} />
+function renderPriceTrendRow(
+  record: TaskLink,
+  taskId?: string,
+  options?: { initialDays?: PriceRange; autoFocusAlert?: boolean },
+) {
+  return (
+    <PriceTrendChart
+      itemId={record.link_key ?? ''}
+      taskId={taskId}
+      initialDays={options?.initialDays}
+      autoFocusAlert={options?.autoFocusAlert}
+    />
+  )
+}
+
+function parseDeepLinkDays(value: string | null): PriceRange {
+  return value === '7' || value === '90' ? Number(value) as PriceRange : 30
 }
 
 export default function ItemList() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const urlTaskId = searchParams.get('task')?.trim() || ''
+  const focusItemId = searchParams.get('focus')?.trim() || ''
+  const focusDays = parseDeepLinkDays(searchParams.get('days'))
+  const focusAlert = searchParams.get('alert') === '1'
   // 搜索历史：商品标题关键词持久化到 localStorage，供快速复用
   const { history, add, clear } = useSearchHistory({ namespace: 'items' })
   const [tasks, setTasks] = useState<Task[]>([])
   // 持久化 selectedTask：页面刷新或实时搜索无结果后恢复上次选择的任务
   // 避免每次加载都跳回第一个任务，保持用户操作一致性
-  const [selectedTask, setSelectedTask] = usePersistentState<string | null>('xh.items.selectedTask', null)
+  const [selectedTask, setSelectedTask] = usePersistentState<string | null>('xh.items.selectedTask', urlTaskId || null)
+  const selectedTaskRef = useRef(selectedTask)
+  selectedTaskRef.current = selectedTask
+  const [expandedRowKeys, setExpandedRowKeys] = useState<string[]>([])
   const [items, setItems] = useState<TaskLink[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -289,6 +312,25 @@ export default function ItemList() {
     }).catch(() => message.error('加载任务列表失败'))
   }, [])
 
+  // URL 中的 task 变化时切到对应任务；没有 task 参数时继续使用当前/持久化任务。
+  useEffect(() => {
+    if (!urlTaskId) return
+    setSelectedTask((current) => current === urlTaskId ? current : urlTaskId)
+    setPage(1)
+  }, [urlTaskId, setSelectedTask])
+
+  // focus 深链必须压过持久化筛选，并自动切表格、展开目标行；同一深链不重复重置。
+  useEffect(() => {
+    setExpandedRowKeys(focusItemId ? [focusItemId] : [])
+    if (!focusItemId) return
+    setViewMode('table')
+    setPage(1)
+    setSearch('')
+    setRegionFilter(undefined)
+    setBrandFilter(undefined)
+    setSoldFilter('all')
+  }, [focusItemId, urlTaskId, setViewMode, setRegionFilter, setBrandFilter, setSoldFilter])
+
   // 切换任务时退出实时模式并清空旧数据，避免不同任务结果混在一起
   useEffect(() => {
     setLiveMode(false)
@@ -316,6 +358,7 @@ export default function ItemList() {
       brand: brandFilter || undefined,
       // 'all' 时不传给后端，等价于不过滤，减少参数传输
       sold_filter: soldFilter === 'all' ? undefined : soldFilter,
+      item_id: focusItemId || undefined,
     })
       .then((res) => {
         const newItems = res.items || []
@@ -334,7 +377,7 @@ export default function ItemList() {
         setTotal(0)
       })
       .finally(() => setLoading(false))
-  }, [selectedTask, page, pageSize, search, regionFilter, brandFilter, soldFilter, add])
+  }, [selectedTask, page, pageSize, search, regionFilter, brandFilter, soldFilter, focusItemId, add])
 
   // 触发式实时刷新：SSE 事件驱动为主，定时兜底轮询为辅
   // DB 模式和实时模式都支持轮询，通过 liveModeRef 选择不同的数据源
@@ -430,7 +473,7 @@ export default function ItemList() {
     intervalSec: liveMode ? liveRefreshInterval : refreshInterval,
     // 移除 liveMode 暂停：实时模式下也轮询，仅在没有任务或正在加载时暂停
     paused: !selectedTask || loading || liveLoading,
-    deps: [selectedTask, page, pageSize, search, regionFilter, brandFilter, soldFilter, liveMode],
+    deps: [selectedTask, page, pageSize, search, regionFilter, brandFilter, soldFilter, focusItemId, liveMode],
     refresh: async () => {
       if (!selectedTask) return
       if (liveModeRef.current) {
@@ -446,6 +489,7 @@ export default function ItemList() {
           region: regionFilter || undefined,
           brand: brandFilter || undefined,
           sold_filter: soldFilter === 'all' ? undefined : soldFilter,
+          item_id: focusItemId || undefined,
         }).then((res) => {
           const newItems = res.items || []
           setItems(newItems)
@@ -477,8 +521,6 @@ export default function ItemList() {
   // 仅订阅当前选中任务的事件，避免无关任务触发不必要的刷新
   // 断线 3 秒后自动重连，页面不可见时不建立连接（节省资源）
   const sseRef = useRef<EventSource | null>(null)
-  const selectedTaskRef = useRef(selectedTask)
-  selectedTaskRef.current = selectedTask
   const triggerRefreshRef = useRef(triggerRefresh)
   triggerRefreshRef.current = triggerRefresh
   useEffect(() => {
@@ -1251,7 +1293,17 @@ export default function ItemList() {
                 rowClassName={(record) => highlightRows.has(record.link_key) ? 'xh-row-highlight' : ''}
                 /* 行展开：7/30/90 天价格走势（PRD FR-06），懒加载仅在展开时请求 */
                 expandable={{
-                  expandedRowRender: (record: TaskLink) => renderPriceTrendRow(record, selectedTask ?? undefined),
+                  expandedRowKeys,
+                  onExpand: (expanded, record) => {
+                    const key = rowKeyOf(record)
+                    setExpandedRowKeys((current) => expanded
+                      ? [...new Set([...current, key])]
+                      : current.filter((item) => item !== key))
+                  },
+                  expandedRowRender: (record: TaskLink) => renderPriceTrendRow(record, selectedTask ?? undefined, {
+                    initialDays: record.link_key === focusItemId ? focusDays : undefined,
+                    autoFocusAlert: focusAlert && record.link_key === focusItemId,
+                  }),
                   rowExpandable: (record: TaskLink) => Boolean(record.link_key),
                 }}
               />

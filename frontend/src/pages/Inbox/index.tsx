@@ -189,7 +189,7 @@ export default function InboxPage() {
     }
     if (res.ok) {
       message.success(`${action.label}：${res.message}`)
-      if (action.action === 'view') {
+      if (action.action === 'view' || action.action === 'adjust_alert') {
         const link = res.result && typeof res.result.deep_link === 'string'
           ? res.result.deep_link
           : item.deep_link
@@ -240,8 +240,7 @@ export default function InboxPage() {
           <p>{item.body}</p>
           {action.danger ? (
             <div className="inbox-confirm-danger">
-              危险动作：将进入真实执行或重启链路，可能产生订单或影响正在运行的任务。
-              请核对价格、账号与任务状态；本次已生成一次性二次确认令牌。
+              危险动作：将进入真实执行或重启链路，可能产生订单或影响正在运行的任务。请核对价格、账号与任务状态；本次已生成一次性二次确认令牌。
             </div>
           ) : (
             <div className="inbox-confirm-note">动作会写入审计记录；失败时通知会保留。</div>
