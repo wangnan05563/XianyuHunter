@@ -12,7 +12,9 @@ import {
   CheckCircleOutlined,
   BarChartOutlined,
   InboxOutlined,
+  HistoryOutlined,
 } from '@ant-design/icons'
+import ReplayDrawer from '../../components/ReplayDrawer'
 import { formatDateTime } from '../../utils/timeFormat'
 import {
   inboxApi,
@@ -90,6 +92,8 @@ export default function InboxPage() {
   const [actionLoading, setActionLoading] = useState(false)
   const [acting, setActing] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // FR-13（T06791）：行动项引用任务时可直接打开该任务的执行回放抽屉
+  const [replayTask, setReplayTask] = useState<string | null>(null)
 
   const typeFilter = parseType(searchParams.get('type'))
   const readFilter = parseRead(searchParams.get('read'))
@@ -439,7 +443,7 @@ export default function InboxPage() {
                               {item.deep_link ? <span className="inbox-deep-link">查看 →</span> : null}
                             </span>
                           </button>
-                          {(item.actions?.length ?? 0) > 0 ? (
+                          {(item.actions?.length ?? 0) > 0 || (item.ref_type === 'task' && item.ref_id) ? (
                             <div className="inbox-row-actions" aria-label={`${item.title} 可执行动作`}>
                               {(item.actions ?? []).map((action) => (
                                 <button
@@ -453,6 +457,16 @@ export default function InboxPage() {
                                   {acting === `${item.id}:${action.action}` ? '处理中…' : action.label}
                                 </button>
                               ))}
+                              {item.ref_type === 'task' && item.ref_id ? (
+                                <button
+                                  type="button"
+                                  className="inbox-action-button"
+                                  title="查看该任务最近一轮执行回放"
+                                  onClick={() => setReplayTask(item.ref_id)}
+                                >
+                                  <HistoryOutlined /> 回放
+                                </button>
+                              ) : null}
                             </div>
                           ) : null}
                         </div>
@@ -465,6 +479,12 @@ export default function InboxPage() {
           )}
         </Spin>
       </Card>
+
+      <ReplayDrawer
+        open={!!replayTask}
+        taskId={replayTask}
+        onClose={() => setReplayTask(null)}
+      />
     </div>
   )
 }

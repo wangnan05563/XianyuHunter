@@ -5,7 +5,9 @@ import {
   CloseCircleOutlined,
   DatabaseOutlined,
   ExclamationCircleOutlined,
+  HistoryOutlined,
   InfoCircleOutlined,
+  RedoOutlined,
   ShoppingOutlined,
   ThunderboltOutlined,
   ToolOutlined,
@@ -38,6 +40,9 @@ export const EVENT_TYPE_META: Record<string, EventTypeMeta> = {
   'task.buy_dry_run': { label: '演练下单', color: 'purple', icon: createElement(ShoppingOutlined) },
   // FR-12（T06790）：执行护栏中止记录，payload 含六项二次校验明细
   'task.buy_guard': { label: '执行护栏', color: 'orange', icon: createElement(ExclamationCircleOutlined) },
+  // FR-13/FR-14（T06791）：执行回放快照与失败单人工重试记录
+  'task.replay': { label: '执行回放', color: 'blue', icon: createElement(HistoryOutlined) },
+  'task.buy_retry': { label: '失败单重试', color: 'volcano', icon: createElement(RedoOutlined) },
   // 商品与评估
   'item.discovered': { label: '发现商品', color: 'cyan', icon: createElement(ApiOutlined) },
   'item.found': { label: '发现商品', color: 'cyan', icon: createElement(ApiOutlined) },

@@ -742,3 +742,160 @@ async def manual_takeover(
     # buy() 成功或失败都会写订单行（失败单由 _save_failed_order 落库），统一失效
     invalidate_order_stats_cache()
     return _format_takeover_result(result)
+
+
+# ---------------------------------------------------------------------------
+# FR-14 异常恢复与幂等（T06791）：失败单人工重试
+# ---------------------------------------------------------------------------
+
+@router.post("/{order_id}/retry")
+async def retry_failed_order(
+    order_id: str,
+    request: Request,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """对 failed 订单发起人工重试：幂等 + 冷却 + 次数上限三重门
+
+    口径：
+    - 幂等：同 task/item 已有非失败订单 → skipped_duplicate（复用 find_order_by_task_item）
+    - 冷却：距最近一笔真实落单（含失败单，repo.last_real_order_at）必须超过
+      buyer.retry_cooldown_seconds，防止对同一确认页异常连环重试触发风控
+    - 上限：同 task/item 累计落单尝试（含失败）不得超过 buyer.max_retry_per_order
+    - 重试动作复用手动接管链路（前置校验 + browser_lock + buyer.buy），
+      buyer 内部的暂停/幂等/日额/FR-12 执行护栏在落单前依旧全部生效
+    - 每次重试落 events type=task.buy_retry，中止与结果都进执行记录
+    """
+    import json
+
+    from loguru import logger
+
+    from xianyu_hunter.domain.order import ItemSoldError
+
+    user_id = getattr(request.state, "user_id", "default") or "default"
+    order = container.repo.get_order(order_id, user_id=user_id)
+    if order is None:
+        raise HTTPException(status_code=404, detail=_ORDER_NOT_FOUND)
+    if order.get("status") != OrderStatus.FAILED.value:
+        raise HTTPException(
+            status_code=409,
+            detail=f"仅 failed 订单可重试（当前状态：{order.get('status')}）",
+        )
+    task_id = str(order.get("task_id") or "")
+    item_id = str(order.get("item_id") or "")
+    if not task_id or not item_id:
+        raise HTTPException(status_code=409, detail="订单缺少 task/item 关联，无法重试")
+
+    await _ensure_takeover_prerequisites(container, user_id=user_id)
+
+    # 门一：幂等——期间可能已通过其它入口成功落单（失败单不计入幂等）
+    existing_response = _check_existing_takeover_order(container, task_id, item_id, user_id=user_id)
+    if existing_response is not None:
+        return existing_response
+
+    from xianyu_hunter.infra.yaml_config import get_config
+
+    buyer_cfg = get_config().buyer
+    cooldown_sec = int(getattr(buyer_cfg, "retry_cooldown_seconds", 60) or 0)
+    max_retry = int(getattr(buyer_cfg, "max_retry_per_order", 3) or 3)
+
+    # 门二：冷却（含失败单：失败尝试同样说明刚发生过真实下单动作）
+    if cooldown_sec > 0:
+        last = container.repo.last_real_order_at(user_id)
+        if last is not None:
+            if last.tzinfo is not None:
+                last = last.astimezone(timezone.utc).replace(tzinfo=None)
+            # 与 guardrails 冷却同口径：两侧都用 naive UTC，避免 aware/naive 相减 TypeError
+            now_naive = datetime.now(timezone.utc).replace(tzinfo=None)
+            remaining = cooldown_sec - (now_naive - last).total_seconds()
+            if remaining > 0:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"重试冷却中，还需等待 {int(remaining) + 1} 秒（buyer.retry_cooldown_seconds={cooldown_sec}）",
+                )
+
+    # 门三：累计尝试次数上限（含本次之前已落的全部订单行）
+    attempts = container.repo.count_orders(task_id=task_id, item_id=item_id, user_id=user_id)
+    if attempts >= max_retry:
+        raise HTTPException(
+            status_code=429,
+            detail=f"同一商品累计落单尝试已达上限 {max_retry}（buyer.max_retry_per_order），请人工核查原因",
+        )
+
+    expected_price, task_id = _resolve_takeover_item(container, item_id, task_id, user_id=user_id)
+    logger.info(
+        f"[OrderRetry] 用户重试失败单 order={order_id} task={task_id} item={item_id} "
+        f"attempt={attempts + 1}/{max_retry}"
+    )
+
+    acquired_browser_lock = False
+    try:
+        await asyncio.wait_for(
+            container.browser_lock.acquire(priority="high"),
+            timeout=10.0,
+        )
+        acquired_browser_lock = True
+    except asyncio.TimeoutError:
+        raise HTTPException(
+            status_code=503,
+            detail="系统正在执行后台浏览器任务，请稍后重试",
+        )
+
+    outcome = "failed"
+    error_text: str | None = None
+    result: Any = None
+    try:
+        try:
+            from xianyu_hunter.web.services.cookie_runtime_sync import (
+                inject_cookie_store_to_worker_browser,
+            )
+
+            await inject_cookie_store_to_worker_browser("失败单重试前 Cookie 同步", force_refresh_m5tk=False)
+        except Exception as e:
+            logger.debug(f"[OrderRetry] Cookie 同步失败: {e}")
+        result = await container.buyer.buy(
+            task_id=task_id,
+            item_id=item_id,
+            expected_price=expected_price,
+        )
+    except ItemSoldError as e:
+        outcome, error_text = "item_sold", str(e)
+        raise HTTPException(status_code=409, detail="商品已售出") from e
+    except HTTPException:
+        raise
+    except Exception as e:
+        outcome, error_text = "error", str(e)
+        raise HTTPException(status_code=500, detail=f"重试抢单失败：{e}") from e
+    finally:
+        if acquired_browser_lock:
+            container.browser_lock.release()
+        # 执行记录：无论成败都留痕（FR-14「中止原因写入执行记录」同口径）
+        try:
+            container.repo.save_event({
+                "type": "task.buy_retry",
+                "stage": "execute",
+                "task_id": task_id,
+                "item_id": item_id,
+                "user_id": user_id,
+                "level": "info" if (
+                    result is not None
+                    and getattr(getattr(result, "outcome", None), "value", "") == "success"
+                ) else "warning",
+                "message": f"失败单重试 order={order_id[:8]}（第 {attempts + 1}/{max_retry} 次）",
+                "payload": json.dumps({
+                    "source_order_id": order_id,
+                    "task_id": task_id,
+                    "item_id": item_id,
+                    "attempt": attempts + 1,
+                    "max_retry": max_retry,
+                    "cooldown_seconds": cooldown_sec,
+                    "outcome": getattr(getattr(result, "outcome", None), "value", outcome),
+                    "error": getattr(result, "error", None) or error_text,
+                }, ensure_ascii=False),
+            })
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"[OrderRetry] 执行记录写入失败: {exc}")
+
+    invalidate_order_stats_cache()
+    response = _format_takeover_result(result)
+    response["retry"] = {"source_order_id": order_id, "attempt": attempts + 1, "max_retry": max_retry}
+    return response

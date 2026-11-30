@@ -55,6 +55,7 @@ from xianyu_hunter.web.routes import (
     api_notifier,
     api_opportunities,  # opportunities：统一机会队列（FR-02）
     api_rehearsal,  # rehearsal：演练 2.0 五步报告与诊断包（FR-11）
+    api_replay,  # replay：FR-13 执行回放与脱敏诊断包（T06791）
     api_orders,
     api_param_calculator,  # 参数计算器：任务/配置参数校验与建议
     api_price_intelligence,
@@ -600,6 +601,7 @@ def create_app() -> FastAPI:
         (api_audit, "router"),                # action-audit：动作卡审计回放（FR-23）
         (api_opportunities, "router"),        # opportunities：统一机会队列
         (api_rehearsal, "router"),            # rehearsal：演练 2.0 报告与诊断包（FR-11）
+        (api_replay, "router"),               # replay：FR-13 执行回放与异常恢复入口（T06791）
         (api_risk, "router"),                 # risk：全局三通道暂停（FR-05）
         (api_items, "router"),               # items：商品数据
         (api_price_intelligence, "router"),  # price-intelligence：价格走势聚合（FR-06）

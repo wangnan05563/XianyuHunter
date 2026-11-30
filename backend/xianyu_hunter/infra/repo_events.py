@@ -234,6 +234,14 @@ class EventsMixin:
             rid = get_request_id()
             if rid:
                 event["request_id"] = rid
+        # FR-13（T06791）：自动注入 trace_id，同 request_id 模式。
+        # worker 每轮执行开 trace 作用域后，本轮采集/评估/决策/执行/通知事件
+        # 天然共享同一链路号，回放端按 trace_id 等值查询即可还原整条链。
+        if "trace_id" not in event or not event.get("trace_id"):
+            from xianyu_hunter.infra.request_context import get_trace_id
+            tid = get_trace_id()
+            if tid:
+                event["trace_id"] = tid
         # 多用户隔离（写侧）：调用方未指定归属时的取值顺序（T02684 → T02801）
         #   1. 事件带 task_id → 反查 tasks.user_id（事实来源，带缓存）；
         #   2. 否则/查不到 → 当前活跃用户（旧口径，单用户部署下等价）；
@@ -283,6 +291,13 @@ class EventsMixin:
         # → 去重也一起失效（同一个坑的两种症状）。
         event_type = event.get("type") or "eval.scored"
         event["type"] = event_type
+        # FR-13（T06791）：评估事件同样补 trace_id（与 save_event 同口径），
+        # 否则「评估」步在回放链路里断链
+        if not event.get("trace_id"):
+            from xianyu_hunter.infra.request_context import get_trace_id
+            tid = get_trace_id()
+            if tid:
+                event["trace_id"] = tid
         # 调用方通过 user_id 关键字传入时，统一注入 event 字典，
         # 让 INSERT 路径自动写入 EventRow.user_id 列
         if user_id is not None and "user_id" not in event:
@@ -433,6 +448,26 @@ class EventsMixin:
                 ).scalar() or 0
             )
             return rows, total
+
+    def list_events_by_trace(
+        self,
+        trace_id: str,
+        limit: int = 2000,
+        user_id: str | None = None,
+    ) -> list[dict]:
+        """FR-13（T06791）：按执行链路号取整轮事件（时间正序，回放主查询）"""
+        if not trace_id:
+            return []
+        with self.engine.connect() as conn:
+            stmt = (
+                select(EventRow)
+                .where(EventRow.trace_id == trace_id)
+                .order_by(EventRow.created_at.asc(), EventRow.id.asc())
+                .limit(limit)
+            )
+            if user_id is not None:
+                stmt = stmt.where(EventRow.user_id == user_id)
+            return [self._row_to_dict(r) for r in conn.execute(stmt).all()]
 
     def get_event(self, event_id: int, user_id: str | None = None) -> dict | None:
         """获取单条事件

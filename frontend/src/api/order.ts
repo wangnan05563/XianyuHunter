@@ -95,4 +95,16 @@ export const orderApi = {
         message: string
       }>('/api/orders/manual-takeover', { item_id: itemId, task_id: taskId }, { timeout: 120000 })
       .then((r) => r.data),
+
+  // FR-14（T06791）：失败单人工重试（幂等 + 冷却 + 次数上限三重门，复用手动接管链路）
+  retry: (orderId: string) =>
+    client
+      .post<{
+        ok: boolean
+        outcome: 'success' | 'skipped_duplicate' | 'failed'
+        order?: { order_no: string; price: number; status: string }
+        message: string
+        retry?: { source_order_id: string; attempt: number; max_retry: number }
+      }>(`/api/orders/${encodeURIComponent(orderId)}/retry`, {}, { timeout: 120000 })
+      .then((r) => r.data),
 }

@@ -99,12 +99,13 @@ describe('接管失败透传原因（T02676）', () => {
   })
 })
 
-// 静态守卫：三段 catch 都必须走 takeoverErrMsg（确认/取消与接管是同一缺陷家族），
+// 静态守卫：各段 catch 都必须走 takeoverErrMsg（确认/取消与接管是同一缺陷家族；
+// FR-14/T06791 的失败单重试入口同口径透传后端 detail），
 // 空态必须是「抢单记录」口径
 describe('文案与透传接线（静态守卫）', () => {
   const src = readFileSync(resolve(__dirname, '../Orders.tsx'), 'utf-8')
-  it('接管/确认/取消三处 catch 均透传 detail', () => {
-    expect(src.match(/message\.error\(takeoverErrMsg\(err, /g)?.length).toBe(3)
+  it('接管/确认/取消/重试四处 catch 均透传 detail', () => {
+    expect(src.match(/message\.error\(takeoverErrMsg\(err, /g)?.length).toBe(4)
     expect(src).not.toContain("message.error('接管失败')")
   })
   it('空态文案是「抢单记录」口径', () => {

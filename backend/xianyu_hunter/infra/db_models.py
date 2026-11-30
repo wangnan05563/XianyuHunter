@@ -267,6 +267,9 @@ class EventRow(Base):
     # 全局流水号：标识触发本条事件的请求/任务链路
     # nullable=True 兼容历史数据；查询层通过 request_id 快速关联同链路所有日志
     request_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    # FR-13 执行回放链路号（T06791）：一轮 worker 执行的 run_id，串起采集→评估→决策→执行→通知
+    # 与 request_id 独立：后台轮次没有 HTTP 请求，但必须有 trace 才能回放
+    trace_id: Mapped[str | None] = mapped_column(String, nullable=True)
     # 多用户隔离：事件归属用户 ID，与 tasks.user_id 保持一致
     user_id: Mapped[str] = mapped_column(String, nullable=False, default="default", server_default="default")
     # 评估得分列化（P1-3 优化）：原值存在 payload JSON 的 score 字段，
@@ -280,6 +283,8 @@ class EventRow(Base):
         # P1-3：eval.scored + score_value 联合索引，加速 stats_today 低分过滤
         # partial index 仅对 eval.scored 类型生效，减小索引体积
         Index("ix_events_eval_score_value", "type", "score_value", "created_at"),
+        # FR-13（T06791）：回放按 trace_id 等值过滤 + 时间升序取整链路
+        Index("ix_events_trace_created", "trace_id", "created_at"),
     )
 
 
@@ -1373,6 +1378,10 @@ def init_db(db_path: str = "data/xianyu.db") -> None:
 
     # FR-12 执行护栏任务级配置（T06790）：JSON 覆盖列，与 eval_config 同模式
     _migrate_add_column(engine, "tasks", "guard_config", "TEXT")
+
+    # FR-13 执行回放链路号（T06791）：events.trace_id 列 + 回放查询索引
+    _migrate_add_column(engine, "events", "trace_id", "TEXT")
+    _migrate_create_index(engine, "events", "ix_events_trace_created", "trace_id, created_at")
 
     # 订单记录类型（PRD FR-C3-3）：演练报告与真实记录同表区分
     try:

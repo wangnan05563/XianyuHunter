@@ -10,7 +10,7 @@ import { useSearchParams } from 'react-router-dom'
 import {
   ReloadOutlined, ThunderboltOutlined, CheckOutlined, CloseOutlined,
   SmileOutlined, LoadingOutlined, DollarOutlined, SettingOutlined,
-  DeleteOutlined, QuestionCircleOutlined,
+  DeleteOutlined, QuestionCircleOutlined, HistoryOutlined, RedoOutlined,
 } from '@ant-design/icons'
 import { TipButton } from '@/components/TipButton'
 import { orderApi, type OrderItem, type OrderListParams, type OrderStats } from '../../api'
@@ -26,6 +26,7 @@ import ColumnSettingsModal from '../Evaluations/components/ColumnSettingsModal'
 import { API_BASE } from '../../utils/apiBase'
 import { parseOrderStatusParam } from '../../utils/alertDeepLink'
 import ItemSummaryCell from './ItemSummaryCell'
+import ReplayDrawer from '../../components/ReplayDrawer'
 import './orders.css'
 
 // 列配置元数据：key 必须与下方 columns 定义中的 key 完全一致
@@ -551,6 +552,8 @@ export default function Orders() {
   // 初值由下方 urlType effect 在挂载时从 URL 同步
   const [typeFilter, setTypeFilter] = useState<typeof ORDER_STATUS.DRY_RUN | undefined>(undefined)
   const [loading, setLoading] = useState(false)
+  // FR-13（T06791）：执行回放抽屉的目标任务（订单行 → 该任务最近一轮链路）
+  const [replayTask, setReplayTask] = useState<string | null>(null)
 
   // 告警定位（评审 2.1-4）：异常雷达改为 SPA 跳转并带 ?ref=<订单 id>，
   // 本页必须真的读取它，否则链接只是「跳过去自己找」。
@@ -888,6 +891,44 @@ export default function Orders() {
               <span className="orders-action-label">{r.status === ORDER_STATUS.PENDING_PAY ? '接管' : '查看'}</span>
             </TipButton>
           )}
+          {/* FR-14（T06791）：失败单人工重试入口（后端幂等/冷却/次数三重门） */}
+          {r.status === ORDER_STATUS.FAILED && r.task_id && (
+            <TipButton
+              tip="重试此失败订单（受冷却与次数上限约束）"
+              aria-label="重试失败单"
+              type="link"
+              icon={<RedoOutlined />}
+              size="small"
+              className="orders-row-action"
+              onClick={async () => {
+                setLoading(true)
+                try {
+                  const res = await orderApi.retry(r.id)
+                  message.success(res.message || '重试已执行')
+                } catch (err) {
+                  message.error(takeoverErrMsg(err, '重试失败'))
+                } finally {
+                  load()
+                }
+              }}
+            >
+              <span className="orders-action-label">重试</span>
+            </TipButton>
+          )}
+          {/* FR-13（T06791）：从订单进入该任务执行回放 */}
+          {r.task_id && (
+            <TipButton
+              tip="查看本轮执行回放（采集→评估→决策→执行→通知）"
+              aria-label="执行回放"
+              type="link"
+              icon={<HistoryOutlined />}
+              size="small"
+              className="orders-row-action"
+              onClick={() => setReplayTask(r.task_id ?? null)}
+            >
+              <span className="orders-action-label">回放</span>
+            </TipButton>
+          )}
           <TipButton
             tip="删除此订单（不可恢复）"
             aria-label="删除订单"
@@ -1057,6 +1098,12 @@ export default function Orders() {
         order={activeOrder}
         onClose={() => setModalOpen(false)}
         onSuccess={load}
+      />
+
+      <ReplayDrawer
+        open={!!replayTask}
+        taskId={replayTask}
+        onClose={() => setReplayTask(null)}
       />
 
       <ColumnSettingsModal

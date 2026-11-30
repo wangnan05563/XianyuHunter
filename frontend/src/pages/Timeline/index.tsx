@@ -1,7 +1,9 @@
 import { useEffect, useState, useCallback } from 'react'
-import { Alert, Card, Row, Col, Statistic } from 'antd'
+import { useSearchParams } from 'react-router-dom'
+import { Alert, Button, Card, Row, Col, Space, Statistic } from 'antd'
 import {
   ClockCircleOutlined, CheckCircleOutlined, CloseCircleOutlined, ShoppingOutlined,
+  HistoryOutlined,
 } from '@ant-design/icons'
 import { timelineApi, taskApi, configApi, type TimelineEntry, type Task } from '../../api'
 import {
@@ -11,6 +13,7 @@ import { ORDER_STATUS } from '../../constants/orderStatus'
 import TimelineFilter from './components/TimelineFilter'
 import TimelineList from './components/TimelineList'
 import FetchFailedHint from '../../components/FetchFailedHint'
+import ReplayDrawer from '../../components/ReplayDrawer'
 import { TipButton } from '../../components/TipButton'
 import { useFailedSources } from '../../hooks/useFailedSources'
 import './timeline.css'
@@ -37,6 +40,14 @@ export default function TimelinePage() {
   const [page, setPage] = useState(1)
   // 事件类型过滤：空数组 = 不过滤（显示全部）
   const [eventTypeFilter, setEventTypeFilter] = useState<string[]>([])
+  // FR-13（T06791）：支持 ?task_id= 深链筛任务、?trace_id= 自动打开回放抽屉
+  const [searchParams] = useSearchParams()
+  const [replayTrace] = useState<string | null>(() => searchParams.get('trace_id'))
+  const [replayOpen, setReplayOpen] = useState<boolean>(() => !!searchParams.get('trace_id'))
+  useEffect(() => {
+    const urlTask = searchParams.get('task_id')
+    if (urlTask) setTaskId(urlTask)
+  }, [searchParams])
 
   const { isFailed, track } = useFailedSources<TimelineSource>()
 
@@ -155,6 +166,15 @@ export default function TimelinePage() {
             按时间倒序汇总订单与系统事件，支持按任务与事件类型筛选。
           </div>
         </div>
+        <Space>
+          <Button
+            icon={<HistoryOutlined />}
+            disabled={!taskId && !replayTrace}
+            onClick={() => setReplayOpen(true)}
+          >
+            查看执行回放
+          </Button>
+        </Space>
       </header>
 
       <Row className="timeline-stats-row" gutter={[16, 16]}>
@@ -246,6 +266,13 @@ export default function TimelinePage() {
           onToggleExpand={toggleExpand}
         />
       </Card>
+
+      <ReplayDrawer
+        open={replayOpen}
+        taskId={taskId ?? null}
+        traceId={replayTrace}
+        onClose={() => setReplayOpen(false)}
+      />
     </div>
   )
 }

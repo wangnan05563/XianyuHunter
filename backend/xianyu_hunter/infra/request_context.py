@@ -20,6 +20,11 @@ from datetime import datetime, timezone
 # 默认 None 表示不在任何请求作用域内（如启动期日志）
 _request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 
+# FR-13（T06791）：执行回放链路号。与 request_id 的区别：
+# request_id 是 HTTP 请求粒度（后台 worker 轮次没有），trace_id 是「一轮执行」粒度，
+# 由 worker 在每轮 start_run 时注入 = 执行快照 run_id，串起采集→评估→决策→执行→通知。
+_trace_id_var: ContextVar[str | None] = ContextVar("trace_id", default=None)
+
 # 单进程内的生成器锁：防止并发请求在同一毫秒拿到相同时间戳
 # 跨进程依赖 6 位 hex 随机碰撞概率极低（16^6=16.7M 分之一）
 _gen_lock = threading.Lock()
@@ -111,3 +116,26 @@ def is_valid_request_id(rid: str | None) -> bool:
     except ValueError:
         return False
     return True
+
+
+# ---------------------------------------------------------------------------
+# FR-13 执行回放链路号（trace_id）
+# ---------------------------------------------------------------------------
+
+def get_trace_id() -> str | None:
+    """当前执行链路的 trace_id（不在链路作用域内时返回 None）"""
+    return _trace_id_var.get()
+
+
+def new_trace_scope(trace_id: str):
+    """把 trace_id 注入当前上下文，返回 reset token
+
+    worker 每轮执行 start_run 后用该轮 run_id 开作用域，
+    本轮内所有 save_event / EventBus 事件自动携带同一 trace_id。
+    """
+    return _trace_id_var.set(trace_id)
+
+
+def reset_trace_scope(token) -> None:
+    """退出执行链路作用域"""
+    _trace_id_var.reset(token)

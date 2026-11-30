@@ -551,6 +551,10 @@ class BuyerRuntimeConfig(BaseModel):
     # 人工接管超时：闲鱼"待付款"订单默认 30 分钟自动关闭，
     # 留足时间给用户切到 App 完成支付，又不至于无限等待
     takeover_timeout_min: int = Field(30, ge=1, le=120, description="人工接管超时（分钟），与闲鱼订单关闭时间对齐")
+    # FR-14（T06791）：失败单人工重试的冷却与次数上限。
+    # 冷却从最近一笔真实落单（含失败单）起算，防止对同一确认页异常连环重试触发风控。
+    retry_cooldown_seconds: int = Field(60, ge=0, le=3600, description="失败单重试最小间隔（秒），0=不限制")
+    max_retry_per_order: int = Field(3, ge=1, le=10, description="同一 task/item 累计落单尝试（含失败）上限")
 
 
 class AccountRotatorConfig(BaseModel):

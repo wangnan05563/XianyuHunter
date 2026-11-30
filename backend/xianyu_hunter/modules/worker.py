@@ -294,6 +294,7 @@ class TaskWorker:
             self._rehearsal_artifact_dir = str(_rehearsal.artifact_dir(rehearsal_report_id))
             self.buyer._dry_run_artifact_dir = self._rehearsal_artifact_dir
 
+        trace_token = None
         try:
             # FR-05：采集通道暂停时，本轮连搜索都不发起；返回正常结果而不是
             # should_pause=True，避免把“全局暂停”误写成任务级会话失效暂停。
@@ -306,6 +307,15 @@ class TaskWorker:
 
             # 1. 搜索阶段：超时/会话失效直接返回，调用方据 stats 决策
             self._execution.start_run()
+            # FR-13（T06791）：本轮执行链路号 = 六阶段快照 run_id。
+            # 作用域内所有 save_event（采集/评估/决策/执行/通知）自动落 trace_id，
+            # 回放端按 trace_id 还原整链；finally 里显式退出，防止线程复用串轮。
+            from xianyu_hunter.infra.request_context import (
+                new_trace_scope,
+                reset_trace_scope,
+            )
+
+            trace_token = new_trace_scope(self._execution.current_run_id)
             items = await self._search_phase(stats)
             if items is None:
                 self._execution.fail_stage("collect", "搜索超时或闲鱼会话失效，任务已暂停")
@@ -353,6 +363,8 @@ class TaskWorker:
             self._finalize_run(stats, new_items)
             self._execution.finish_run()
             self._write_rehearsal_report(buy_results, stats)
+            if trace_token is not None:
+                reset_trace_scope(trace_token)
 
         logger.info(
             f"[Task {self.task.id}] 本轮完成: 找到 {stats.found} / "
