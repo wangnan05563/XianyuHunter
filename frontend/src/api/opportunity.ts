@@ -52,6 +52,16 @@ export interface OpportunityBatchCheck {
   status: 'pass' | 'fail' | 'warn'
   detail: string
   blocking: boolean
+  fix?: { label: string; route: string | null } | null
+}
+
+export interface OpportunityPrecheck {
+  item_id: string
+  action: 'approve' | 'dry_run'
+  passed: boolean
+  checklist: OpportunityBatchCheck[]
+  warnings: OpportunityBatchCheck[]
+  generated_at: string | null
 }
 
 export interface OpportunityBatchItem {
@@ -252,6 +262,12 @@ export const opportunityApi = {
   detail: (itemId: string) =>
     client.get<OpportunityDetail>(`/api/opportunities/${encodeURIComponent(itemId)}/detail`)
       .then((r) => r.data),
+
+  precheck: (itemId: string, action: 'approve' | 'dry_run' = 'approve') =>
+    client.get<OpportunityPrecheck>(
+      `/api/opportunities/${encodeURIComponent(itemId)}/precheck`,
+      { params: { action } },
+    ).then((r) => r.data),
 
   batch: (
     action: OpportunityBatchAction,

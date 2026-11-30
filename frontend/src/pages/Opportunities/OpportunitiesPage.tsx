@@ -65,6 +65,7 @@ function decisionTone(decision: OpportunityItem['decision']): 'neutral' | 'info'
 }
 
 function BatchCheckList({ result }: { readonly result: OpportunityBatchResult }) {
+  const navigate = useNavigate()
   return (
     <div className="opp-batch-review">
       <div className="opp-batch-summary">
@@ -84,6 +85,13 @@ function BatchCheckList({ result }: { readonly result: OpportunityBatchResult })
               <li className={`opp-batch-check is-${check.status}`} key={`${item.item_id}-${check.key}`}>
                 <DsStatus tone={checkTone(check.status)}>{check.label}</DsStatus>
                 <span>{check.detail}</span>
+                {check.fix?.label && (check.fix.route
+                  ? (
+                    <DsButton size="small" type="link" onClick={() => navigate(check.fix?.route ?? '#')}>
+                      {check.fix.label}
+                    </DsButton>
+                  )
+                  : <span className="opp-batch-check__fix-hint">{check.fix.label}</span>)}
               </li>
             ))}
           </ul>

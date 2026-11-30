@@ -601,19 +601,40 @@ def _check(
     detail: str,
     *,
     blocking: bool = True,
+    warning: bool = False,
+    fix: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """构造一条服务端检查结果。
 
     blocking=False 用于「需要人工确认但服务端没有档案」的项（如收货地址）：
     它不会阻断整批，但会以 warn 展示，避免把未校验说成已通过。
+    warning=True 用于「校验通过但存在需要人工知晓的风险」的项（如职业卖家信号）。
     """
+    if warning and passed:
+        status = "warn"
+    else:
+        status = "pass" if passed else ("fail" if blocking else "warn")
     return {
         "key": key,
         "label": label,
-        "status": "pass" if passed else ("fail" if blocking else "warn"),
+        "status": status,
         "detail": detail,
         "blocking": blocking,
+        "fix": fix,
     }
+
+
+_PRECHECK_FIXES: dict[str, dict[str, Any]] = {
+    "login": {"label": "导入或刷新登录态", "route": "/accounts"},
+    "consistency": {"label": "刷新机会队列并重新评估", "route": "/opportunities"},
+    "price": {"label": "调整任务目标价/价格上限", "route": "/tasks"},
+    "seller": {"label": "查看卖家画像与黑名单", "route": "/sellers"},
+    "quota": {"label": "调整单日落单额度", "route": "/settings"},
+    "duplicate": {"label": "查看关联订单记录", "route": "/orders"},
+    "address": {"label": "在支付页确认收货地址/优惠", "route": None},
+    "state": {"label": "查看决策轨迹", "route": "/opportunities"},
+    "queue": {"label": "刷新机会队列", "route": "/opportunities"},
+}
 
 
 def _login_check(container: Container, user_id: str) -> dict[str, Any]:
@@ -622,8 +643,69 @@ def _login_check(container: Container, user_id: str) -> dict[str, Any]:
             "SELECT COUNT(1) FROM user_cookies WHERE user_id = :uid"
         ), {"uid": user_id}).scalar() or 0
     if count > 0:
-        return _check("login", "登录态", True, f"当前账号存有 {int(count)} 条 Cookie")
-    return _check("login", "登录态", False, "当前账号没有可用 Cookie，请重新登录后再批准")
+        return _check("login", "登录态", True, f"当前账号存有 {int(count)} 条 Cookie",
+                      fix=_PRECHECK_FIXES["login"])
+    return _check("login", "登录态", False, "当前账号没有可用 Cookie，请重新登录后再批准",
+                  fix=_PRECHECK_FIXES["login"])
+
+
+def _consistency_check(container: Container, user_id: str, item_id: str) -> dict[str, Any]:
+    """商品一致性：机会快照对应的 items 记录仍在售、标题/价格未漂移。"""
+    with container.repo.engine.connect() as conn:
+        live = conn.execute(sa_text(
+            "SELECT title, price, is_sold FROM items WHERE id = :iid AND user_id = :uid"
+        ), {"iid": item_id, "uid": user_id}).mappings().first()
+    if live is None:
+        return _check("consistency", "商品一致性", False, "商品记录已不存在，可能已被删除",
+                      fix=_PRECHECK_FIXES["consistency"])
+    if live["is_sold"]:
+        return _check("consistency", "商品一致性", False, "商品已标记为售出",
+                      fix=_PRECHECK_FIXES["consistency"])
+    if not (live["title"] or "").strip():
+        return _check("consistency", "商品一致性", False, "商品标题为空，快照不完整",
+                      fix=_PRECHECK_FIXES["consistency"])
+    if float(live["price"] or 0.0) <= 0:
+        return _check("consistency", "商品一致性", False, "商品当前在售价无效（≤0）",
+                      fix=_PRECHECK_FIXES["consistency"])
+    return _check("consistency", "商品一致性", True,
+                  f"商品仍在售：{live['title'][:30]}，当前在售价 {float(live['price']):.2f} 元",
+                  fix=_PRECHECK_FIXES["consistency"])
+
+
+_DEALER_ON_SALE_REDLINE = 10
+_DEALER_POST_30D_REDLINE = 15
+_DEALER_BAD_REVIEW_REDLINE = 3
+
+
+def _seller_check(container: Container, user_id: str, seller_id: str | None) -> dict[str, Any]:
+    """卖家红线：黑名单为阻断失败；职业卖家/差评信号为警告；无档案为需人工确认。"""
+    if not seller_id:
+        return _check("seller", "卖家红线", False, "商品未关联卖家档案，无法校验红线",
+                      blocking=False, fix=_PRECHECK_FIXES["seller"])
+    with container.repo.engine.connect() as conn:
+        seller = conn.execute(sa_text(
+            "SELECT nick, in_blacklist, on_sale_count, post_count_30d, bad_review_count"
+            " FROM sellers WHERE id = :sid"
+        ), {"sid": seller_id}).mappings().first()
+    if seller is None:
+        return _check("seller", "卖家红线", False, "本地无该卖家档案，红线未校验",
+                      blocking=False, fix=_PRECHECK_FIXES["seller"])
+    if seller["in_blacklist"]:
+        return _check("seller", "卖家红线", False, "卖家在本地黑名单中，禁止执行",
+                      fix=_PRECHECK_FIXES["seller"])
+    signals: list[str] = []
+    if int(seller["on_sale_count"] or 0) >= _DEALER_ON_SALE_REDLINE:
+        signals.append(f"在售 {int(seller['on_sale_count'])} 件")
+    if int(seller["post_count_30d"] or 0) >= _DEALER_POST_30D_REDLINE:
+        signals.append(f"近 30 天发布 {int(seller['post_count_30d'])} 条")
+    if int(seller["bad_review_count"] or 0) >= _DEALER_BAD_REVIEW_REDLINE:
+        signals.append(f"差评 {int(seller['bad_review_count'])} 条")
+    if signals:
+        return _check("seller", "卖家红线", True,
+                      "命中职业卖家/差评信号：" + "、".join(signals) + "；建议人工复核后再执行",
+                      warning=True, fix=_PRECHECK_FIXES["seller"])
+    return _check("seller", "卖家红线", True, "未见黑名单/职业卖家/差评红线信号",
+                  fix=_PRECHECK_FIXES["seller"])
 
 
 def _quota_check(container: Container, user_id: str, requested: int) -> dict[str, Any]:
@@ -636,12 +718,14 @@ def _quota_check(container: Container, user_id: str, requested: int) -> dict[str
     today_start = _utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     used = container.repo.count_real_orders_since(today_start, user_id=user_id)
     if limit <= 0:
-        return _check("quota", "单日额度", True, f"未配置单日上限；今日已真实落单 {used} 次")
+        return _check("quota", "单日额度", True, f"未配置单日上限；今日已真实落单 {used} 次",
+                      fix=_PRECHECK_FIXES["quota"])
     remaining = max(limit - used, 0)
     passed = remaining >= requested
     return _check(
         "quota", "单日额度", passed,
         f"上限 {limit} 单/UTC 日，今日已用 {used}，剩余 {remaining}，本批需要 {requested}",
+        fix=_PRECHECK_FIXES["quota"],
     )
 
 
@@ -650,17 +734,20 @@ def _address_check(item: dict[str, Any]) -> dict[str, Any]:
     region = (item.get("task_region") or "").strip()
     if region:
         return _check(
-            "address", "收货地址", True,
-            f"任务地区「{region}」已配置；收货地址仍需在支付页人工确认",
+            "address", "地址/优惠", True,
+            f"任务地区「{region}」已配置；收货地址与优惠仍需在支付页人工确认",
+            fix=_PRECHECK_FIXES["address"],
         )
     return _check(
-        "address", "收货地址", False,
-        "任务未配置地区，且系统没有收货地址档案；需在支付页人工确认收货地址",
-        blocking=False,
+        "address", "地址/优惠", False,
+        "任务未配置地区，且系统没有收货地址/优惠档案；需在支付页人工确认",
+        blocking=False, fix=_PRECHECK_FIXES["address"],
     )
 
 
 def _batch_item_checks(
+    container: Container,
+    user_id: str,
     action: str,
     item_id: str,
     row: dict[str, Any] | None,
@@ -670,7 +757,8 @@ def _batch_item_checks(
 ) -> dict[str, Any]:
     checks: list[dict[str, Any]] = []
     if row is None:
-        checks.append(_check("queue", "机会队列", False, "商品不在当前机会队列或未完成低风险评估"))
+        checks.append(_check("queue", "机会队列", False, "商品不在当前机会队列或未完成低风险评估",
+                             fix=_PRECHECK_FIXES["queue"]))
         return {
             "item_id": item_id,
             "title": "",
@@ -685,7 +773,8 @@ def _batch_item_checks(
     projected = _project(row, now)
     status = projected["status"]
     decision = projected.get("decision")
-    checks.append(_check("queue", "机会队列", True, "最新评估为低风险，仍在机会队列"))
+    checks.append(_check("queue", "机会队列", True, "最新评估为低风险，仍在机会队列",
+                         fix=_PRECHECK_FIXES["queue"]))
 
     # 状态检查：已执行/已错过不可再操作；批准不允许 needs_review 直接放行
     if action == "approve":
@@ -706,17 +795,23 @@ def _batch_item_checks(
             f"当前状态「{projected['status_label']}」，可执行该操作"
             if allowed else f"当前状态「{projected['status_label']}」，已结束决策窗口"
         )
-    checks.append(_check("state", "决策状态", allowed, detail))
+    checks.append(_check("state", "决策状态", allowed, detail, fix=_PRECHECK_FIXES["state"]))
+
+    if action in ("dry_run", "approve"):
+        checks.append(_consistency_check(container, user_id, projected["item_id"]))
+        checks.append(_seller_check(container, user_id, row.get("seller_id")))
 
     if action in ("dry_run", "approve"):
         target = projected.get("target_price")
         price = projected.get("price")
         if target is None:
-            checks.append(_check("price", "价格检查", False, "任务未配置目标价，无法确认当前价仍达标"))
+            checks.append(_check("price", "价格上限", False, "任务未配置目标价，无法确认当前价仍达标",
+                                 fix=_PRECHECK_FIXES["price"]))
         else:
             checks.append(_check(
-                "price", "价格检查", float(price) <= float(target),
+                "price", "价格上限", float(price) <= float(target),
                 f"当前价 {price:.2f} 元，目标价 {target:.2f} 元",
+                fix=_PRECHECK_FIXES["price"],
             ))
 
     if action in ("dry_run", "approve"):
@@ -730,7 +825,8 @@ def _batch_item_checks(
                 duplicate_detail = "已有真实订单进入执行链，禁止重复批准"
             elif decision and decision.get("action") == "approved":
                 duplicate_detail = "已有批准记录，正在等待执行，禁止重复批准"
-            checks.append(_check("duplicate", "重复检查", duplicate_passed, duplicate_detail))
+            checks.append(_check("duplicate", "重复下单", duplicate_passed, duplicate_detail,
+                                 fix=_PRECHECK_FIXES["duplicate"]))
             checks.append(quota)
             checks.append(_address_check(row))
 
@@ -972,6 +1068,37 @@ def _similar_items(
     return result[:6]
 
 
+@router.get("/{item_id}/precheck")
+def precheck_execution(
+    item_id: str,
+    request: Request,
+    action: str = Query("approve", description="执行动作：approve=批准执行，dry_run=演练"),
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """FR-10 执行前检查清单网关：服务端生成 7 项检查（含修复入口）。
+
+    服务端为准：本端点只做只读预览；真正落库仍走 POST /batch，
+    且 batch 内逐条重算同样检查，前端无法凭本地状态绕过。
+    """
+    if action not in ("approve", "dry_run"):
+        raise HTTPException(status_code=422, detail="action 仅支持 approve/dry_run")
+    user_id = _resolve_user_id(request)
+    now = _utcnow().replace(tzinfo=None)
+    rows = {row["item_id"]: row for row in _query_rows(container, user_id)}
+    result = _batch_item_checks(
+        container, user_id, action, item_id, rows.get(item_id),
+        now, _login_check(container, user_id), _quota_check(container, user_id, 1),
+    )
+    return {
+        "item_id": result["item_id"] or item_id,
+        "action": action,
+        "passed": result["passed"],
+        "checklist": result["checks"],
+        "warnings": result["warnings"],
+        "generated_at": _iso_time(now),
+    }
+
+
 @router.get("/{item_id}/detail")
 def get_opportunity_detail(
     item_id: str,
@@ -1133,6 +1260,7 @@ def batch_decide(
     quota = _quota_check(container, user_id, len(item_ids))
     items = [
         _batch_item_checks(
+            container, user_id,
             payload.action, item_id, rows.get(item_id),
             now, login, quota,
         )
