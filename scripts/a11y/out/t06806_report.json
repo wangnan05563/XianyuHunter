@@ -1,0 +1,3172 @@
+{
+ "generated_at": "2026-12-01T14:37:31.742454+00:00",
+ "base": "http://127.0.0.1:8020/xianyu",
+ "routes": {
+  "/@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/tasks@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/tasks/new@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/items@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/orders@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/evaluations@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/notifications@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/price-dashboard@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/config/notifier@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/config/ai@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/maintenance/db@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/export@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/timeline@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/chatbot@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/batch-refresh@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/m/opportunities@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/m/inbox@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/m/pair@1440x100": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/tasks@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/tasks/new@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/items@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/orders@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/evaluations@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/notifications@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/price-dashboard@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/config/notifier@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/config/ai@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/maintenance/db@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/export@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/timeline@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/chatbot@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/batch-refresh@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/m/opportunities@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/m/inbox@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/m/pair@1440x125": {
+   "scrollWidth": 1440,
+   "innerWidth": 1440,
+   "offenders": []
+  },
+  "/@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/tasks@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/tasks/new@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/items@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/orders@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/evaluations@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/notifications@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/price-dashboard@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/config/notifier@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/config/ai@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/maintenance/db@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/export@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/timeline@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/chatbot@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/batch-refresh@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/m/opportunities@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/m/inbox@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/m/pair@1280x100": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/tasks@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/tasks/new@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/items@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/orders@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/evaluations@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/notifications@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/price-dashboard@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/config/notifier@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/config/ai@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/maintenance/db@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/export@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/timeline@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/chatbot@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/batch-refresh@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/m/opportunities@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/m/inbox@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/m/pair@1280x125": {
+   "scrollWidth": 1280,
+   "innerWidth": 1280,
+   "offenders": []
+  },
+  "/@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/tasks@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/tasks/new@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/items@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/orders@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/evaluations@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/notifications@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/price-dashboard@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/config/notifier@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/config/ai@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/maintenance/db@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/export@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/timeline@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/chatbot@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/batch-refresh@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/m/opportunities@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/m/inbox@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/m/pair@390x100": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/tasks@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/tasks/new@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/items@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/orders@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/evaluations@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/notifications@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/price-dashboard@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/config/notifier@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/config/ai@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/maintenance/db@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/export@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/timeline@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/chatbot@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/batch-refresh@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/m/opportunities@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/m/inbox@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  },
+  "/m/pair@390x125": {
+   "scrollWidth": 390,
+   "innerWidth": 390,
+   "offenders": []
+  }
+ },
+ "axe": {
+  "/": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 3,
+    "sample": "[\"a\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab\"]"
+   }
+  ],
+  "/tasks": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 6,
+    "sample": "[\"a\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/tasks/new": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 4,
+    "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/items": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 4,
+    "sample": "[\"a\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/orders": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 3,
+    "sample": "[\"a\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/evaluations": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 4,
+    "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/notifications": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 9,
+    "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/price-dashboard": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 4,
+    "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "label",
+    "impact": "critical",
+    "n": 5,
+    "sample": "[\"#rc_select_0\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/config/notifier": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 5,
+    "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/config/ai": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 4,
+    "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/maintenance/db": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 4,
+    "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/export": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 6,
+    "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/timeline": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 11,
+    "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 2,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/chatbot": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 7,
+    "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/batch-refresh": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 4,
+    "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/m/opportunities": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rp:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 4,
+    "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/m/inbox": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rp:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 3,
+    "sample": "[\"a\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ],
+  "/m/pair": [
+   {
+    "id": "button-name",
+    "impact": "critical",
+    "n": 1,
+    "sample": "[\"button[aria-describedby=\\\":rp:\\\"]\"]"
+   },
+   {
+    "id": "color-contrast",
+    "impact": "serious",
+    "n": 3,
+    "sample": "[\"a\"]"
+   },
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": "[\".sheet-tab-active\"]"
+   }
+  ]
+ },
+ "contrast": {
+  "/": {
+   "sampled": 80,
+   "complex": 2,
+   "lowN": 9,
+   "critN": 3,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "仪表盘",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "运行中任务",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "待支付订单",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "成功抢单",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "抢单失败",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "暂无漏斗数据",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无事件",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无价格数据",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/tasks": {
+   "sampled": 41,
+   "complex": 3,
+   "lowN": 5,
+   "critN": 4,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "任务管理",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    },
+    {
+     "tag": "span",
+     "text": "🔗 闲鱼内容关联",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 14
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "新增任务",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无任务，点击右上角「新增任务」开始监控",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "下一步",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/tasks/new": {
+   "sampled": 25,
+   "complex": 2,
+   "lowN": 5,
+   "critN": 3,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "新建任务",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "a",
+     "text": "任务编排",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "结束导览",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/items": {
+   "sampled": 37,
+   "complex": 2,
+   "lowN": 4,
+   "critN": 6,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "商品中心",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    },
+    {
+     "tag": "span",
+     "text": "实时搜索",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "刷新",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "列配置",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 14
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "请先选择任务",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "结束导览",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/orders": {
+   "sampled": 25,
+   "complex": 2,
+   "lowN": 3,
+   "critN": 3,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "抢单记录",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "结束导览",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/evaluations": {
+   "sampled": 28,
+   "complex": 2,
+   "lowN": 4,
+   "critN": 3,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "评估明细",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "结束导览",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "撤 销",
+     "ratio": 4.1,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/notifications": {
+   "sampled": 37,
+   "complex": 2,
+   "lowN": 9,
+   "critN": 3,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "通知中心",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "未读",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "已读",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "全部标记已读",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "全 部",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无通知",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "结束导览",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/price-dashboard": {
+   "sampled": 59,
+   "complex": 2,
+   "lowN": 9,
+   "critN": 3,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "价格行情",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无对比数据",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无已售价格数据，建议先执行实时搜索采集更多商品",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "请先在上方\"捡漏价格参考\"选择品类，再进行价格评估",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "共 0 件商品 · 0 个品类",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 12
+    },
+    {
+     "tag": "div",
+     "text": "暂无统计数据",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "结束导览",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/config/notifier": {
+   "sampled": 33,
+   "complex": 2,
+   "lowN": 5,
+   "critN": 5,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "通知渠道",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    },
+    {
+     "tag": "span",
+     "text": "重置",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "保存配置",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 14
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "配置渠道、免打扰与事件订阅；并发推送，不做顺序降级",
+     "ratio": 3.32,
+     "need": 4.5,
+     "fs": 12
+    },
+    {
+     "tag": "span",
+     "text": "结束导览",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "撤 销",
+     "ratio": 4.1,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/config/ai": {
+   "sampled": 28,
+   "complex": 2,
+   "lowN": 4,
+   "critN": 3,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "AI 服务",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "结束导览",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "撤 销",
+     "ratio": 4.1,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/maintenance/db": {
+   "sampled": 33,
+   "complex": 2,
+   "lowN": 4,
+   "critN": 3,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "数据库维护",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "结束导览",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "撤 销",
+     "ratio": 4.1,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/export": {
+   "sampled": 29,
+   "complex": 2,
+   "lowN": 6,
+   "critN": 3,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "数据导出",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "将商品、评估、订单、事件数据导出为 CSV（Excel/Numbers 友好，含",
+     "ratio": 3.32,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无可导出的数据集",
+     "ratio": 3.32,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "结束导览",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "撤 销",
+     "ratio": 4.1,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/timeline": {
+   "sampled": 69,
+   "complex": 2,
+   "lowN": 12,
+   "critN": 4,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "事件时间线",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    },
+    {
+     "tag": "span",
+     "text": "0",
+     "ratio": 2.27,
+     "need": 3,
+     "fs": 28
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "订单事件",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "系统事件",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "抢单成功",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "抢单失败",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "通过筛选",
+     "ratio": 3.41,
+     "need": 4.5,
+     "fs": 12
+    },
+    {
+     "tag": "span",
+     "text": "购买失败",
+     "ratio": 3.41,
+     "need": 4.5,
+     "fs": 12
+    }
+   ]
+  },
+  "/chatbot": {
+   "sampled": 38,
+   "complex": 2,
+   "lowN": 7,
+   "critN": 3,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "智能客服",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无会话",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "常见问题",
+     "ratio": 3.54,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "Shift+Enter 换行 · 拖拽 / 粘贴 / 点击上传图片 · 点赞 /",
+     "ratio": 3.31,
+     "need": 4.5,
+     "fs": 12
+    },
+    {
+     "tag": "span",
+     "text": "结束导览",
+     "ratio": 3,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "撤 销",
+     "ratio": 4.1,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/batch-refresh": {
+   "sampled": 72,
+   "complex": 2,
+   "lowN": 16,
+   "critN": 7,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "批量采集",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    },
+    {
+     "tag": "div",
+     "text": "当前执行",
+     "ratio": 2.66,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "暂停",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "继续",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "停止（持久化进度，可续传）",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 14
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "li",
+     "text": "/",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "定时刷新在售商品详情 · 检测已售状态 · 补全字段变更 · 完整执行历史可追溯",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "实时查看当前批次的执行进度与状态",
+     "ratio": 3.32,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "span",
+     "text": "自动刷新",
+     "ratio": 3.32,
+     "need": 4.5,
+     "fs": 12
+    },
+    {
+     "tag": "div",
+     "text": "调度器状态",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "触发间隔",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "上次执行时间",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    }
+   ]
+  },
+  "/m/opportunities": {
+   "sampled": 87,
+   "complex": 2,
+   "lowN": 10,
+   "critN": 3,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "仪表盘",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "运行中任务",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "待支付订单",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "成功抢单",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "抢单失败",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "暂无漏斗数据",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无事件",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无价格数据",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/m/inbox": {
+   "sampled": 84,
+   "complex": 2,
+   "lowN": 9,
+   "critN": 3,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "仪表盘",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "运行中任务",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "待支付订单",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "成功抢单",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "抢单失败",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "暂无漏斗数据",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无事件",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无价格数据",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  },
+  "/m/pair": {
+   "sampled": 84,
+   "complex": 2,
+   "lowN": 9,
+   "critN": 3,
+   "critical": [
+    {
+     "tag": "div",
+     "text": "闲",
+     "ratio": 1,
+     "need": 4.5,
+     "fs": 18
+    },
+    {
+     "tag": "span",
+     "text": "default",
+     "ratio": 1.25,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "span",
+     "text": "仪表盘",
+     "ratio": 2.76,
+     "need": 4.5,
+     "fs": 11
+    }
+   ],
+   "low": [
+    {
+     "tag": "a",
+     "text": "首页",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "运行中任务",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "待支付订单",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "成功抢单",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "抢单失败",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 13
+    },
+    {
+     "tag": "div",
+     "text": "暂无漏斗数据",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无事件",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    },
+    {
+     "tag": "div",
+     "text": "暂无价格数据",
+     "ratio": 3.74,
+     "need": 4.5,
+     "fs": 14
+    }
+   ]
+  }
+ },
+ "keyboard": {
+  "/": {
+   "distinct_focusable": 20,
+   "sequence": [
+    {
+     "tag": "ul",
+     "text": "总览机会中心任务编排价格情报账号与风控行动中心AI 副驾高级"
+    },
+    {
+     "tag": "button",
+     "text": ""
+    },
+    {
+     "tag": "a",
+     "text": "首页"
+    },
+    {
+     "tag": "button",
+     "text": "全局暂停状态：全局运行正常"
+    },
+    {
+     "tag": "button",
+     "text": "账"
+    },
+    {
+     "tag": "button",
+     "text": "ddefault"
+    },
+    {
+     "tag": "button",
+     "text": "仪表盘"
+    },
+    {
+     "tag": "button",
+     "text": "趋势大图"
+    },
+    {
+     "tag": "div",
+     "text": "运行中任务0/ 0"
+    },
+    {
+     "tag": "div",
+     "text": "待支付订单0"
+    },
+    {
+     "tag": "div",
+     "text": "成功抢单0"
+    },
+    {
+     "tag": "div",
+     "text": "抢单失败0"
+    },
+    {
+     "tag": "div",
+     "text": "7天30天90天"
+    },
+    {
+     "tag": "input",
+     "text": "on"
+    },
+    {
+     "tag": "button",
+     "text": "异常雷达"
+    },
+    {
+     "tag": "button",
+     "text": "查看全部"
+    },
+    {
+     "tag": "button",
+     "text": "任务管理"
+    },
+    {
+     "tag": "button",
+     "text": "配 置"
+    },
+    {
+     "tag": "button",
+     "text": "实时日志"
+    },
+    {
+     "tag": "button",
+     "text": "抢单记录"
+    }
+   ]
+  },
+  "/tasks/new": {
+   "distinct_focusable": 13,
+   "sequence": [
+    {
+     "tag": "ul",
+     "text": "总览机会中心任务编排价格情报账号与风控行动中心AI 副驾高级"
+    },
+    {
+     "tag": "button",
+     "text": ""
+    },
+    {
+     "tag": "a",
+     "text": "首页"
+    },
+    {
+     "tag": "a",
+     "text": "任务编排"
+    },
+    {
+     "tag": "button",
+     "text": "全局暂停状态：全局运行正常"
+    },
+    {
+     "tag": "button",
+     "text": "账"
+    },
+    {
+     "tag": "button",
+     "text": "ddefault"
+    },
+    {
+     "tag": "button",
+     "text": "仪表盘"
+    },
+    {
+     "tag": "button",
+     "text": "新建任务"
+    },
+    {
+     "tag": "button",
+     "text": "刷新页面"
+    },
+    {
+     "tag": "button",
+     "text": "关闭"
+    },
+    {
+     "tag": "button",
+     "text": "结束导览"
+    },
+    {
+     "tag": "BODY"
+    }
+   ]
+  },
+  "/m/opportunities": {
+   "distinct_focusable": 20,
+   "sequence": [
+    {
+     "tag": "ul",
+     "text": "总览机会中心任务编排价格情报账号与风控行动中心AI 副驾高级"
+    },
+    {
+     "tag": "button",
+     "text": ""
+    },
+    {
+     "tag": "a",
+     "text": "首页"
+    },
+    {
+     "tag": "button",
+     "text": "全局暂停状态：全局运行正常"
+    },
+    {
+     "tag": "button",
+     "text": "账"
+    },
+    {
+     "tag": "button",
+     "text": "ddefault"
+    },
+    {
+     "tag": "button",
+     "text": "仪表盘"
+    },
+    {
+     "tag": "button",
+     "text": "新建任务"
+    },
+    {
+     "tag": "button",
+     "text": "趋势大图"
+    },
+    {
+     "tag": "div",
+     "text": "运行中任务0/ 0"
+    },
+    {
+     "tag": "div",
+     "text": "待支付订单0"
+    },
+    {
+     "tag": "div",
+     "text": "成功抢单0"
+    },
+    {
+     "tag": "div",
+     "text": "抢单失败0"
+    },
+    {
+     "tag": "div",
+     "text": "7天30天90天"
+    },
+    {
+     "tag": "input",
+     "text": "on"
+    },
+    {
+     "tag": "button",
+     "text": "异常雷达"
+    },
+    {
+     "tag": "button",
+     "text": "查看全部"
+    },
+    {
+     "tag": "button",
+     "text": "任务管理"
+    },
+    {
+     "tag": "button",
+     "text": "配 置"
+    },
+    {
+     "tag": "button",
+     "text": "实时日志"
+    }
+   ]
+  }
+ },
+ "summary": {
+  "overflow_failures": [],
+  "axe_fails": {
+   "/": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 3,
+     "sample": "[\"a\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab\"]"
+    }
+   ],
+   "/tasks": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 6,
+     "sample": "[\"a\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/tasks/new": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 4,
+     "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/items": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 4,
+     "sample": "[\"a\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/orders": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 3,
+     "sample": "[\"a\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/evaluations": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 4,
+     "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/notifications": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 9,
+     "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/price-dashboard": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 4,
+     "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "label",
+     "impact": "critical",
+     "n": 5,
+     "sample": "[\"#rc_select_0\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/config/notifier": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 5,
+     "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/config/ai": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 4,
+     "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/maintenance/db": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 4,
+     "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/export": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 6,
+     "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/timeline": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 11,
+     "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 2,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/chatbot": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 7,
+     "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/batch-refresh": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rm:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 4,
+     "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/m/opportunities": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rp:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 4,
+     "sample": "[\"a[href$=\\\"xianyu\\\"]\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/m/inbox": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rp:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 3,
+     "sample": "[\"a\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ],
+   "/m/pair": [
+    {
+     "id": "button-name",
+     "impact": "critical",
+     "n": 1,
+     "sample": "[\"button[aria-describedby=\\\":rp:\\\"]\"]"
+    },
+    {
+     "id": "color-contrast",
+     "impact": "serious",
+     "n": 3,
+     "sample": "[\"a\"]"
+    },
+    {
+     "id": "label-content-name-mismatch",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\"button[aria-label=\\\"悬浮查看 Cookie 状态\\\"]\"]"
+    },
+    {
+     "id": "nested-interactive",
+     "impact": "serious",
+     "n": 1,
+     "sample": "[\".sheet-tab-active\"]"
+    }
+   ]
+  },
+  "contrast_critical": {
+   "/": 3,
+   "/tasks": 4,
+   "/tasks/new": 3,
+   "/items": 6,
+   "/orders": 3,
+   "/evaluations": 3,
+   "/notifications": 3,
+   "/price-dashboard": 3,
+   "/config/notifier": 5,
+   "/config/ai": 3,
+   "/maintenance/db": 3,
+   "/export": 3,
+   "/timeline": 4,
+   "/chatbot": 3,
+   "/batch-refresh": 7,
+   "/m/opportunities": 3,
+   "/m/inbox": 3,
+   "/m/pair": 3
+  },
+  "kb_min_focusable": 13,
+  "checks": {
+   "responsive_overflow_1440_1280": true,
+   "mobile_single_column_390": true,
+   "axe_no_serious_violations": false,
+   "contrast_no_sub3_ratio_text": false,
+   "keyboard_focusable_reachable": true
+  },
+  "all_pass": false
+ }
+}
