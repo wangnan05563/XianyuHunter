@@ -37,6 +37,7 @@ import { formatDuration } from '../../utils/timeFormat'
 import { usePersistentState } from '../../hooks/usePersistentState'
 import GlobalPausePanel from './GlobalPausePanel'
 import CircuitConsole from './CircuitConsole'
+import ProxyPoolPanel from './ProxyPoolPanel'
 import type {
   StrategyEvaluation,
   SessionStatus,
@@ -884,6 +885,9 @@ export default function AntiCrawl() {
 
       {/* FR-17：熔断控制台——聚合五类熔断源、解除需原因+二次确认、恢复后降速期 */}
       <CircuitConsole />
+
+      {/* FR-18：代理池健康与限速——池统计/冷却重置/每域 QPS 热更新 */}
+      <ProxyPoolPanel />
 
       <Space style={{ marginBottom: 16 }}>
         <TipButton
