@@ -40,6 +40,15 @@ export interface TipButtonProps extends ButtonProps {
 }
 
 export const TipButton = ({ tip, title, children, ...rest }: TipButtonProps) => {
+  // T06806 axe[button-name]：纯图标按钮没有可访问名。tip 本就是功能描述，
+  // 无文本子节点且未显式 aria-label 时以 tip 兜底；有可见文字时让文字充当名称，
+  // 不注入以免与可见文本不一致（axe[button-name]）。
+  const hasTextChild = typeof children === 'string'
+    ? children.trim() !== ''
+    : Array.isArray(children) && children.some((c) => typeof c === 'string' && c.trim() !== '')
+  if (rest['aria-label'] === undefined && typeof tip === 'string' && !hasTextChild) {
+    rest = { ...rest, 'aria-label': tip }
+  }
   const canHover = useCanHover()
   const [open, setOpen] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout>>()

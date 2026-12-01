@@ -64,16 +64,19 @@ export default function CategoryComparisonChart({
       extra={
         <Space wrap>
           <Select
+            aria-label="品类对比排序字段"
             size="small" value={sortBy} style={{ width: 140 }}
             onChange={onSortByChange}
             options={SORT_OPTIONS}
           />
           <Select
+            aria-label="品类对比排序方向"
             size="small" value={order} style={{ width: 90 }}
             onChange={onOrderChange}
             options={[{ value: 'desc', label: '降序' }, { value: 'asc', label: '升序' }]}
           />
           <Select
+            aria-label="品类对比时间范围"
             size="small" value={rangeDays} style={{ width: 110 }}
             onChange={onRangeDaysChange}
             options={RANGE_OPTIONS}

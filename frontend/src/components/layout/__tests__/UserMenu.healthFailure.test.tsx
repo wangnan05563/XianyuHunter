@@ -94,7 +94,7 @@ function renderMenu() {
 
 // hover 打开受控 Popover：这条路径不带 1.5s 昵称重抓延迟，用于首屏检查
 async function openPanel() {
-  fireEvent.mouseEnter(screen.getByLabelText('悬浮查看 Cookie 状态'))
+  fireEvent.mouseEnter(screen.getByLabelText(/悬浮查看 Cookie 状态/))
   await waitFor(() => expect(screen.getByLabelText('刷新用户信息与健康状态')).toBeInTheDocument(), WT)
 }
 

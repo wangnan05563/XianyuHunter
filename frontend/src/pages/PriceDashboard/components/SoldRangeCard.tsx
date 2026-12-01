@@ -141,6 +141,7 @@ export default function SoldRangeCard({
       extra={
         <Space wrap>
           <Select
+            aria-label="已售区间任务筛选"
             size="small" value={soldTaskId} style={{ width: 200 }}
             placeholder="选择品类"
             allowClear

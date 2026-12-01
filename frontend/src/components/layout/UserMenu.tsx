@@ -705,7 +705,8 @@ export default function UserMenu({ userInfo, onRefreshUserInfo }: UserMenuProps)
       {/* S6819：原生 button 替代 div[role="button"]，键盘 Enter/Space 由浏览器原生触发 onClick */}
       <button
         type="button"
-        aria-label="悬浮查看 Cookie 状态"
+        // T06806 axe[label-content-name-mismatch]：可见文本（头像字符+昵称）须被名称包含
+        aria-label={`悬浮查看 Cookie 状态，当前用户 ${displayName}`}
         onClick={() => setOpen((prev) => !prev)}
         style={{
           display: 'flex', alignItems: 'center', gap: 8,

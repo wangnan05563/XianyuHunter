@@ -85,7 +85,7 @@ const renderMenu = () =>
   )
 
 const openPanel = async (expectText: string = '登录态正常') => {
-  const trigger = screen.getByLabelText('悬浮查看 Cookie 状态')
+  const trigger = screen.getByLabelText(/悬浮查看 Cookie 状态/)
   // click 打开受控 Popover（onOpenChange 不一定被 jsdom hover 模拟触发），
   // 再点刷新按钮确定性触发 fetchHealth；withUserInfo 路径含 1.5s 延迟，需放宽超时
   fireEvent.click(trigger)

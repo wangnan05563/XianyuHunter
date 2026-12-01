@@ -94,6 +94,8 @@ export const sheetRegistry: SheetMeta[] = [
   { path: '/accounts', title: '账号与风控', icon: <SafetyCertificateOutlined />, component: lazyRetry(() => import('../../pages/AntiCrawl')) },
   { path: '/inbox', title: '行动中心', icon: <NotificationOutlined />, component: lazyRetry(() => import('../../pages/Inbox')) },
   { path: '/copilot', title: 'AI 副驾', icon: <RobotOutlined />, component: lazyRetry(() => import('../../pages/Chatbot')) },
+  // T06801 设备配对页（FR-33）：menu_registry 已有入口，本表补注册
+  { path: '/config/pairing', title: '设备配对', icon: <SafetyCertificateOutlined />, component: lazyRetry(() => import('../../pages/Config/DevicePairing')) },
 ]
 
 /**

@@ -18,7 +18,7 @@ const renderMenu = (userInfo: AuthMe) =>
 
 // 打开悬浮面板：面板走 antd Popover portal，受控 open + 动画，需等待挂载
 const openPanel = async () => {
-  const trigger = screen.getByLabelText('悬浮查看 Cookie 状态')
+  const trigger = screen.getByLabelText(/悬浮查看 Cookie 状态/)
   fireEvent.click(trigger)
   await waitFor(() => {
     expect(screen.getByLabelText('刷新用户信息与健康状态')).toBeTruthy()
