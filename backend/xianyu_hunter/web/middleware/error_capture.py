@@ -21,6 +21,8 @@ from typing import Any
 
 from loguru import logger
 
+from xianyu_hunter.modules.trust_text import log_safe, sanitize_pii
+
 # 敏感请求头：脱敏后才能入库，避免 token 落盘
 _SENSITIVE_HEADERS = {"authorization", "cookie", "xh_token", "set-cookie"}
 
@@ -159,6 +161,18 @@ def _resolve_error_container():
         return build_default_container(with_browser=False)
 
 
+def _sanitize_params(params: Any) -> Any:
+    """递归脱敏请求参数/上下文（FR-31：query 与后台 context 值可能带 PII）"""
+    if isinstance(params, dict):
+        return {k: ("***" if k.lower() in _SENSITIVE_HEADERS else _sanitize_params(v))
+                for k, v in params.items()}
+    if isinstance(params, list):
+        return [_sanitize_params(v) for v in params]
+    if isinstance(params, str):
+        return sanitize_pii(params)
+    return params
+
+
 def _request_fields_for_log(request_info: dict | None) -> dict[str, Any]:
     """构建 error_logs 的请求相关字段；无请求上下文（后台异常）时全为 None"""
     info = request_info or {}
@@ -167,7 +181,8 @@ def _request_fields_for_log(request_info: dict | None) -> dict[str, Any]:
     return {
         "request_method": info.get("method"),
         "request_path": info.get("path"),
-        "request_params": json.dumps(params, ensure_ascii=False) if params else None,
+        "request_params": (json.dumps(_sanitize_params(params), ensure_ascii=False)
+                           if params else None),
         "request_headers": json.dumps(headers, ensure_ascii=False) if headers else None,
         "client_ip": info.get("client_ip"),
         "user_agent": info.get("user_agent"),
@@ -195,6 +210,10 @@ def _save_error_log(
         container = _resolve_error_container()
 
         ts_str = timestamp.strftime("%Y-%m-%d %H:%M:%S")
+        # AI 上下文与入库字段共用同一份脱敏后的请求参数，避免两处口径不一致
+        if request_info and request_info.get("params") is not None:
+            request_info = {**request_info,
+                            "params": _sanitize_params(request_info["params"])}
         # 将 request_id 注入 request_info，使 AI 诊断上下文报告中可见
         if request_id and request_info is not None:
             request_info["request_id"] = request_id
@@ -264,11 +283,14 @@ def capture_request_error(request: Any, exc: Exception) -> int | None:
         pass
 
     server_env = _collect_server_env()
-    stack_trace = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    # FR-31：异常消息/堆栈可能回显用户 PII（手机号、凭据等），入库前先脱敏
+    stack_trace = sanitize_pii(
+        "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    )
 
     return _save_error_log(
         error_type=type(exc).__name__,
-        error_message=str(exc),
+        error_message=log_safe(str(exc)),
         stack_trace=stack_trace,
         request_info=request_info,
         server_env=server_env,
@@ -287,7 +309,10 @@ def capture_background_error(exc: Exception, context: dict | None = None) -> int
     """
     timestamp = datetime.now(timezone.utc).replace(tzinfo=None)
     server_env = _collect_server_env()
-    stack_trace = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    # FR-31：同 capture_request_error，后台异常入库前脱敏
+    stack_trace = sanitize_pii(
+        "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    )
 
     # 优先从 context 读取 request_id，兜底从 ContextVar 读取
     request_id = None
@@ -309,7 +334,7 @@ def capture_background_error(exc: Exception, context: dict | None = None) -> int
 
     return _save_error_log(
         error_type=type(exc).__name__,
-        error_message=str(exc),
+        error_message=log_safe(str(exc)),
         stack_trace=stack_trace,
         request_info=request_info,
         server_env=server_env,

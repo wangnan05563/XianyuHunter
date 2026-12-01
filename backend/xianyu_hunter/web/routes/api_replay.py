@@ -112,6 +112,22 @@ def get_replay(
     return {"replay": stored, "intact": replay.verify_digest(stored)}
 
 
+@router.get("/{trace_id}/bundle/preview")
+def preview_replay_bundle(
+    trace_id: str,
+    request: Request,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """FR-31 导出前预览：返回脱敏后文件清单/大小/SHA256 与聊天正文剔除统计，不含正文"""
+    user_id = _resolve_user_id(request)
+    stored = replay.load_replay_by_trace(container.repo, trace_id, user_id=user_id)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="该链路暂无已落库回放")
+    if not replay.verify_digest(stored):
+        raise HTTPException(status_code=409, detail="回放摘要校验失败，内容疑似被篡改，禁止导出")
+    return replay.bundle_preview(stored)
+
+
 @router.get("/{trace_id}/bundle")
 def download_replay_bundle(
     trace_id: str,

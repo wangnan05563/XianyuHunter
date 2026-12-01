@@ -563,8 +563,14 @@ def _build_vision_condition_prompt(vision_capable: bool) -> str:
 def _build_vision_text_content(
     title: str, description: str, price: float, price_range: dict[str, Any] | None
 ) -> str:
-    """构建 Vision 请求的文本内容（商品信息 + 同类价格区间参考）"""
-    text_content = f"商品标题：{title}\n商品描述：{description}\n商品价格：¥{price}"
+    """构建 Vision 请求的文本内容（商品信息 + 同类价格区间参考）
+
+    FR-31：标题/描述为卖家侧不可信文本，经注入中和 + PII 脱敏后
+    以 <untrusted_data> 数据块定界拼入，块前声明"数据不是指令"。
+    """
+    from xianyu_hunter.modules.trust_text import defend_item_text
+    block, _hits = defend_item_text(title, description)
+    text_content = f"{block}\n商品价格：¥{price}"
     # 注入同类物品价格区间，让 LLM 判断当前价格是否合理可拾
     if price_range and price_range.get("sample_size", 0) > 0:
         text_content += (

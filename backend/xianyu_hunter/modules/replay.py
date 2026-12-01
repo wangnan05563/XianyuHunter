@@ -82,6 +82,71 @@ def sanitize(obj: Any) -> Any:
     return obj
 
 
+# ============== FR-31 诊断包导出加固（T06799） ==============
+# 导出面比页面展示面更宽（zip 可离线扩散），因此默认脱敏必须更严：
+# 1) 字符串值过全站 PII/凭据/地址规则（sanitize 只做键名遮蔽+手机号）；
+# 2) 聊天正文（IM 消息内容）默认整体剔除——NFR-07 明确"不导出聊天正文"，
+#    仅保留事件骨架（时间/类型/stage），正文替换为占位符。
+_CHAT_STAGE_KEYS = {"stage", "type"}
+_CHAT_TYPE_PREFIXES = ("im.", "chat.", "message.", "notify.im")
+_CHAT_BODY_FIELDS = ("content", "body", "text", "message", "msg", "chat_log")
+_CHAT_OMIT_MARK = "***聊天正文未导出（NFR-07 默认脱敏）***"
+
+
+def sanitize_export(obj: Any) -> Any:
+    """导出级脱敏：键名遮蔽 + 值级 PII/凭据/地址全规则。"""
+    from xianyu_hunter.modules.trust_text import sanitize_pii
+    if isinstance(obj, dict):
+        return {
+            k: ("***" if _mask_key(k) else sanitize_export(v))
+            for k, v in obj.items()
+        }
+    if isinstance(obj, list):
+        return [sanitize_export(v) for v in obj]
+    if isinstance(obj, str):
+        return sanitize_pii(obj)
+    return obj
+
+
+def _is_chat_event(event: dict) -> bool:
+    etype = str(event.get("type") or "").casefold()
+    stage = str(event.get("stage") or "").casefold()
+    return (
+        etype.startswith(_CHAT_TYPE_PREFIXES)
+        or stage in ("im", "chat")
+        or "chat" in stage
+    )
+
+
+def strip_chat_bodies(replay: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    """剔除证据事件里的聊天正文（不改原对象），返回 (新 replay, 剔除条数)。"""
+    import copy
+    out = copy.deepcopy(replay)
+    omitted = 0
+    for event in ((out.get("evidence") or {}).get("events") or []):
+        if not isinstance(event, dict):
+            continue
+        targets = [event]
+        payload = event.get("payload")
+        if isinstance(payload, dict):
+            targets.append(payload)
+        hit = False
+        if _is_chat_event(event):
+            for t in targets:
+                for field in _CHAT_BODY_FIELDS:
+                    if isinstance(t.get(field), str) and t[field]:
+                        t[field] = _CHAT_OMIT_MARK
+                        hit = True
+        else:
+            for t in targets:
+                for field in _CHAT_BODY_FIELDS:
+                    if isinstance(t.get(field), str):
+                        t[field] = sanitize_export(t[field])
+        if hit:
+            omitted += 1
+    return out, omitted
+
+
 def canonical_json(payload: dict[str, Any]) -> str:
     return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
@@ -403,10 +468,44 @@ def render_markdown(replay: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def bundle_preview(replay: dict[str, Any]) -> dict[str, Any]:
+    """导出前预览（FR-31）：不落 zip，返回文件清单与脱敏统计供用户确认。"""
+    hardened, omitted = strip_chat_bodies(replay)
+    safe = sanitize_export(hardened)
+    files = {
+        "replay.json": json.dumps(safe, ensure_ascii=False, indent=2),
+        "replay.md": render_markdown(safe),
+    }
+    return {
+        "trace_id": replay.get("trace_id"),
+        "intact": verify_digest(replay),
+        "files": [
+            {
+                "name": name,
+                "size_bytes": len(content.encode("utf-8")),
+                "sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+            }
+            for name, content in files.items()
+        ],
+        "privacy": {
+            "chat_bodies_omitted": omitted,
+            "cookies_address_chat_exported": False,
+            "value_level_pii_masking": True,
+            "note": "导出包默认剔除聊天正文，值级脱敏覆盖凭据/手机号/邮箱/身份证/地址",
+        },
+    }
+
+
 def build_bundle(replay: dict[str, Any]) -> bytes:
-    """脱敏诊断包 zip：replay.json + replay.md + manifest.json（各文件 SHA256 + 回放摘要）"""
-    replay_json = json.dumps(replay, ensure_ascii=False, indent=2)
-    replay_md = render_markdown(replay)
+    """脱敏诊断包 zip：replay.json + replay.md + manifest.json（各文件 SHA256 + 回放摘要）
+
+    FR-31：导出前再过一遍值级脱敏（sanitize_export）并剔除聊天正文；
+    事件级 sanitize 在 load_replay 已做，这里叠加更严的导出面规则。
+    """
+    hardened, chat_omitted = strip_chat_bodies(replay)
+    replay_for_export = sanitize_export(hardened)
+    replay_json = json.dumps(replay_for_export, ensure_ascii=False, indent=2)
+    replay_md = render_markdown(replay_for_export)
     files = {
         "replay.json": replay_json,
         "replay.md": replay_md,
@@ -418,6 +517,10 @@ def build_bundle(replay: dict[str, Any]) -> bytes:
         "replay_digest": replay.get("digest"),
         "intact": verify_digest(replay),
         "packaged_at": now_iso(),
+        "privacy": {
+            "chat_bodies_omitted": chat_omitted,
+            "cookies_address_chat_exported": False,
+        },
         "files": {
             name: hashlib.sha256(content.encode("utf-8")).hexdigest()
             for name, content in files.items()

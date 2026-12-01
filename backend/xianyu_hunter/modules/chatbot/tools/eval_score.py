@@ -90,7 +90,10 @@ class GetEvalScoreTool(BaseTool):
             evaluation = self._repo.get_latest_evaluation(item_id)
             if evaluation:
                 # 同时带上 item 的基础信息（title/price）便于 LLM 引用
-                evaluation["item_title"] = item.get("title", "")
+                # FR-31：卖家标题是不可信文本，注入指令与 PII 先中和再入工具结果；
+                # 工具调用白名单由服务端 tool_registry 决定，标题内容无法扩权
+                from xianyu_hunter.modules.trust_text import neutralize
+                evaluation["item_title"] = neutralize(item.get("title", ""))[0]
                 evaluation["item_price"] = item.get("price")
                 evaluations.append(evaluation)
 
