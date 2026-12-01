@@ -38,7 +38,15 @@ from sqlalchemy import delete, select, text as sa_text
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from xianyu_hunter.container import Container
+from xianyu_hunter.domain.item import ItemDetail
 from xianyu_hunter.domain.order import OrderStatus
+from xianyu_hunter.domain.seller import SellerProfile
+from xianyu_hunter.modules.decision_explain import (
+    DISCLAIMER,
+    counterfactual,
+    explain_decision,
+)
+from xianyu_hunter.modules.evaluator import Evaluator, PriceRange
 from xianyu_hunter.infra.db_models import (
     EvaluationRow,
     OpportunityActionRow,
@@ -1616,3 +1624,127 @@ def delete_view(
     if result.rowcount == 0:
         raise HTTPException(status_code=404, detail="视图不存在")
     return {"deleted": True, "id": view_id}
+
+
+# ============== FR-29 决策解释与反事实推导（T06797） ==============
+
+_SELLER_PROFILE_KEYS = (
+    "id", "nick", "credit_score", "register_days", "on_sale_count",
+    "sold_count", "top_category", "top_category_ratio", "post_count_30d",
+    "bad_review_count", "in_blacklist",
+)
+
+
+class CounterfactualRequest(BaseModel):
+    """反事实假设：只接受可验证的结构化字段，不接受自由文本市场判断。"""
+    price: float | None = Field(default=None, gt=0, le=10_000_000)
+    seller_on_sale_count: int | None = Field(default=None, ge=0, le=100_000)
+
+
+def _rebuild_eval_inputs(container: Container, item: dict[str, Any]):
+    """从机会行 + 卖家画像重建 Evaluator 输入（当前数据快照）。"""
+    detail = ItemDetail(
+        id=str(item.get("item_id") or ""),
+        title=str(item.get("title") or ""),
+        price=float(item.get("price") or 0.0),
+        region=str(item.get("region") or ""),
+        seller_id=str(item.get("seller_id") or ""),
+        want_cnt=int(item.get("want_cnt") or 0),
+        view_cnt=int(item.get("view_cnt") or 0),
+        description=str(item.get("description") or ""),
+    )
+    seller = None
+    raw_seller = container.repo.get_seller(detail.seller_id) if detail.seller_id else None
+    if raw_seller:
+        kwargs = {k: raw_seller[k] for k in _SELLER_PROFILE_KEYS if k in raw_seller}
+        kwargs.setdefault("id", detail.seller_id)
+        seller = SellerProfile(**kwargs)
+    price_range = None
+    if item.get("max_price") is not None:
+        price_range = PriceRange(max_price=float(item["max_price"]))
+    return detail, seller, price_range
+
+
+@router.get("/{item_id}/explain")
+def explain_opportunity_decision(
+    item_id: str,
+    request: Request,
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """解释"为什么推荐/为什么不推荐"：结论与因子均追溯到评估保存值。"""
+    user_id = _resolve_user_id(request)
+    with container.repo.engine.connect() as conn:
+        row = conn.execute(sa_text(_DETAIL_SQL), {
+            "uid": user_id, "item_id": item_id, **_ACTIVE_ORDER_PARAMS,
+        }).mappings().first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="机会不存在或尚未完成评估")
+    item = dict(row)
+    dimension_scores = item.get("dimension_scores") or {}
+    if isinstance(dimension_scores, str):
+        try:
+            dimension_scores = json.loads(dimension_scores)
+        except json.JSONDecodeError:
+            dimension_scores = {}
+    reject_reasons = item.get("reject_reasons") or []
+    if isinstance(reject_reasons, str):
+        try:
+            reject_reasons = json.loads(reject_reasons)
+        except json.JSONDecodeError:
+            reject_reasons = [reject_reasons]
+    from xianyu_hunter.infra.yaml_config import get_config
+    cfg = get_config().eval
+    weights = {
+        "professional": cfg.weights.professional,
+        "credit": cfg.weights.credit,
+        "dispute": cfg.weights.dispute,
+        "price": cfg.weights.price,
+    }
+    explanation = explain_decision(
+        saved_score=int(item.get("score") or 0),
+        saved_risk_level=str(item.get("risk_level") or "unknown"),
+        dimension_scores=dimension_scores,
+        reject_reasons=[str(r) for r in reject_reasons],
+        weights=weights,
+        price=float(item.get("price") or 0.0),
+        target_max_price=float(item["max_price"]) if item.get("max_price") is not None else None,
+    )
+    return {
+        "item_id": item_id,
+        "explanation": explanation,
+        "counterfactual_guide": {
+            "supported_fields": ["price", "seller_on_sale_count"],
+            "usage": "POST /api/opportunities/{item_id}/counterfactual "
+                     '{"price": 800} 或 {"seller_on_sale_count": 5}',
+            "disclaimer": DISCLAIMER,
+        },
+    }
+
+
+@router.post("/{item_id}/counterfactual")
+def counterfactual_opportunity(
+    item_id: str,
+    request: Request,
+    payload: CounterfactualRequest = Body(...),
+    container: Container = Depends(get_container),
+) -> dict[str, Any]:
+    """反事实推导：如果价格降到 X / 卖家在售降到 Y，评分与门槛会怎么变。"""
+    user_id = _resolve_user_id(request)
+    with container.repo.engine.connect() as conn:
+        row = conn.execute(sa_text(_DETAIL_SQL), {
+            "uid": user_id, "item_id": item_id, **_ACTIVE_ORDER_PARAMS,
+        }).mappings().first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="机会不存在或尚未完成评估")
+    item = dict(row)
+    what_if = {k: v for k, v in payload.model_dump().items() if v is not None}
+    if not what_if:
+        raise HTTPException(status_code=400, detail="至少给出一个反事实字段：price / seller_on_sale_count")
+    detail, seller, price_range = _rebuild_eval_inputs(container, item)
+    result = counterfactual(
+        Evaluator(), detail, seller, what_if,
+        price_range=price_range,
+        saved_score=int(item.get("score") or 0),
+        saved_risk_level=str(item.get("risk_level") or "unknown"),
+    )
+    return {"item_id": item_id, **result}
