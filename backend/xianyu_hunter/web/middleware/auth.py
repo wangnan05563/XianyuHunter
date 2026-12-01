@@ -32,6 +32,7 @@ PUBLIC_PREFIXES = (
     "/api/auth/verify-session",  # 会话有效性验证
     "/api/auth/import-from-browser",  # 从系统浏览器导入 Cookie（未登录时也需要调用）
     "/api/auth/browser-login",   # Playwright 浏览器登录（推荐方式）
+    "/api/v3/pairing/consume",   # FR-33 配对码兑换（移动端尚未持有任何凭据；服务层强制私网 Host + 一次性码）
     "/api/events/stream",        # Dashboard SSE（未登录时返回空事件流）
     "/api/logs/stream",          # 日志 SSE 实时流（未登录时返回空流）
     "/api/notifications",        # 通知相关（无尾部斜杠，匹配 /api/notifications 和 /api/notifications/...）
@@ -82,6 +83,19 @@ class BearerAuthMiddleware(BaseHTTPMiddleware):
                 return user_id
         return None
 
+    def _verify_device_token(self, candidate_tokens: list[str], logger):
+        """FR-33 配对设备令牌校验，返回设备信息 dict 或 None"""
+        from xianyu_hunter.web.services.pairing import get_pairing_service
+        for req_token in candidate_tokens:
+            try:
+                info = get_pairing_service().verify_token(req_token)
+            except Exception as e:
+                logger.warning(f"[Auth] 配对设备令牌校验异常，降级尝试下一个 token: {e}")
+                info = None
+            if info:
+                return info
+        return None
+
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
         # 域名模式归一化：前端以 /xianyu/ 子路径部署，API 经 /xianyu/api/ 透传后端。
@@ -127,6 +141,13 @@ class BearerAuthMiddleware(BaseHTTPMiddleware):
         user_id = self._verify_session_token(candidate_tokens, logger)
         if user_id:
             request.state.user_id = user_id
+            return await call_next(request)
+
+        # 路径 2.5：FR-33 配对设备令牌（移动端 PWA）
+        device = self._verify_device_token(candidate_tokens, logger)
+        if device:
+            request.state.user_id = device["user_id"]
+            request.state.paired_device = device["device_name"]
             return await call_next(request)
 
         # 路径 3：校验失败

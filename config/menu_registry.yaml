@@ -157,6 +157,13 @@ menus:
     sort_order: 107
     default_visible: true
     category: config
+  - key: device_pairing
+    label: 设备配对
+    icon: TabletOutlined
+    path: /config/pairing
+    sort_order: 108
+    default_visible: true
+    category: config
 
   # ========== 系统维护（maintenance）：清理与维护工具 ==========
   - key: maintenance

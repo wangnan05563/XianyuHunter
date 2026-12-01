@@ -897,6 +897,49 @@ class UserSessionRow(Base):
     )
 
 
+class PairingCodeRow(Base):
+    """配对码表（FR-33 T06801）：桌面端生成的一次性短时配对码
+
+    与 user_sessions 同口径：库内只存 sha256 哈希；用过即标 used_at（一次性）；
+    超过 expires_at 即失效，服务层顺带清理陈旧行。
+    """
+    __tablename__ = "pairing_codes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    code_hash: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    user_id: Mapped[str] = mapped_column(String, nullable=False)
+    issued_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (
+        Index("idx_pairing_codes_expires", "expires_at"),
+    )
+
+
+class PairedDeviceRow(Base):
+    """已配对设备表（FR-33 T06801）：移动端兑换配对码后获得的设备令牌
+
+    撤销 = is_active=0 + revoked_at，配合服务层缓存即时失效，
+    撤销后该 token 的后续请求立即 401（与 session 撤销同一把锁的口径）。
+    """
+    __tablename__ = "paired_devices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String, nullable=False)
+    device_name: Mapped[str] = mapped_column(String, default="")
+    platform: Mapped[str] = mapped_column(String, default="")
+    token_hash: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    issued_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    is_active: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (
+        Index("idx_paired_devices_user_active", "user_id", "is_active"),
+    )
+
+
 class UserCookieRow(Base):
     """用户级 Cookie 存储：替代全局 Cookies 表，新增 user_id 维度"""
     __tablename__ = "user_cookies"

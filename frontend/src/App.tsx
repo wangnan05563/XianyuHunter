@@ -26,6 +26,8 @@ const ErrorLogs = lazyRetry(() => import('./pages/Logs/ErrorLogs'))
 const PriceStrategy = lazyRetry(() => import('./pages/Config/PriceStrategy'))
 const EvalRules = lazyRetry(() => import('./pages/Config/EvalRules'))
 const NotifierChannels = lazyRetry(() => import('./pages/Config/NotifierChannels'))
+// FR-33 设备配对（T06801）：桌面生成一次性配对码 + 已配对设备管理
+const DevicePairing = lazyRetry(() => import('./pages/Config/DevicePairing'))
 const VersionManager = lazyRetry(() => import('./pages/Config/VersionManager'))
 const AIConfig = lazyRetry(() => import('./pages/Config/AIConfig'))
 const Maintenance = lazyRetry(() => import('./pages/Maintenance/Cleanup'))
@@ -127,6 +129,7 @@ export default function App() {
             <Route path="config/price" element={<LazyRoute><PriceStrategy /></LazyRoute>} />
             <Route path="config/eval" element={<LazyRoute><EvalRules /></LazyRoute>} />
             <Route path="config/notifier" element={<LazyRoute><NotifierChannels /></LazyRoute>} />
+            <Route path="config/pairing" element={<LazyRoute><DevicePairing /></LazyRoute>} />
             <Route path="config/version" element={<LazyRoute><VersionManager /></LazyRoute>} />
             <Route path="config/ai" element={<LazyRoute><AIConfig /></LazyRoute>} />
             <Route path="config/search" element={<LazyRoute><SearchConfig /></LazyRoute>} />

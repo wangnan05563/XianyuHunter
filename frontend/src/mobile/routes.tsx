@@ -42,6 +42,8 @@ const MobileLogin = lazyRetry(() => import('./pages/Login'))
 const MobileOpportunities = lazyRetry(() => import('./pages/Opportunities'))
 const MobileInbox = lazyRetry(() => import('./pages/Inbox'))
 const MobileAccounts = lazyRetry(() => import('./pages/Accounts'))
+// FR-33（T06801）：移动端配对页（扫码深链 /m/pair?code= 直达）
+const MobilePair = lazyRetry(() => import('./pages/Pair'))
 
 function MobilePageLoading() {
   return (
@@ -64,6 +66,8 @@ export default function MobileRoutes() {
     <Routes>
       {/* 登录页不套 MobileLayout：未登录时底部 TabBar 没有可用页面 */}
       <Route path="login" element={<MobileRoute><MobileLogin /></MobileRoute>} />
+      {/* 配对页同样不套 MobileLayout：拿到设备令牌前 TabBar 无可用页面 */}
+      <Route path="pair" element={<MobileRoute><MobilePair /></MobileRoute>} />
       {/* descendant Routes 看到的 pathname 是去掉父路由 /m 前缀后的剩余路径
           例如 URL /m/tasks → descendant pathname = "/tasks"
           所以根路由用 path="/" 匹配剩余路径，子路由用相对路径 tasks/orders 等 */}

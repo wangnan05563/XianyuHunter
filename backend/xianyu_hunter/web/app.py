@@ -32,6 +32,7 @@ from xianyu_hunter.web.routes import (
     api_proxy_pool,  # proxy-pool：FR-18 代理健康池与限速控制（T06795）
     api_copilot,  # copilot：FR-28 AI 副驾只读问答链路（T06796）
     api_proposals,  # proposals：FR-30 AI 提案生成与一次性确认（T06798）
+    api_pairing,  # pairing：FR-33 桌面/移动端设备配对（T06801）
     api_ai,
     api_anticrawl,
     api_audit,  # action-audit：动作卡审计回放（FR-23）
@@ -613,6 +614,7 @@ def create_app() -> FastAPI:
         (api_proxy_pool, "router"),           # proxy-pool：FR-18 代理健康池与限速控制（T06795）
         (api_copilot, "router"),              # copilot：FR-28 AI 副驾只读问答链路（T06796）
         (api_proposals, "router"),            # proposals：FR-30 AI 提案与确认（T06798）
+        (api_pairing, "router"),              # pairing：FR-33 设备配对与撤销（T06801）
         (api_items, "router"),               # items：商品数据
         (api_price_intelligence, "router"),  # price-intelligence：价格走势聚合（FR-06）
         (api_ai, "router"),                  # ai：自然语言建任务
