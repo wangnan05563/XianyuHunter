@@ -1,0 +1,37 @@
+{
+  "seed_seconds": 3.1,
+  "items": 1000,
+  "price_rows": 2000,
+  "stats": {
+    "cold_start_ms": 246.7,
+    "p50_ms": 7.6,
+    "p95_ms": 10.0,
+    "max_ms": 13.0
+  },
+  "_opp_total": 200,
+  "opportunities": {
+    "cold_start_ms": 90.2,
+    "p50_ms": 76.1,
+    "p95_ms": 99.2,
+    "max_ms": 131.3
+  },
+  "price_chart_90d": {
+    "cold_start_ms": 76.4,
+    "p50_ms": 74.7,
+    "p95_ms": 149.8,
+    "max_ms": 291.8
+  },
+  "soak_proxy": {
+    "seconds": 12,
+    "requests": 204,
+    "peak_rss_mb": 168.2,
+    "peak_cpu_pct": 205.9,
+    "samples": 23
+  },
+  "checks": {
+    "NFR-01 stats P95<=1200ms": true,
+    "NFR-01 opportunities P95<=500ms": true,
+    "NFR-01 price chart P95<=200ms": true,
+    "NFR-02 proxy peak RSS < 2048MB": true
+  }
+}
