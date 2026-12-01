@@ -1,0 +1,51 @@
+{
+ "routes": {
+  "/": {
+   "hasAntLayout": true,
+   "hasErrorBoundary": false,
+   "textLen": 539
+  },
+  "/login": {
+   "hasAntLayout": true,
+   "hasErrorBoundary": false,
+   "textLen": 145
+  },
+  "/tasks": {
+   "hasAntLayout": true,
+   "hasErrorBoundary": false,
+   "textLen": 325
+  },
+  "/items": {
+   "hasAntLayout": true,
+   "hasErrorBoundary": false,
+   "textLen": 245
+  },
+  "/config/notifier": {
+   "hasAntLayout": true,
+   "hasErrorBoundary": false,
+   "textLen": 277
+  },
+  "/m/opportunities": {
+   "hasAntLayout": true,
+   "hasErrorBoundary": false,
+   "textLen": 79
+  }
+ },
+ "external_requests": [],
+ "console_errors": {
+  "/": [
+   "EventSource's response has a MIME type (\"application/json\") that is not \"text/event-stream\". Abortin"
+  ],
+  "/login": [],
+  "/tasks": [],
+  "/items": [],
+  "/config/notifier": [],
+  "/m/opportunities": []
+ },
+ "verdict": {
+  "external_request_count": 0,
+  "external": [],
+  "render_fail_routes": [],
+  "pass": true
+ }
+}
