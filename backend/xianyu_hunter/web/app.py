@@ -28,6 +28,7 @@ from xianyu_hunter.web.routes import (
     api_about,  # 关于菜单：版本信息 + 检查更新
     api_accounts,  # 多账号管理：列表/切换/退出/会话事件（/api/auth/accounts）
     api_diagnostics,  # diagnostics：FR-16 统一诊断与自愈编排（T06793）
+    api_circuit,  # circuit：FR-17 熔断控制台与解除流程（T06794）
     api_ai,
     api_anticrawl,
     api_audit,  # action-audit：动作卡审计回放（FR-23）
@@ -605,6 +606,7 @@ def create_app() -> FastAPI:
         (api_replay, "router"),               # replay：FR-13 执行回放与异常恢复入口（T06791）
         (api_diagnostics, "router"),          # diagnostics：FR-16 统一诊断与自愈（T06793）
         (api_risk, "router"),                 # risk：全局三通道暂停（FR-05）
+        (api_circuit, "router"),              # circuit：FR-17 熔断控制台与解除流程（T06794）
         (api_items, "router"),               # items：商品数据
         (api_price_intelligence, "router"),  # price-intelligence：价格走势聚合（FR-06）
         (api_ai, "router"),                  # ai：自然语言建任务

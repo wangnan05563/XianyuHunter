@@ -329,11 +329,22 @@ class AntiDetect:
 
         两次 throttle 调用之间至少间隔 1/QPS 秒。
         使用 asyncio.Lock 保证串行。
+
+        FR-17 熔断解除后进入降速期（0.3→1.0 线性回升）：
+        interval 除以 rate_factor（<1 即拉长间隔），到 1.0 自动恢复全速。
+        读取失败按全速处理，不影响主链路。
         """
         async with self._qps_lock:
             now = time.monotonic()
             elapsed = now - self._last_action_at
             interval = 1.0 / self.config.qps
+            try:
+                from xianyu_hunter.modules.circuit_console import current_rate_factor
+                factor = current_rate_factor()
+                if 0.0 < factor < 1.0:
+                    interval = interval / factor
+            except Exception:  # noqa: BLE001 - 熔断模块未就绪时不阻断 throttle
+                pass
             if elapsed < interval:
                 sleep_for = interval - elapsed + random.uniform(0, 0.3)
                 await asyncio.sleep(sleep_for)

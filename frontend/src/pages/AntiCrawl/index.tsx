@@ -36,6 +36,7 @@ import { anticrawlApi } from '../../api'
 import { formatDuration } from '../../utils/timeFormat'
 import { usePersistentState } from '../../hooks/usePersistentState'
 import GlobalPausePanel from './GlobalPausePanel'
+import CircuitConsole from './CircuitConsole'
 import type {
   StrategyEvaluation,
   SessionStatus,
@@ -880,6 +881,9 @@ export default function AntiCrawl() {
 
       {/* FR-05：全局暂停开关与三通道状态，账号与风控页是恢复入口 */}
       <GlobalPausePanel />
+
+      {/* FR-17：熔断控制台——聚合五类熔断源、解除需原因+二次确认、恢复后降速期 */}
+      <CircuitConsole />
 
       <Space style={{ marginBottom: 16 }}>
         <TipButton
