@@ -242,6 +242,61 @@ export interface OpportunityQueueParams {
   offset?: number
 }
 
+// FR-29（T06879）决策解释与反事实：结论全部来自后端，前端不做任何自算
+export interface ExplainFactor {
+  dimension: string
+  label: string
+  score: number | null
+  weight: number
+  contribution: number | null
+  reasons: string[]
+}
+
+export interface OpportunityExplanation {
+  verdict: 'recommended' | 'not_recommended' | string
+  headline: string
+  score: number
+  risk_level: string
+  data_quality: string | null
+  factors: ExplainFactor[]
+  why: string[]
+  reject_reasons: string[]
+  price_context: string | null
+  traceable: boolean
+}
+
+export interface OpportunityExplainResponse {
+  item_id: string
+  explanation: OpportunityExplanation
+  counterfactual_guide: {
+    supported_fields: string[]
+    usage: string
+    disclaimer: string
+  }
+}
+
+export interface CounterfactualSnapshot {
+  score: number
+  risk_level: string
+  is_passed: boolean
+  should_auto_buy: boolean
+}
+
+export interface CounterfactualResult {
+  item_id: string
+  accepted: boolean
+  error?: string
+  supported_fields?: string[]
+  applied?: Array<{ field: string; label: string; from: number | null; to: number }>
+  before?: CounterfactualSnapshot
+  after?: CounterfactualSnapshot
+  score_delta?: number
+  verdict_change?: boolean
+  changed_dimensions?: Record<string, { label: string; before: number | null; after: number | null }>
+  data_drift_note?: string | null
+  disclaimer?: string
+}
+
 export const opportunityApi = {
   list: (params?: OpportunityQueueParams) =>
     client.get<OpportunityQueue>('/api/opportunities', {
@@ -290,5 +345,19 @@ export const opportunityApi = {
   deleteView: (viewId: string) =>
     client.delete<{ deleted: boolean; id: string }>(
       `/api/opportunities/views/${encodeURIComponent(viewId)}`,
+    ).then((r) => r.data),
+
+  explain: (itemId: string) =>
+    client.get<OpportunityExplainResponse>(
+      `/api/opportunities/${encodeURIComponent(itemId)}/explain`,
+    ).then((r) => r.data),
+
+  counterfactual: (
+    itemId: string,
+    whatIf: { price?: number; seller_on_sale_count?: number },
+  ) =>
+    client.post<CounterfactualResult>(
+      `/api/opportunities/${encodeURIComponent(itemId)}/counterfactual`,
+      whatIf,
     ).then((r) => r.data),
 }

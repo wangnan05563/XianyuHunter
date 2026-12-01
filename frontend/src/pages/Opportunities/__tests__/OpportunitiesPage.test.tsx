@@ -15,6 +15,8 @@ vi.mock('../../../api/opportunity', () => ({
     detail: vi.fn(),
     saveView: vi.fn(),
     deleteView: vi.fn(),
+    explain: vi.fn(),
+    counterfactual: vi.fn(),
   },
 }))
 
@@ -183,6 +185,16 @@ describe('机会中心（T06774-T06775）', () => {
     vi.mocked(opportunityApi.saveView).mockReset()
     vi.mocked(opportunityApi.deleteView).mockReset()
     vi.mocked(opportunityApi.detail).mockReset().mockResolvedValue(DETAIL as never)
+    vi.mocked(opportunityApi.explain).mockReset().mockResolvedValue({
+      item_id: 'i1',
+      explanation: {
+        verdict: 'recommended', headline: '综合评分 82（low），达到推荐线', score: 82,
+        risk_level: 'low', data_quality: null, factors: [], why: [], reject_reasons: [],
+        price_context: null, traceable: true,
+      },
+      counterfactual_guide: { supported_fields: ['price', 'seller_on_sale_count'], usage: '', disclaimer: '免责声明' },
+    } as never)
+    vi.mocked(opportunityApi.counterfactual).mockReset()
     vi.mocked(taskApi.options).mockReset().mockResolvedValue({ items: [{ id: 't1', name: 'Mac 采集', keyword: 'mac' }], count: 1 })
   })
 

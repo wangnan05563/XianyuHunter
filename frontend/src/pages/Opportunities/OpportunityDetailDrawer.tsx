@@ -8,6 +8,7 @@ import {
 } from '../../api/opportunity'
 import { DsButton, DsChart, DsEmptyState, DsStatus } from '../../design-system'
 import RehearsalPanel from '../../components/rehearsal/RehearsalPanel'
+import DecisionExplainPanel from './DecisionExplainPanel'
 
 const STATUS_TONE: Record<OpportunityStatus, 'neutral' | 'success' | 'warning' | 'danger' | 'info'> = {
   pending: 'warning',
@@ -137,6 +138,9 @@ export default function OpportunityDetailDrawer({
           </header>
 
           <RehearsalPanel itemId={detail.item_id} />
+
+          {/* FR-29（T06879）：决策解释因子卡 + what-if 反事实，结论均来自后端 */}
+          <DecisionExplainPanel itemId={detail.item_id} />
 
           <dl className="opp-detail-metrics">
             <div><dt>当前价</dt><dd>{money(detail.price)}</dd></div>

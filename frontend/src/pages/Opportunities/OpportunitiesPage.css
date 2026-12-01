@@ -741,7 +741,74 @@
   white-space: pre-wrap;
 }
 
+/* FR-29（T06879）决策解释与 what-if 面板 */
+.opp-explain-verdict {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.opp-explain-verdict--recommended {
+  color: var(--ds-success, #2e7d32);
+}
+
+.opp-explain-verdict--not_recommended {
+  color: var(--ds-danger, #c62828);
+}
+
+.opp-explain-cf {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid var(--ds-border, #e8e0d8);
+  border-radius: 10px;
+  background: var(--ds-surface-2, #faf7f3);
+}
+
+.opp-explain-cf h5 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--ds-text-1, #3d362e);
+}
+
+.opp-explain-cf__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.opp-explain-cf__form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ds-text-2, #6b645c);
+}
+
+.opp-explain-cf__result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.opp-explain-cf__snap {
+  font-weight: 600;
+  color: var(--ds-text-1, #3d362e);
+}
+
+.opp-explain-cf__delta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ds-text-1, #3d362e);
+}
+
 @media (max-width: 720px) {
+  .opp-explain-cf__form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
   .opp-detail-metrics,
   .opp-detail-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
