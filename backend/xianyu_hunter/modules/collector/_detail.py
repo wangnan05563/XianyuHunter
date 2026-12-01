@@ -862,7 +862,16 @@ class DetailMixin:
         await self._enforce_domain_limit(url)
         logger.debug(f"详情: {url}")
         _t0 = time.perf_counter()
-        response = await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+
+        # FR-18（T06876）浏览器代理接线：条目级请求粘用当前出口（不重启 context），
+        # 代理失败 report(False) 后换代理重试（MAX_ACQUIRE_PER_REQUEST 封顶）。
+        # 重试轮 switch_proxy 会重启 context，旧 page 必死——_do_goto 内就地自愈。
+        async def _do_goto():
+            nonlocal page
+            page = await self._revive_page_if_dead(page)
+            return await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+
+        response = await self.nav_with_proxy_retry(_do_goto, sticky_first=True)
         _t_goto = time.perf_counter() - _t0
         logger.debug(f"详情页 {item_id} page.goto 耗时 {_t_goto:.2f}s")
 
@@ -1052,7 +1061,14 @@ class DetailMixin:
             # FR-18：卖家域每域 QPS 服务端强制（T06868）
             await self._enforce_domain_limit(url)
             logger.debug(f"卖家主页: {url}")
-            await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+
+            # FR-18（T06876）浏览器代理接线：同 detail，粘用当前出口、失败换代理重试
+            async def _do_goto():
+                nonlocal page
+                page = await self._revive_page_if_dead(page)
+                return await page.goto(url, wait_until="domcontentloaded", timeout=30000)
+
+            await self.nav_with_proxy_retry(_do_goto, sticky_first=True)
             await asyncio.sleep(2)  # 等待懒加载
 
             # 各字段独立提取，互不影响

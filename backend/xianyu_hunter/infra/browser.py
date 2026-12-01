@@ -36,6 +36,33 @@ _EDGE_PATHS = [
 _CDP_PORT = 9222
 
 
+def parse_proxy_url(url: str) -> dict[str, str] | None:
+    """把 ProxyRow.url（http://user:pass@host:port）解析为 Playwright proxy dict（T06876）。
+
+    - 无 userinfo：{"server": "http://host:port"}
+    - 有 userinfo：server 剥掉凭据，另附 username/password（Playwright 的 server 字段
+      不接受 userinfo，凭据必须拆分传入）
+    - scheme 缺失或无 host 时返回 None（调用方按直连处理）
+    """
+    from urllib.parse import unquote, urlsplit
+    raw = (url or "").strip()
+    if not raw:
+        return None
+    if "://" not in raw:
+        raw = "http://" + raw
+    parts = urlsplit(raw)
+    if not parts.hostname:
+        return None
+    scheme = parts.scheme if parts.scheme in ("http", "https", "socks4", "socks5") else "http"
+    server = f"{scheme}://{parts.hostname}" + (f":{parts.port}" if parts.port else "")
+    out: dict[str, str] = {"server": server}
+    if parts.username:
+        out["username"] = unquote(parts.username)
+        if parts.password:
+            out["password"] = unquote(parts.password)
+    return out
+
+
 def is_expired_cookie(cookie: dict, now: float | None = None) -> bool:
     """判断单条 Cookie 是否已过期（session cookie 永不过期）
 
@@ -95,6 +122,12 @@ class BrowserManager:
         #   未运行时 ERR_PROXY_CONNECTION_FAILED（闲鱼国内站点无需代理）
         # - 非空：通过 --proxy-server=<url> 显式指定代理（海外部署场景）
         self.proxy_server = (proxy_server or "").strip()
+        # FR-18（T06876）：代理池轮换的运行时代理。proxy_pool 协议 pick 到的
+        # ProxyRow.url 经 parse_proxy_url 转成 Playwright proxy dict，仅在 launch 模式
+        # 生效（CDP 模式复用外部浏览器进程，无法 per-context 换代理）。
+        # 空串=显式直连；None=从未接线（沿用静态 proxy_server 配置）
+        self._runtime_proxy_url: str | None = None
+        self._runtime_proxy: dict[str, str] | None = None
         self._cdp_process: sp.Popen | None = None  # 跟踪 CDP 启动的 Edge 进程
         # 外部组件（如 BatchRefreshScheduler）正在使用的 page 集合
         # close_all_pages 跳过这些 page，避免误关并发任务正在用的页面
@@ -251,7 +284,18 @@ class BrowserManager:
         ]
         # 代理参数：必须显式指定，否则 Chromium 默认读取系统代理
         # 当系统代理软件（Clash/V2Ray）未运行时会触发 ERR_PROXY_CONNECTION_FAILED
-        if self.proxy_server:
+        # FR-18（T06876）优先：代理池运行时代理经 Playwright proxy= 生效
+        # （server 含 host:port，凭据拆分由 Playwright 处理 NTLM/Basic 认证），
+        # 此时不能再追加 --no-proxy-server，否则与 proxy 配置互斥。
+        proxy_kwargs: dict[str, str] | None = None
+        if self._runtime_proxy_url is not None:
+            if self._runtime_proxy:
+                proxy_kwargs = self._runtime_proxy
+                logger.info("浏览器使用代理池轮换代理: {}", self._proxy_label())
+            else:
+                launch_args.append("--no-proxy-server")
+                logger.info("浏览器已切回直连（代理池降级）")
+        elif self.proxy_server:
             launch_args.append(f"--proxy-server={self.proxy_server}")
             logger.info("浏览器使用代理: {}", self.proxy_server)
         else:
@@ -308,6 +352,7 @@ class BrowserManager:
             locale="zh-CN",
             timezone_id="Asia/Shanghai",
             args=launch_args,
+            **({"proxy": proxy_kwargs} if proxy_kwargs else {}),
             **kernel.launch_kwargs(),
         )
 
@@ -565,6 +610,52 @@ class BrowserManager:
                     pass
         if cleaned:
             logger.info("Removed {} stale lock files from {}", cleaned, self.user_data_dir)
+
+    async def apply_proxy(self, proxy_url: str | None) -> bool:
+        """FR-18（T06876）：把代理池选中的代理接到浏览器出口，必要时重启 context。
+
+        Args:
+            proxy_url: ProxyRow.url（http://user:pass@host:port）；空串/None=直连。
+
+        Returns:
+            True 表示 context 真的换了出口（调用方需重注入 Cookie / 重置 page）；
+            False 表示与当前出口一致，无操作。
+
+        代价说明：launch_persistent_context 的 proxy 是 context 级，换代理必须
+        close+start 重建（约 3~5s）。CDP 模式无 context 控制权，仅记录不重启。
+        """
+        target = (proxy_url or "").strip()
+        if self._runtime_proxy_url == target:
+            return False
+        async with self._restart_lock:
+            # double-check：等锁期间其他调用方可能已切到同一目标
+            if self._runtime_proxy_url == target:
+                return False
+            self._runtime_proxy_url = target
+            self._runtime_proxy = parse_proxy_url(target) if target else None
+            if self.use_cdp:
+                logger.warning("FR-18: CDP 模式不支持运行时换代理，代理接线跳过")
+                return False
+            if self._browser is None:
+                # 未启动：下次 start() 自然带上目标代理，不算重启
+                return True
+            logger.info("FR-18: 浏览器代理切换 {} -> {}，重启 context",
+                        self._proxy_label(), target or "direct")
+            try:
+                await self.close()
+            except Exception as e:
+                logger.warning("apply_proxy: close 失败（继续启动新实例）: {}", e)
+            await self.start()
+            return True
+
+    def _proxy_label(self) -> str:
+        """代理出口的脱敏标签：只保留 scheme://host，绝不落日志凭据（NFR-08）"""
+        cur = self._runtime_proxy_url or self.proxy_server
+        if not cur:
+            return "direct"
+        from urllib.parse import urlsplit
+        p = urlsplit(cur if "://" in cur else "http://" + cur)
+        return f"{p.scheme}://{p.hostname}" + (f":{p.port}" if p.port else "")
 
     async def is_alive(self) -> bool:
         """检查浏览器是否还活着

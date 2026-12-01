@@ -718,6 +718,8 @@ class SearchMixin:
             await self.ad.throttle()
             # FR-18：goofish 域每域 QPS 服务端强制（T06868）
             await self._enforce_domain_limit(url)
+            # FR-18（T06876）：真实浏览器代理接线——本请求 begin + pick + 出口切换
+            await self.begin_and_apply_proxy()
 
             # 始终检查 token 有效性（由 45 分钟缓存决定是否真正刷新）
             # 之前 fast 模式完全跳过，导致 token 过期后 RGV587 频繁触发
@@ -754,6 +756,8 @@ class SearchMixin:
 
             elapsed = time.monotonic() - search_start
             logger.info("搜索完成: 共 {} 个商品, 耗时 {:.1f}s, 方式={}", len(items), elapsed, search_via)
+            # FR-18（T06876）：本轮出口代理成败归口——取到结果即视为代理链路可用
+            self.report_active_proxy(True)
         except Exception as e:
             elapsed = time.monotonic() - search_start
             self._last_search_error = str(e)
@@ -762,6 +766,9 @@ class SearchMixin:
             # 会被误判为系统级故障，实际上重试即可恢复
             err_msg = str(e)
             if any(kw in err_msg for kw in _SEARCH_NETWORK_TRANSIENT_KEYWORDS):
+                # FR-18（T06876）：代理故障特征（含 ERR_TUNNEL_CONNECTION_FAILED）
+                # 计入失败阶梯，下一请求 pick 自动避开
+                self.report_active_proxy(False)
                 logger.warning(
                     "搜索失败 {}（网络瞬时故障）: {}, 耗时 {:.1f}s",
                     keyword, e, elapsed,

@@ -550,7 +550,7 @@ def build_default_container(
     # PRICE_DROPPED 事件到 8 渠道通知（PRD FR-F1-3），无 bus 则只有事件时间线
     dedup = ItemDedup(repo=repo, bus=bus)
     # FR-18（T06868）：collector 注入代理池（复用 repo.engine，避免二次 create_engine）。
-    # 浏览器代理接线尚未落地，pick_proxy 现阶段提供降级协议与重试封顶语义。
+    # T06876 起浏览器代理接线已落地：搜索每请求轮换、条目级粘用出口（见 collector _base）。
     if collector is not None and getattr(collector, "proxy_pool", None) is None:
         try:
             from xianyu_hunter.modules.proxy_pool import ProxyPool

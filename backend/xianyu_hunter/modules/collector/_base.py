@@ -11,10 +11,13 @@ import time
 from xianyu_hunter.domain.seller import SellerProfile
 from xianyu_hunter.infra.browser import BrowserManager
 from xianyu_hunter.infra.lru import LRUDict
+from xianyu_hunter.infra.logger import get_logger
 from xianyu_hunter.infra.selectors import SelectorRepo
 from xianyu_hunter.modules.anti_detect import AntiDetect
 from xianyu_hunter.modules.domain_rate_limiter import DomainBusyError, get_default_limiter
 from xianyu_hunter.modules.proxy_pool import MAX_ACQUIRE_PER_REQUEST
+
+logger = get_logger()
 
 
 class ProxyRetryExhausted(RuntimeError):
@@ -44,6 +47,11 @@ class CollectorBase:
         # FR-18：可选代理池（未注入时 pick_proxy 返回 no_pool，调用方直连）
         self.proxy_pool = proxy_pool
         self._proxy_attempts = 0
+        # FR-18（T06876）：当前浏览器出口正在使用的代理 id（成功/失败上报的目标）
+        self._active_proxy_id: int | None = None
+        # 浏览器当前真实生效的代理 URL（""=直连）。条目级请求据此粘用出口，
+        # 避免每个 detail 都 pick 到不同代理 → 每条都重启 context（代价实测不可接受）
+        self._sticky_proxy_url: str = ""
         # 浏览器互斥锁：防止 Worker 搜索与 live 端点并发操作浏览器
         # 由 container 注入，Worker 和 live 端点共享同一把锁
         self._browser_lock = browser_lock
@@ -146,3 +154,136 @@ class CollectorBase:
             self.proxy_pool.report_success(proxy_id)
         else:
             self.proxy_pool.report_fail(proxy_id)
+
+    # ============== FR-18 浏览器代理接线（T06876） ==============
+    # pick_proxy 协议（T06868）此前零消费：collector 是 Playwright 链路，
+    # 代理只能在 context 级生效。以下方法把 pick 结果接到 BrowserManager.apply_proxy，
+    # 并在 context 重启后走 CookieStore 现有注入链恢复会话。
+
+    async def switch_proxy_for_request(self) -> tuple[dict | None, str]:
+        """pick 一个代理并真实接到浏览器出口。返回 (proxy, reason)（语义同 pick_proxy）。
+
+        direct/empty/no_pool 时目标出口为直连；浏览器侧切换失败（重启异常等）
+        只降级为「沿用当前出口」，不阻断抓取——协议成败仍按 pick 结果上报代理池。
+        """
+        proxy, reason = self.pick_proxy()
+        target = (proxy or {}).get("url", "") if proxy else ""
+        if reason == "direct":
+            logger.warning("FR-18: 代理池全部冷却，本请求降级直连（warning 事件已记）")
+        restarted = False
+        apply = getattr(self.browser, "apply_proxy", None)
+        if callable(apply):
+            try:
+                restarted = await apply(target or None)
+            except Exception as e:
+                logger.warning(f"FR-18: 浏览器代理切换失败（目标 {'直连' if not target else target.split('@')[-1]}）: {e}，沿用当前浏览器出口")
+        if restarted:
+            await self._reinject_cookies_after_proxy_restart()
+        self._active_proxy_id = (proxy or {}).get("id") if proxy else None
+        self._sticky_proxy_url = target if proxy else ""
+        return proxy, reason
+
+    async def begin_and_apply_proxy(self) -> tuple[dict | None, str]:
+        """begin_request + switch_proxy_for_request 的组合入口（每业务请求一次）"""
+        self.begin_request()
+        return await self.switch_proxy_for_request()
+
+    async def _reinject_cookies_after_proxy_restart(self) -> None:
+        """代理切换重启 context 后重放 CookieStore（复用 login_orchestrator 注入链）"""
+        try:
+            from xianyu_hunter.web.services.cookie_runtime_sync import (
+                inject_cookie_store_to_browser,
+            )
+            await inject_cookie_store_to_browser(self.browser, log_prefix="FR-18 代理切换")
+        except Exception as e:
+            logger.warning(f"FR-18: 代理切换后 Cookie 重注入失败（可能需要重新登录）: {e}")
+
+    def report_active_proxy(self, ok: bool) -> None:
+        """把本次请求成败记到当前出口所用代理；无活动代理（直连）时静默"""
+        if self._active_proxy_id is not None:
+            self.report_proxy_outcome(self._active_proxy_id, ok)
+            self._active_proxy_id = None
+        if not ok:
+            # 失败出口不再粘用：下一请求重新 pick（冷却/禁用阶梯由池决定）
+            self._sticky_proxy_url = ""
+
+    async def ensure_proxy_sticky_or_switch(self) -> tuple[dict | None, str]:
+        """条目级请求（detail/seller）的代理入口：粘用当前出口，池判坏才换。
+
+        launch_persistent_context 换代理必须重启 context（秒级代价 + 页面失效），
+        每个条目都轮换会拖垮抓取吞吐——故仅当池内该代理被禁用/进入冷却时才重 pick。
+        reason="sticky" 表示沿用现出口，未发生任何重启。
+        """
+        self.begin_request()
+        cur = self._sticky_proxy_url
+        if cur and self.proxy_pool is not None:
+            try:
+                p = self.proxy_pool.get_proxy_by_url(cur)
+                cooled = self.proxy_pool.cooldown_remaining(p["id"]) if p else 0.0
+                if p is not None and p.get("status") == "active" and cooled <= 0:
+                    self._active_proxy_id = p["id"]
+                    return p, "sticky"
+            except Exception as e:
+                logger.debug(f"FR-18: 粘性代理复核失败（按换出口处理）: {e}")
+        return await self.switch_proxy_for_request()
+
+    async def _revive_page_if_dead(self, page):
+        """context 因代理切换重启后，旧 page 必死——就地重建替换。
+
+        仅当 page 明确 is_closed() 才换（mock/旧版 fake 无该方法时原样返回），
+        调用方负责把返回值赋回自己的 page 变量。
+        """
+        if page is not None:
+            is_closed = getattr(page, "is_closed", None)
+            if callable(is_closed):
+                try:
+                    dead = bool(is_closed())
+                except Exception:
+                    dead = False
+                if dead:
+                    try:
+                        return await self.browser.new_page()
+                    except Exception as e:
+                        logger.warning(f"FR-18: 死页重建失败，沿用原 page 引用: {e}")
+        return page
+
+    async def nav_with_proxy_retry(self, do_nav, *, begin: bool = True, sticky_first: bool = False):
+        """按 FR-18 协议执行一次浏览器导航/请求，代理失败自动换代理重试。
+
+        循环：pick → apply → do_nav()；代理失败 report(False) 后重新 pick
+        （MAX_ACQUIRE_PER_REQUEST 封顶自然生效，耗尽时抛原始异常）。
+        直连态失败不重试（没有可更换的出口）。do_nav 需为无参协程函数。
+        sticky_first=True 时首次尝试优先粘用当前出口（条目级请求），
+        池判坏才换；后续重试轮次一律重新 pick。
+        """
+        if begin:
+            self.begin_request()
+        last_exc: Exception | None = None
+        first = True
+        while True:
+            try:
+                if sticky_first and first:
+                    proxy, _reason = await self.ensure_proxy_sticky_or_switch()
+                else:
+                    proxy, _reason = await self.switch_proxy_for_request()
+            except ProxyRetryExhausted as e:
+                if last_exc is not None:
+                    raise last_exc from e
+                raise
+            first = False
+            try:
+                out = await do_nav()
+            except DomainBusyError:
+                raise  # 限速队列满属上层语义，不算代理失败
+            except Exception as e:
+                self.report_active_proxy(False)
+                last_exc = e
+                if proxy is None:
+                    raise
+                logger.warning(
+                    f"FR-18: 代理 {proxy.get('id')} 请求失败（{type(e).__name__}: "
+                    f"{str(e)[:120]}），切换代理重试（≤{MAX_ACQUIRE_PER_REQUEST} 次）"
+                )
+                continue
+            self.report_active_proxy(True)
+            return out
