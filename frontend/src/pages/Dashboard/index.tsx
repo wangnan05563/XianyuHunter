@@ -18,6 +18,7 @@ import EvalFunnelCard from './components/EvalFunnelCard'
 import TrendModal from './components/TrendModal'
 import { API_BASE } from '../../utils/apiBase'
 import { TipButton } from '@/components/TipButton'
+import { CircuitStatusBadge } from '@/components/CircuitStatusBadge'
 import { useFailedSources } from '../../hooks/useFailedSources'
 import { TASK_STATUS } from '../../constants/taskStatus'
 import './dashboard.css'
@@ -296,9 +297,12 @@ export default function Dashboard() {
           <p className="dashboard-page-subtitle">系统总览 · 关键指标、告警、事件流与价格分布，每 60 秒自动刷新</p>
         </div>
         <div className="dashboard-page-actions">
-          <TipButton size="small" icon={<LineChartOutlined />} onClick={() => setTrendOpen(true)} tip="打开趋势大图，可切换指标与 7 / 30 / 90 天范围">
-            趋势大图
-          </TipButton>
+          <Space align="center">
+            <CircuitStatusBadge />
+            <TipButton size="small" icon={<LineChartOutlined />} onClick={() => setTrendOpen(true)} tip="打开趋势大图，可切换指标与 7 / 30 / 90 天范围">
+              趋势大图
+            </TipButton>
+          </Space>
         </div>
       </header>
       <Spin spinning={loading}>

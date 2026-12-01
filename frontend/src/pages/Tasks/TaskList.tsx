@@ -20,6 +20,7 @@ import { AI_DISABLED_FALLBACK, extractApiError, isAiDisabledError } from '../../
 import { taskSilence } from '../../utils/taskSilence'
 import { formatPriceRange } from '../../utils/priceRange'
 import { TipButton } from '@/components/TipButton'
+import { CircuitStatusBadge } from '@/components/CircuitStatusBadge'
 import { TaskExecutionStepper } from './TaskExecutionStepper'
 import TaskBatchEditModal from './TaskBatchEditModal'
 import './taskList.css'
@@ -1005,6 +1006,7 @@ export default function TaskList() {
         </div>
         <div className="tasks-page-actions">
           <Space wrap>
+            <CircuitStatusBadge />
             <TipButton tip={aiOff ? AI_GATE_OFF_TIP : '用一句话 AI 智能创建任务'} icon={<ThunderboltOutlined />} onClick={openAiParse}>
               智能建任务
             </TipButton>
