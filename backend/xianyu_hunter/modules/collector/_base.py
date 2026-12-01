@@ -13,6 +13,12 @@ from xianyu_hunter.infra.browser import BrowserManager
 from xianyu_hunter.infra.lru import LRUDict
 from xianyu_hunter.infra.selectors import SelectorRepo
 from xianyu_hunter.modules.anti_detect import AntiDetect
+from xianyu_hunter.modules.domain_rate_limiter import DomainBusyError, get_default_limiter
+from xianyu_hunter.modules.proxy_pool import MAX_ACQUIRE_PER_REQUEST
+
+
+class ProxyRetryExhausted(RuntimeError):
+    """FR-18：单请求切换代理次数超过 MAX_ACQUIRE_PER_REQUEST 上限，禁止无限重试"""
 
 
 class CollectorBase:
@@ -30,10 +36,14 @@ class CollectorBase:
         antidetect: AntiDetect,
         selectors: type[SelectorRepo] = SelectorRepo,
         browser_lock: asyncio.Lock | None = None,
+        proxy_pool=None,
     ):
         self.browser = browser
         self.ad = antidetect
         self.selectors = selectors
+        # FR-18：可选代理池（未注入时 pick_proxy 返回 no_pool，调用方直连）
+        self.proxy_pool = proxy_pool
+        self._proxy_attempts = 0
         # 浏览器互斥锁：防止 Worker 搜索与 live 端点并发操作浏览器
         # 由 container 注入，Worker 和 live 端点共享同一把锁
         self._browser_lock = browser_lock
@@ -89,3 +99,50 @@ class CollectorBase:
         实时搜索反复刷新（每次约 4s 主页导航）。
         """
         return (time.monotonic() - self._last_m5tk_refresh) > threshold
+
+    # ============== FR-18 每域限速 + 代理降级协议（T06868） ==============
+
+    async def _enforce_domain_limit(self, url: str) -> None:
+        """对外导航/请求前的服务端每域 QPS 强制排队。
+
+        DomainBusyError（队列满）原样上抛，由调用方按既有失败路径处理，
+        不得静默吞掉——静默等于绕过 QPS 门禁。
+        """
+        await get_default_limiter().acquire_async(url)
+
+    def begin_request(self) -> None:
+        """开始一次业务请求：重置代理切换计数（MAX_ACQUIRE_PER_REQUEST 的窗口起点）"""
+        self._proxy_attempts = 0
+
+    def pick_proxy(self) -> tuple[dict | None, str]:
+        """为当前请求选一个代理，带降级语义与重试封顶。
+
+        返回 (proxy, reason)：
+        - (proxy, "ok")            正常拿到
+        - (None, "direct")         全冷却 → 允许直连（调用方记 warning）
+        - (None, "empty")          池内无 active 代理
+        - (None, "no_pool")        collector 未注入代理池
+        raise ProxyRetryExhausted  本请求已切换 MAX_ACQUIRE_PER_REQUEST 次，禁止无限重试
+        """
+        if self.proxy_pool is None:
+            return None, "no_pool"
+        if self._proxy_attempts >= MAX_ACQUIRE_PER_REQUEST:
+            raise ProxyRetryExhausted(
+                f"单请求代理切换已达上限 {MAX_ACQUIRE_PER_REQUEST} 次，放弃重试"
+            )
+        self._proxy_attempts += 1
+        proxy, reason = self.proxy_pool.acquire_with_fallback(on_all_cooled="direct")
+        if reason == "all_cooled":
+            return None, "direct"
+        if proxy is None:
+            return None, "empty"
+        return proxy, "ok"
+
+    def report_proxy_outcome(self, proxy_id: int, ok: bool) -> None:
+        """上报本次请求所用代理成败（失败进入冷却/禁用阶梯）"""
+        if self.proxy_pool is None:
+            return
+        if ok:
+            self.proxy_pool.report_success(proxy_id)
+        else:
+            self.proxy_pool.report_fail(proxy_id)

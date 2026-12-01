@@ -521,6 +521,14 @@ def build_default_container(
     # dedup 接入 event_bus：降价检测（price_watch）在采集落库时需要发布
     # PRICE_DROPPED 事件到 8 渠道通知（PRD FR-F1-3），无 bus 则只有事件时间线
     dedup = ItemDedup(repo=repo, bus=bus)
+    # FR-18（T06868）：collector 注入代理池（复用 repo.engine，避免二次 create_engine）。
+    # 浏览器代理接线尚未落地，pick_proxy 现阶段提供降级协议与重试封顶语义。
+    if collector is not None and getattr(collector, "proxy_pool", None) is None:
+        try:
+            from xianyu_hunter.modules.proxy_pool import ProxyPool
+            collector.proxy_pool = ProxyPool(repo.engine)
+        except Exception as e:  # noqa: BLE001
+            logger.warning(f"collector 代理池注入失败（副驾降级为 no_pool）: {e}")
     price = PriceStrategy(PriceConfig(
         min_price=None,
         max_price=None,

@@ -716,6 +716,8 @@ class SearchMixin:
             # 频率伪装：搜索前按对数正态分布等待，统计计数器同步累加
             await self._apply_search_freq_delay(fast)
             await self.ad.throttle()
+            # FR-18：goofish 域每域 QPS 服务端强制（T06868）
+            await self._enforce_domain_limit(url)
 
             # 始终检查 token 有效性（由 45 分钟缓存决定是否真正刷新）
             # 之前 fast 模式完全跳过，导致 token 过期后 RGV587 频繁触发

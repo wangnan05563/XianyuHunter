@@ -858,6 +858,8 @@ class DetailMixin:
         await get_orchestrator().apply_freq_delay(ActionType.DETAIL)
         await self.ad.throttle()
         url = build_item_url(item_id)
+        # FR-18：goofish 域每域 QPS 服务端强制（T06868）
+        await self._enforce_domain_limit(url)
         logger.debug(f"详情: {url}")
         _t0 = time.perf_counter()
         response = await page.goto(url, wait_until="domcontentloaded", timeout=30000)
@@ -1047,6 +1049,8 @@ class DetailMixin:
                 return None
             await self.ad.throttle()
             url = build_seller_url(seller_id)
+            # FR-18：卖家域每域 QPS 服务端强制（T06868）
+            await self._enforce_domain_limit(url)
             logger.debug(f"卖家主页: {url}")
             await page.goto(url, wait_until="domcontentloaded", timeout=30000)
             await asyncio.sleep(2)  # 等待懒加载
