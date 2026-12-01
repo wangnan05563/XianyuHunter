@@ -30,6 +30,7 @@ from xianyu_hunter.web.routes import (
     api_diagnostics,  # diagnostics：FR-16 统一诊断与自愈编排（T06793）
     api_circuit,  # circuit：FR-17 熔断控制台与解除流程（T06794）
     api_proxy_pool,  # proxy-pool：FR-18 代理健康池与限速控制（T06795）
+    api_copilot,  # copilot：FR-28 AI 副驾只读问答链路（T06796）
     api_ai,
     api_anticrawl,
     api_audit,  # action-audit：动作卡审计回放（FR-23）
@@ -609,6 +610,7 @@ def create_app() -> FastAPI:
         (api_risk, "router"),                 # risk：全局三通道暂停（FR-05）
         (api_circuit, "router"),              # circuit：FR-17 熔断控制台与解除流程（T06794）
         (api_proxy_pool, "router"),           # proxy-pool：FR-18 代理健康池与限速控制（T06795）
+        (api_copilot, "router"),              # copilot：FR-28 AI 副驾只读问答链路（T06796）
         (api_items, "router"),               # items：商品数据
         (api_price_intelligence, "router"),  # price-intelligence：价格走势聚合（FR-06）
         (api_ai, "router"),                  # ai：自然语言建任务
