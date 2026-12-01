@@ -1666,3 +1666,37 @@ def _migrate_notifications_dedup_per_user(engine: Engine) -> None:
         logger.error(f"notifications 去重约束迁移失败: {e}")
         # 新表还没建出来、旧表还在：改名回去，至少保证旧代码能继续跑
         _restore_notifications_from_old(engine, e)
+
+
+# ============== FR-30 AI 提案与确认机制（T06798） ==============
+class ProposalRow(Base):
+    """AI 提案表：生成时只登记意图与 diff，确认执行前不写任何生产配置。
+
+    为什么单独建表而不复用 action_audits：提案有「未决」生命周期
+    （pending→executed/rejected/expired），审计表只记录已发生的动作；
+    confirm_token 一次性：执行成功后置 NULL，重放确认必然失败。
+    """
+
+    __tablename__ = "ai_proposals"
+    __table_args__ = (
+        Index("ix_proposal_user_status", "user_id", "status"),
+        Index("ix_proposal_created", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, nullable=False, default="default", server_default="default")
+    kind: Mapped[str] = mapped_column(String, nullable=False)  # config_change/task_pause/dry_run
+    source: Mapped[str] = mapped_column(String, nullable=False, default="ai")
+    title: Mapped[str] = mapped_column(String, nullable=False, default="")
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    diff_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    impact_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    undo_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    status: Mapped[str] = mapped_column(String, nullable=False, default="pending")
+    # pending / executed / rejected / expired / failed
+    confirm_token: Mapped[str | None] = mapped_column(String, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    result_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
