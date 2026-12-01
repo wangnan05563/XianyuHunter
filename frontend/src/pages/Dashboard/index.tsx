@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, useCallback, type Dispatch, type SetStateA
 // 删除未使用的 theme 导入（S1128）
 import { Spin, Card, Col, Row, Alert, Space, Dropdown } from 'antd'
 import { useNavigate } from 'react-router-dom'
-import { DownOutlined, LineChartOutlined } from '@ant-design/icons'
+import { DownOutlined, LineChartOutlined, RobotOutlined } from '@ant-design/icons'
 import {
   taskApi, statsApi, priceApi,
   type RecentEvent, type KpiCard, type TrendSeries, type TodayAlert, type StatsOverview, type HistogramData, type EvalFunnelData,
@@ -19,6 +19,7 @@ import TrendModal from './components/TrendModal'
 import { API_BASE } from '../../utils/apiBase'
 import { TipButton } from '@/components/TipButton'
 import { CircuitStatusBadge } from '@/components/CircuitStatusBadge'
+import CopilotDrawer from '@/components/CopilotDrawer'
 import { useFailedSources } from '../../hooks/useFailedSources'
 import { TASK_STATUS } from '../../constants/taskStatus'
 import './dashboard.css'
@@ -87,6 +88,7 @@ export default function Dashboard() {
 
   // 趋势大图 Modal
   const [trendOpen, setTrendOpen] = useState(false)
+  const [copilotOpen, setCopilotOpen] = useState(false)
   // 指标可切换（评审 2.1-1：Modal 此前无任何入口，且指标被写死为 events）
   const [trendMetric, setTrendMetric] = useState('events')
   const [trendRange, setTrendRange] = useState(168)
@@ -299,6 +301,10 @@ export default function Dashboard() {
         <div className="dashboard-page-actions">
           <Space align="center">
             <CircuitStatusBadge />
+            {/* FR-28：只读副驾入口，与任务助手 Chatbot 链路分离 */}
+            <TipButton size="small" icon={<RobotOutlined />} onClick={() => setCopilotOpen(true)} tip="只读 AI 副驾：查询机会/价格/账号/执行四类数据，每条结论附来源 chip">
+              只读副驾
+            </TipButton>
             <TipButton size="small" icon={<LineChartOutlined />} onClick={() => setTrendOpen(true)} tip="打开趋势大图，可切换指标与 7 / 30 / 90 天范围">
               趋势大图
             </TipButton>
@@ -455,6 +461,9 @@ export default function Dashboard() {
           </Row>
         </Card>
       </Spin>
+
+      {/* FR-28：只读副驾抽屉 */}
+      <CopilotDrawer open={copilotOpen} onClose={() => setCopilotOpen(false)} />
 
       {/* 趋势大图 Modal */}
       <TrendModal
