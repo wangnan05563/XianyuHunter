@@ -200,6 +200,25 @@ class NotifierHub:
             *(n.send(event) for n in self._notifiers),
             return_exceptions=False,  # Notifier 内部已捕获异常，不会抛
         )
+        # NFR-04 Outbox（T06804）：注入 self._outbox 后启用——入队先于结果落库，
+        # 全渠道成功才 mark_sent；部分失败留 pending 由 dispatch_pending 重发。
+        # 未注入时完全跳过，既有生产口径不变。
+        outbox = getattr(self, "_outbox", None)
+        if outbox is not None:
+            try:
+                from xianyu_hunter.modules.notifier.outbox import make_dedup_key
+                extra = getattr(event, "dedup_key", "") or ""
+                key = make_dedup_key(event.type.value, event.task_id, event.item_id, extra)
+                row_id = outbox.enqueue(
+                    event.type.value, key,
+                    {"event_type": event.type.value, "task_id": event.task_id,
+                     "item_id": event.item_id},
+                    user_id=str(getattr(event, "user_id", "") or "default"),
+                )
+                if row_id is not None and results and all(r.success for r in results):
+                    outbox.mark_sent(row_id)
+            except Exception as ob_err:  # noqa: BLE001
+                logger.warning(f"[outbox] hub 挂钩失败（不影响本次推送）: {ob_err}")
         # 日志：成功/失败汇总
         ok = sum(1 for r in results if r.success)
         logger.info(

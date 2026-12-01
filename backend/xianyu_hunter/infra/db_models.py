@@ -415,6 +415,33 @@ class NotificationRow(Base):
     user_id: Mapped[str] = mapped_column(String, nullable=False, default="default", server_default="default")
 
 
+class NotificationOutboxRow(Base):
+    """NFR-04 通知 Outbox（T06804）：先落库意图、后外发，崩溃不丢通知
+
+    dedup_key 唯一约束保证同一事件重复入队只有一条投递意图（重复率 0）；
+    外发成功才置 sent；进程在 send 与 mark 之间崩溃 → 行保持 pending，
+    下轮 dispatch 重发（至少一次），消费端按 dedup_key 幂等收敛为恰好一次。
+    """
+
+    __tablename__ = "notification_outbox"
+    __table_args__ = (
+        UniqueConstraint("dedup_key", name="uq_outbox_dedup_key"),
+        Index("ix_outbox_status_due", "status", "next_retry_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[str] = mapped_column(String, nullable=False, default="default", server_default="default")
+    event_type: Mapped[str] = mapped_column(String, nullable=False)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    dedup_key: Mapped[str] = mapped_column(String, nullable=False)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="pending")  # pending/sent/dead
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_retry_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_utcnow)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class NotificationDigestItemRow(Base):
     """免打扰期间暂存的通知事件（FR-24）
 
