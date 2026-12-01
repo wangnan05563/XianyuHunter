@@ -713,6 +713,38 @@ class BatchRefreshScheduler:
             f"[BatchRefresh#{task_id}] 连续失败 {counters.consecutive_failures} 次，"
             f"暂停当前批次（剩余商品记为 skipped）"
         )
+        # T06866（FR-17 派生）：熔断跳出主循环前主动推 events + 通知中心，
+        # 否则批次静默终止只剩日志，用户要翻历史页才发现。
+        # dedup 按 task_id+小时桶：同一批次熔断窗口内重复触发只刷新不堆积。
+        try:
+            from xianyu_hunter.domain.events import EventType
+            from xianyu_hunter.web.services.circuit_alert import push_circuit_alert
+
+            push_circuit_alert(
+                self._container.repo,
+                event_type=EventType.TASK_ERROR,
+                stage="batch_refresh",
+                title=f"批量刷新熔断：任务 #{task_id} 已连续失败暂停",
+                message=(
+                    f"触发源：批量刷新连续失败熔断（商品 {item_id} 起连续 "
+                    f"{counters.consecutive_failures} 次失败，阈值 "
+                    f"{self._fail_pause_threshold}）。"
+                    f"影响：本批次剩余商品跳过，批次终态记为 failed。"
+                    "解除入口：反爬页 CircuitConsole 检查风控状态后重新触发。"
+                ),
+                dedup_key=(
+                    f"batch_refresh_circuit:{task_id}:"
+                    f"{datetime.now(timezone.utc).strftime('%Y%m%d_%H')}"
+                ),
+                payload={
+                    "task_id": task_id,
+                    "item_id": item_id,
+                    "consecutive_failures": counters.consecutive_failures,
+                    "threshold": self._fail_pause_threshold,
+                },
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"[BatchRefresh#{task_id}] 熔断告警推送失败: {exc}")
         # 标记熔断：与用户停止区分，历史记录 status=failed
         counters.circuit_broken = True
         # 剩余未处理商品记为 skipped，便于统计对账

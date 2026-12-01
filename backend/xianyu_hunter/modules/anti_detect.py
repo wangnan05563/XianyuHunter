@@ -15,6 +15,7 @@ from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
+from typing import Callable
 
 from xianyu_hunter.domain.urls import get_base_url
 from xianyu_hunter.infra.db_models import _utcnow
@@ -423,6 +424,10 @@ class WAFGuard:
 
     在滑动窗口内连续失败 N 次触发 PAUSE_ALL 决策。
     用于避免账号因异常被风控。
+
+    T06866：新增 on_trip 回调（由 container 接线，见 web/services/circuit_alert）。
+    只在「未暂停 → 触发」的状态跃迁时调用一次，窗口内持续失败不重复回调；
+    回调内异常被吞掉，通知推送失败不能打断采集主流程。
     """
 
     def __init__(self, threshold: int = 3, window_sec: int = 3600):
@@ -430,6 +435,7 @@ class WAFGuard:
         self.window_sec = window_sec
         self._failures: deque[datetime] = deque()
         self._paused = False
+        self.on_trip: Callable[[WAFGuard], None] | None = None
 
     def record_failure(self) -> WAFDecision:
         """记录一次失败，返回是否需要熔断"""
@@ -437,10 +443,16 @@ class WAFGuard:
         self._failures.append(now)
         self._clean(now)
         if len(self._failures) >= self.threshold:
+            first_trip = not self._paused
             self._paused = True
             logger.warning(
                 f"风控熔断触发：{len(self._failures)} 次失败 / {self.window_sec}s 窗口"
             )
+            if first_trip and self.on_trip is not None:
+                try:
+                    self.on_trip(self)
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(f"风控熔断通知回调失败: {exc}")
             return WAFDecision.PAUSE_ALL
         return WAFDecision.CONTINUE
 

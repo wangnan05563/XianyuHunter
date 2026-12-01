@@ -498,6 +498,34 @@ def build_default_container(
             fail_window_sec=cfg.antidetect.fail_window_sec,
         ))
 
+        # T06866（FR-17 派生）：WAF 熔断跃迁时主动推送 events + 通知中心，
+        # 不再只靠 logger——用户不开反爬页也能看到「系统已停」。
+        # dedup_key 按小时分桶：同桶内重复触发只刷新不堆积；
+        # 解除入口深链 /anticrawl（CircuitConsole 的 WAF 重置按钮所在页）。
+        def _waf_trip_alert(guard) -> None:
+            from xianyu_hunter.infra.db_models import _utcnow
+            from xianyu_hunter.web.services.circuit_alert import push_circuit_alert
+
+            push_circuit_alert(
+                repo,
+                event_type=EventType.WAF_TRIGGERED,
+                stage="waf",
+                title="风控熔断触发：采集已全局暂停",
+                message=(
+                    f"触发源：反爬 WAF 熔断器，{guard.current_failure_count} 次失败"
+                    f"达到阈值 {guard.threshold}（{guard.window_sec}s 滑动窗口）。"
+                    "影响：采集全局暂停，成功采集会自动解除；也可到反爬页手动重置。"
+                ),
+                dedup_key=f"waf_trip:{_utcnow().strftime('%Y%m%d_%H')}",
+                payload={
+                    "failures": guard.current_failure_count,
+                    "threshold": guard.threshold,
+                    "window_sec": guard.window_sec,
+                },
+            )
+
+        antidetect.waf.on_trip = _waf_trip_alert
+
         collector = Collector(browser=browser, antidetect=antidetect, browser_lock=_browser_lock)
         # 从 YAML 配置读取抢单参数，替代 BuyerConfig() 硬编码默认值
         buyer_cfg = cfg.buyer

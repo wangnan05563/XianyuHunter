@@ -26,6 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from xianyu_hunter.domain.events import EventType
+from xianyu_hunter.domain.notification import NotificationCategory
 from xianyu_hunter.infra.db_models import RuntimePauseRow
 from xianyu_hunter.infra.logger import get_logger
 
@@ -236,6 +237,26 @@ class RiskGuard:
                 audit_entries += 1
             except Exception as exc:  # noqa: BLE001
                 logger.warning(f"[risk_guard] 写全局暂停审计失败 scope={change.scope}: {exc}")
+            # T06866（FR-17 派生）：events 留痕之外同步推一条通知中心 warning，
+            # 让用户不开账号页也能看到「哪条链路被全局暂停、去哪解除」。
+            # 只推暂停方向（恢复是解除动作，不告警）；dedup 按 scope+小时桶刷新不堆积。
+            if change.paused:
+                try:
+                    self.repo.add_notification(
+                        level="warn",
+                        category=NotificationCategory.SYSTEM.value,
+                        title=f"全局{label}已暂停",
+                        message=(
+                            f"触发源：全局运行暂停（操作者 {by}）；原因：{reason_text}。"
+                            f"影响：{SCOPE_DESCRIPTIONS[change.scope]}"
+                            "解除入口：反爬页阶段控制（或账号与风控页）。"
+                        ),
+                        link="/anticrawl",
+                        dedup_key=f"risk_pause:{change.scope}:{now.strftime('%Y%m%d_%H')}",
+                        reset_read=True,
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(f"[risk_guard] 全局暂停通知推送失败 scope={change.scope}: {exc}")
         return {
             "status": self.status(),
             "changes": [{"scope": c.scope, "paused": c.paused} for c in normalized],
