@@ -406,6 +406,45 @@ class Evaluator:
             data_quality=result.data_quality,
         )
 
+    def apply_visual_eval(self, result: EvalResult, visual: dict) -> EvalResult:
+        """FR-34 视觉相似辅助信号（T06802）
+
+        visual 为 VisualSimilarityService.score_item 的输出。
+        - 降级（degraded）：总分与风险完全不变，仅记录 note 与原因；
+        - 命中（hit）：总分 +5（上限 100），加 visual_hit 标记；
+        - 低相似（low）：总分 -3，加 visual_low 标记（辅助筛选，非否决）。
+        结果始终携带「视觉辅助，非真伪鉴定」标注。返回新 EvalResult。
+        """
+        from xianyu_hunter.modules.visual_similarity import VISUAL_NOTE
+
+        new_dim = dict(result.dimension_scores)
+        new_reasons = list(result.reject_reasons)
+        new_dim["visual_note"] = VISUAL_NOTE
+        if visual.get("degraded"):
+            new_dim["visual_degraded"] = visual.get("reason")
+            return EvalResult(
+                score=result.score,
+                risk_level=result.risk_level,
+                dimension_scores=new_dim,
+                reject_reasons=new_reasons,
+                data_quality=result.data_quality,
+            )
+        total = result.score or 0
+        new_dim["visual_similarity"] = visual.get("score")
+        if visual.get("hit"):
+            total = min(100, total + 5)
+            new_reasons.append(f"visual_hit(sim={visual.get('score')})")
+        elif visual.get("low"):
+            total = max(0, total - 3)
+            new_reasons.append(f"visual_low(sim={visual.get('score')})")
+        return EvalResult(
+            score=total,
+            risk_level=self._score_to_risk(total),
+            dimension_scores=new_dim,
+            reject_reasons=new_reasons,
+            data_quality=result.data_quality,
+        )
+
     def _get_valid_dimensions(self, seller: SellerProfile) -> set[str]:
         """检测卖家数据哪些维度有效，返回有效维度名集合
 

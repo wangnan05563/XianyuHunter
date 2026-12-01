@@ -832,6 +832,12 @@ class TaskWorker:
             eval_result = self.evaluator.evaluate(detail, seller)
         else:
             eval_result = self.evaluator.evaluate(detail, seller, price_range=price_range)
+        # FR-34 视觉相似辅助筛选（T06802）：task.eval_config.visual 未启用时
+        # maybe_eval_visual 返回 None，主链路评分零变化；异常亦不冒泡
+        from xianyu_hunter.modules.visual_similarity import maybe_eval_visual
+        visual = maybe_eval_visual(self.task, detail)
+        if visual is not None:
+            eval_result = self.evaluator.apply_visual_eval(eval_result, visual)
         stats.evaluated += 1
         evaluations.append(eval_result)
         return eval_result
