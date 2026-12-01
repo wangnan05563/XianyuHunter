@@ -126,7 +126,7 @@ def test_price_dropped_template_render():
     assert "降价" in title
     for token in (
         "¥80.00", "¥100.00", "20.0%", "10.0%", "近期低点", "¥95.00",
-        "goofish.com/item?id=i1", "m/items",
+        "goofish.com/item?id=i1", "m/opportunities/?focus=i1",
         "/xianyu/items?task=t1&focus=i1&days=30",
         "/xianyu/items?task=t1&focus=i1&days=30&alert=1",
     ):

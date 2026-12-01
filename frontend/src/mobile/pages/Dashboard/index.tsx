@@ -31,9 +31,16 @@ const TOOL_ENTRIES = [
   { key: 'anticrawl', label: '反爬状态', icon: <SecurityScanOutlined />, path: '/m/anticrawl/' },
 ] as const
 
+// FR-32（T06800）：伴随端核心页入口（总览=本页；其余四页在此开门）
+const CORE_ENTRIES = [
+  { key: 'opportunities', label: '机会卡', icon: <ShoppingOutlined />, path: '/m/opportunities/' },
+  { key: 'inbox', label: '审批', icon: <AuditOutlined />, path: '/m/inbox/' },
+  { key: 'accounts', label: '账号告警', icon: <WarningOutlined />, path: '/m/accounts/' },
+  { key: 'notifications', label: '通知', icon: <NotificationOutlined />, path: '/m/notifications/' },
+] as const
+
 // 配置入口：P2 高级配置页面
-const CONFIG_ENTRIES = [
-  { key: 'eval-rules', label: '评估规则', icon: <SafetyCertificateOutlined />, path: '/m/eval-rules/' },
+const CONFIG_ENTRIES = [  { key: 'eval-rules', label: '评估规则', icon: <SafetyCertificateOutlined />, path: '/m/eval-rules/' },
   { key: 'buy-config', label: '抢单策略', icon: <AimOutlined />, path: '/m/buy-config/' },
   { key: 'search-config', label: '搜索参数', icon: <SearchOutlined />, path: '/m/search-config/' },
   { key: 'ai-config', label: 'AI 服务', icon: <ApiOutlined />, path: '/m/ai-config/' },
@@ -214,6 +221,41 @@ export default function MobileDashboard() {
           )}
         </Card>
       )}
+
+      {/* FR-32（T06800）核心动作入口：伴随端五个核心页的门 */}
+      <Card title="核心动作" size="small" style={{ marginTop: 12 }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: 12,
+          }}
+        >
+          {CORE_ENTRIES.map((entry) => (
+            <button
+              key={entry.key}
+              type="button"
+              data-testid={`m-core-${entry.key}`}
+              onClick={() => navigate(entry.path)}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: '8px 4px',
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 4,
+                color: 'inherit',
+                font: 'inherit',
+              }}
+            >
+              <span style={{ fontSize: 22, color: token.colorPrimary }}>{entry.icon}</span>
+              <span style={{ fontSize: 11 }}>{entry.label}</span>
+            </button>
+          ))}
+        </div>
+      </Card>
 
       {/* 工具入口：P0/P1 页面快捷导航（4 列网格） */}
       <Card title="工具" size="small" style={{ marginTop: 12 }}>

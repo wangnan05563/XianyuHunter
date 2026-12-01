@@ -38,6 +38,10 @@ const MobileBatchRefresh = lazyRetry(() => import('./pages/BatchRefresh'))
 const MobileAbout = lazyRetry(() => import('./pages/About'))
 // T02717：移动端登录页（Cookie 导入）。此前组件已实现但无路由，401 只能落到桌面登录页
 const MobileLogin = lazyRetry(() => import('./pages/Login'))
+// FR-32（T06800）：伴随端核心页 —— 机会卡 / 审批 / 账号告警
+const MobileOpportunities = lazyRetry(() => import('./pages/Opportunities'))
+const MobileInbox = lazyRetry(() => import('./pages/Inbox'))
+const MobileAccounts = lazyRetry(() => import('./pages/Accounts'))
 
 function MobilePageLoading() {
   return (
@@ -76,6 +80,10 @@ export default function MobileRoutes() {
         {/* 告警与监控 */}
         <Route path="timeline/" element={<MobileRoute><MobileTimeline /></MobileRoute>} />
         <Route path="notifications/" element={<MobileRoute><MobileNotifications /></MobileRoute>} />
+        {/* FR-32：机会卡 / 审批 / 账号告警（推送深链 ?focus= 可回到对应机会） */}
+        <Route path="opportunities/" element={<MobileRoute><MobileOpportunities /></MobileRoute>} />
+        <Route path="inbox/" element={<MobileRoute><MobileInbox /></MobileRoute>} />
+        <Route path="accounts/" element={<MobileRoute><MobileAccounts /></MobileRoute>} />
         <Route path="anticrawl/" element={<MobileRoute><MobileAntiCrawl /></MobileRoute>} />
         {/* 数据查询 */}
         <Route path="items/" element={<MobileRoute><MobileItems /></MobileRoute>} />

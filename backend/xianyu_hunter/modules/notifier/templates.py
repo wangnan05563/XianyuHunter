@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import re
+from urllib.parse import quote
 
 from xianyu_hunter.domain.events import Event, EventType
 from xianyu_hunter.domain.evaluation import RiskLevel
@@ -291,9 +292,10 @@ def _price_dropped(event: Event) -> tuple[str, str]:
             body_lines.append(
                 f"[⚙️ 调整提醒阈值]({base}/xianyu{adjust_link})"
             )
-        # 移动端深链（PRD FR-F1-4）：/m/ 商品列表，手机推送点开直达
+        # 移动端深链（PRD FR-F1-4 / FR-32 T06800）：直达移动端机会卡并定位该商品
+        base = _get_web_base_url()
         body_lines.append(
-            f"[📱 打开移动端商品页]({base}/xianyu/m/items/)"
+            f"[📱 打开移动端机会卡]({base}/xianyu/m/opportunities/?focus={quote(str(item_id))})"
         )
     body_lines.append(f"\n<font color=\"#999999\">{SEP}_系统自动发送_</font>")
     return head, "\n".join(line for line in body_lines if line)
