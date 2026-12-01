@@ -940,7 +940,11 @@ export default function Login() {
     void track('cookieState', authApi.getSavedCookieInfo()).then((res) => {
       if (res) setCookieInfo(res)
     })
-    void track('cookieState', fetch(`${API_BASE}api/auth/cookie/fetch-keys?keys=_m_h5_tk,cookie2,sgcookie,unb`, { credentials: 'include' })
+    void track('cookieState', fetch(`${API_BASE}api/auth/cookie/fetch-keys?keys=_m_h5_tk,cookie2,sgcookie,unb`, {
+      credentials: 'include',
+      // T06890 收紧后 fetch-keys 仅本机回环免认证，远程访问需带 token（cookie 之外补 Bearer 头）
+      headers: localStorage.getItem('xh_token') ? { Authorization: `Bearer ${localStorage.getItem('xh_token')}` } : undefined,
+    })
       .then((r) => r.json())
       .then((data) => {
         if (data.ok && data.cookies) {
@@ -1065,6 +1069,7 @@ export default function Login() {
     try {
       const r = await fetch(`${API_BASE}api/auth/cookie/fetch-keys?keys=_m_h5_tk,cookie2,sgcookie,unb`, {
         credentials: 'include',
+        headers: localStorage.getItem('xh_token') ? { Authorization: `Bearer ${localStorage.getItem('xh_token')}` } : undefined,
       })
       const data = await r.json()
       if (data.ok && data.cookies) {

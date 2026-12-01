@@ -195,3 +195,67 @@ def test_auth_me_preserves_current_session_token_cookie():
     assert resp.status_code == 200
     assert resp.json()["logged_in"] is True
     assert _get_cookie_value(resp, "xh_token") == "session_token_xyz"
+
+
+# === T06890: 写端点回环限定（LOOPBACK_ONLY_WRITE_PREFIXES）===
+
+
+def _client_with_peer(host: str):
+    """指定对端 IP 构造带中间件测试客户端（路由未注册时放行表现为 404 而非 401）"""
+    app = _build_app_with_middleware()
+    return TestClient(app, client=(host, 45000))
+
+
+def test_write_endpoints_public_on_loopback():
+    """本机回环（含 TestClient 进程内默认对端）未带 token 可直达写端点"""
+    c = _client_with_peer("127.0.0.1")
+    for path in (
+        "/api/tunnel/start", "/api/tunnel/stop", "/api/notifier/settings",
+        "/api/auth/cookie", "/api/auth/cookies/import", "/api/auth/import-from-browser",
+    ):
+        assert c.post(path).status_code != 401, path
+
+
+def test_write_endpoints_require_auth_when_remote():
+    """非回环来源未带凭据访问写端点必须 401"""
+    c = _client_with_peer("192.168.1.20")
+    for path in (
+        "/api/tunnel/start", "/api/notifier/settings", "/api/auth/cookie",
+    ):
+        assert c.post(path).status_code == 401, path
+
+
+def test_write_endpoints_require_auth_behind_tunnel_xff():
+    """对端是回环但 X-Forwarded-For 首段为公网 IP（隧道转发的远程用户）→ 强制认证"""
+    c = _client_with_peer("127.0.0.1")
+    resp = c.post("/api/tunnel/start", headers={"X-Forwarded-For": "203.0.113.9, 127.0.0.1"})
+    assert resp.status_code == 401
+    # XFF 首段仍是回环（本机经本地代理）→ 放行
+    resp2 = c.post("/api/tunnel/start", headers={"X-Forwarded-For": "127.0.0.1"})
+    assert resp2.status_code != 401
+
+
+def test_write_endpoints_remote_with_web_token_ok():
+    """远程来源携带有效 WEB_TOKEN 正常直通"""
+    from xianyu_hunter.config import get_settings
+    c = _client_with_peer("192.168.1.20")
+    resp = c.post(
+        "/api/notifier/settings",
+        headers={"Authorization": f"Bearer {get_settings().web_token}"},
+    )
+    assert resp.status_code != 401
+
+
+def test_fully_public_prefixes_still_open_remote():
+    """收紧不误伤：/api/tunnel/status、/api/auth/login、/healthz 远程仍免认证"""
+    c = _client_with_peer("192.168.1.20")
+    for path in ("/api/tunnel/status", "/api/auth/login/start", "/healthz"):
+        assert c.get(path).status_code != 401, path
+
+
+def test_xianyu_namespace_write_endpoints_follow_same_rule():
+    """域名模式 /xianyu 前缀归一化后写端点同样受回环限定"""
+    c = _client_with_peer("192.168.1.20")
+    assert c.post("/xianyu/api/tunnel/start").status_code == 401
+    c_local = _client_with_peer("::1")
+    assert c_local.post("/xianyu/api/tunnel/start").status_code != 401

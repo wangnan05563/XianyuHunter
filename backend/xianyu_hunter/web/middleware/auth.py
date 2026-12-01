@@ -8,12 +8,13 @@
 from __future__ import annotations
 
 import hmac
+import ipaddress
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-# 不需要认证的路径前缀
+# 不需要认证的路径前缀（完全公开）
 # SPA 页面本身免认证（API 调用仍需 token）；认证相关接口免认证（否则登录流程无法启动）；
 # SSE 流免认证（未登录时返回空流）；通知接口免认证（供外部回调调用）。
 #
@@ -24,28 +25,45 @@ from starlette.middleware.base import BaseHTTPMiddleware
 PUBLIC_PREFIXES = (
     "/static/", "/healthz",
     "/api/auth/login", "/api/auth/verify",
-    "/api/auth/cookie",          # 手动 Cookie 注入（未登录时也需要调用）
-    "/api/auth/cookies/import",  # 登录态 JSON 导入（未登录时也需要调用）
     "/api/auth/me",              # 登录状态检测（未登录时返回 logged_in=false）
     "/api/auth/health/unified",  # 登录态健康度统一端点（未登录时也需可读诊断结论，响应不含 Cookie 值）
     "/api/auth/restore-session",  # 会话恢复（免登录即可触发首启动重建会话）
     "/api/auth/verify-session",  # 会话有效性验证
-    "/api/auth/import-from-browser",  # 从系统浏览器导入 Cookie（未登录时也需要调用）
     "/api/auth/browser-login",   # Playwright 浏览器登录（推荐方式）
     "/api/v3/pairing/consume",   # FR-33 配对码兑换（移动端尚未持有任何凭据；服务层强制私网 Host + 一次性码）
     "/api/events/stream",        # Dashboard SSE（未登录时返回空事件流）
     "/api/logs/stream",          # 日志 SSE 实时流（未登录时返回空流）
     "/api/notifications",        # 通知相关（无尾部斜杠，匹配 /api/notifications 和 /api/notifications/...）
-    "/api/notifier/",            # 通知器配置（免打扰等）
     "/api/docs", "/openapi.json",
     "/api/about",                # 关于菜单：系统元信息 + 检查更新
     "/api/tunnel/status",        # 内网穿透：未登录也需可查询隧道状态（远程访问引导）
-    "/api/tunnel/start",         # 启动隧道（远程访问引导：未登录时需先建隧道才能访问登录页）
-    "/api/tunnel/stop",          # 停止隧道（与 start 对称）
     # /api/tunnel/config 不在白名单：修改 provider/authtoken 需认证，防止未授权篡改
     "/.well-known/",             # 浏览器/DevTools 自动探测路径（com.chrome.devtools.json 等），无需认证
     "/@vite/client",             # Vite HMR 客户端：浏览器缓存开发模式 HTML 后误请求生产后端，无需认证
 )
+
+# T06890（NFR-06 收紧）：写端点从完全公开降级为「仅本地回环免认证」。
+# 首启引导（未登录建隧道/注 Cookie）必然发生在宿主机本机 → 回环放行；
+# 经内网穿透进来的远程请求（X-Forwarded-For 显示非回环源）必须认证。
+LOOPBACK_ONLY_WRITE_PREFIXES = (
+    "/api/auth/cookie",          # 手动 Cookie 注入（含 /cookie/file|path|fetch-keys 等子路径）
+    "/api/auth/cookies/import",  # 登录态 JSON 导入
+    "/api/auth/import-from-browser",  # 从系统浏览器导入 Cookie
+    "/api/notifier/",            # 通知器配置（免打扰/通道写入）
+    "/api/tunnel/start",         # 启动隧道
+    "/api/tunnel/stop",          # 停止隧道
+)
+
+
+def _is_loopback_host(host: str) -> bool:
+    # "testclient" 是 Starlette TestClient 的进程内默认对端，等价本机
+    if host in ("localhost", "testclient"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
 
 
 class BearerAuthMiddleware(BaseHTTPMiddleware):
@@ -96,6 +114,22 @@ class BearerAuthMiddleware(BaseHTTPMiddleware):
                 return info
         return None
 
+    def _client_is_loopback(self, request: Request) -> bool:
+        """判定请求是否源自本机回环。
+
+        经内网穿透（cpolar/ngrok 等）转发的远程请求在对端上表现为 127.0.0.1，
+        但代理会在 X-Forwarded-For 首段带上真实客户端 IP —— 首段非回环即按远程处理。
+        """
+        peer = request.client.host if request.client else ""
+        if not _is_loopback_host(peer):
+            return False
+        xff = request.headers.get("x-forwarded-for", "")
+        if xff:
+            origin = xff.split(",")[0].strip()
+            if origin and not _is_loopback_host(origin):
+                return False
+        return True
+
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
         # 域名模式归一化：前端以 /xianyu/ 子路径部署，API 经 /xianyu/api/ 透传后端。
@@ -113,6 +147,13 @@ class BearerAuthMiddleware(BaseHTTPMiddleware):
         for prefix in PUBLIC_PREFIXES:
             if norm_path.startswith(prefix):
                 return await call_next(request)
+
+        # T06890：写端点仅本地回环免认证，远程来源（含隧道转发）落入下方认证逻辑
+        for prefix in LOOPBACK_ONLY_WRITE_PREFIXES:
+            if norm_path.startswith(prefix):
+                if self._client_is_loopback(request):
+                    return await call_next(request)
+                break
 
         # 根路径放行（前端会处理认证跳转）
         if norm_path == "/":

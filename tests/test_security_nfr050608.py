@@ -129,11 +129,14 @@ def test_db_admin_business_event_row_still_editable(client):
 def test_public_whitelist_no_growth_anchor():
     """免认证面只收不放：白名单条目数冻结为当前审计值。
 
-    其中 /api/tunnel/start|stop、/api/notifier/、/api/auth/cookie 等写端点
-    免认证为历史设计（首启引导/外部回调），收紧需前端联调 → 已记派生单；
-    任何新增条目必须经本断言失败暴露并人工评审。
+    T06890 收紧：/api/tunnel/start|stop、/api/notifier/、/api/auth/cookie 等写端点
+    已从完全公开白名单移入 LOOPBACK_ONLY_WRITE_PREFIXES（仅本机回环免认证，
+    远程经隧道来源强制认证）。任何新增完全公开条目必须经本断言失败暴露并人工评审。
     """
+    from xianyu_hunter.web.middleware.auth import LOOPBACK_ONLY_WRITE_PREFIXES
     assert len(PUBLIC_PREFIXES) <= 26
+    for tightened in LOOPBACK_ONLY_WRITE_PREFIXES:
+        assert tightened not in PUBLIC_PREFIXES, f"写端点 {tightened} 不得回到完全公开白名单"
 
 
 # ============== NFR-08 采集合规 ==============
