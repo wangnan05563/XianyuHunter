@@ -76,6 +76,32 @@ def _validate_table(table: str) -> str:
     return table
 
 
+# NFR-06 审计不可篡改：审计表只追加，禁止经 db_admin 通用入口 DML；
+# events 表中 db_admin.* 行是本工具自身留痕，同样禁改禁删（防自删审计）。
+AUDIT_TABLES = frozenset({"action_audits", "chatbot_audit_logs"})
+AUDIT_EVENT_PREFIX = "db_admin."
+
+
+def _reject_immutable(
+    container: Container, table: str, op: str,
+    pk_col_name: str | None = None, pks: list | None = None,
+) -> None:
+    if table in AUDIT_TABLES:
+        raise HTTPException(status_code=403, detail=f"审计表 {table!r} 只追加，禁止 {op}")
+    if table == "events" and pks:
+        from sqlalchemy import bindparam as _bp
+        stmt = text(
+            f"SELECT {pk_col_name}, type FROM events WHERE {pk_col_name} IN :ids"
+        ).bindparams(_bp("ids", expanding=True))
+        with container.repo.engine.connect() as conn:
+            for rid, rtype in conn.execute(stmt, {"ids": list(pks)}).fetchall():
+                if str(rtype or "").startswith(AUDIT_EVENT_PREFIX):
+                    raise HTTPException(
+                        status_code=403,
+                        detail=f"审计留痕行 events#{rid}（{rtype}）禁止 {op}",
+                    )
+
+
 def _validate_identifier(name: str, kind: str) -> str:
     """校验列名等 SQL 标识符，防止 ORDER BY 列名注入"""
     if not _IDENT_RE.match(name):
@@ -607,6 +633,7 @@ def create_row(
     主键冲突返回 409；写入成功立即审计。
     """
     _validate_table(table)
+    _reject_immutable(container, table, "create")
     cols = _get_columns(container, table)
     col_by_name = {c["name"]: c for c in cols}
 
@@ -689,6 +716,7 @@ def update_row(
         raise HTTPException(status_code=400, detail="仅支持单主键表的更新")
     pk_col = pk_cols[0]
     pk_val = _parse_value(pk_value, pk_col["type"])
+    _reject_immutable(container, table, "update", pk_col["name"], [pk_val])
 
     values = _collect_update_values(col_by_name, pk_col, pk_val, body.values)
 
@@ -738,6 +766,7 @@ def delete_row(
         raise HTTPException(status_code=400, detail="仅支持单主键表的删除")
     pk_col = pk_cols[0]
     pk_val = _parse_value(pk_value, pk_col["type"])
+    _reject_immutable(container, table, "delete", pk_col["name"], [pk_val])
 
     try:
         with container.repo.engine.begin() as conn:
@@ -779,6 +808,7 @@ def batch_delete_rows(
     pk_col = pk_cols[0]
 
     converted = [_parse_value(v, pk_col["type"]) for v in body.ids]
+    _reject_immutable(container, table, "batch_delete", pk_col["name"], converted)
     try:
         with container.repo.engine.begin() as conn:
             # 先处理级联
@@ -978,6 +1008,7 @@ def import_rows(
     - 需要 confirm_token（导入可能产生大量数据）
     """
     _validate_table(table)
+    _reject_immutable(container, table, "import")
     _validate_import_body(body)
 
     cols = _get_columns(container, table)
