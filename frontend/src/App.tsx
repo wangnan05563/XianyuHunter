@@ -48,6 +48,8 @@ const MenuAdmin = lazyRetry(() => import('./pages/MenuAdmin'))
 const Notifications = lazyRetry(() => import('./pages/Notifications'))
 // 行动中心：五类来源统一收件箱（FR-22），与旧通知中心并存，旧路由继续可达
 const Inbox = lazyRetry(() => import('./pages/Inbox'))
+// FR-15 账号矩阵：/accounts「账号与风控」一级入口的主体视图（旧风控中心保留在 /anticrawl）
+const AccountMatrix = lazyRetry(() => import('./pages/Accounts/AccountMatrix'))
 // 半自动模式确认抢单页：外部通知点击链接后到达，复用 manual-takeover 接口
 const ConfirmBuy = lazyRetry(() => import('./pages/ConfirmBuy'))
 // 价格行情看板 + 数据导出：menu_registry.yaml 已注册、sheetRegistry 已收录，
@@ -107,7 +109,7 @@ export default function App() {
             <Route path="dashboard" element={<Navigate to="/" replace />} />
             <Route path="opportunities" element={<LazyRoute><OpportunitiesPage /></LazyRoute>} />
             <Route path="price" element={<LazyRoute><PriceDashboard /></LazyRoute>} />
-            <Route path="accounts" element={<LazyRoute><AntiCrawl /></LazyRoute>} />
+            <Route path="accounts" element={<LazyRoute><AccountMatrix /></LazyRoute>} />
             <Route path="inbox" element={<LazyRoute><Inbox /></LazyRoute>} />
             <Route path="copilot" element={<LazyRoute><Chatbot /></LazyRoute>} />
             <Route path="tasks" element={<LazyRoute><TaskList /></LazyRoute>} />

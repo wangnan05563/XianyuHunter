@@ -68,6 +68,24 @@ def list_accounts(request: Request) -> dict[str, Any]:
     return {"accounts": items, "items": items, "count": len(items)}
 
 
+@router.get("/accounts/matrix")
+def accounts_matrix(request: Request) -> dict[str, Any]:
+    """FR-15 账号矩阵：在线状态/健康分/Cookie 年龄/最近成功/绑定任务/代理/风险标签
+
+    纯只读聚合（modules/account_matrix），不触发浏览器探测、不写状态。
+    逐账号独立计算，任一账号异常不影响其他账号行（切换账号不污染口径）。
+    """
+    from xianyu_hunter.modules.account_matrix import build_matrix
+
+    user_manager = get_user_manager()
+    current_user_id = getattr(request.state, "user_id", _DEFAULT_USER_ID)
+    return build_matrix(
+        user_manager.engine,
+        user_manager.list_users(),
+        current_user_id=current_user_id,
+    )
+
+
 @router.post("/switch")
 def switch_account(body: SwitchAccountBody, request: Request) -> Any:
     """切换账号：签发新 session_token + 写入 xh_token cookie

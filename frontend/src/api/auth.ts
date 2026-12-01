@@ -267,6 +267,48 @@ export const authApi = {
         params: { user_id: userId, limit },
       })
       .then((r) => r.data),
+
+  // FR-15 账号矩阵：七要素一屏聚合（只读，不触发浏览器探测）
+  getAccountMatrix: () =>
+    client.get<AccountMatrixResult>('/api/auth/accounts/matrix').then((r) => r.data),
+}
+
+// ===== FR-15 账号矩阵类型（与后端 modules/account_matrix.py 输出对齐）=====
+export type AccountHealthReason = {
+  key: string
+  label: string
+  score: number
+  max: number
+  detail: string
+}
+
+export type AccountMatrixRow = {
+  user_id: string
+  nickname: string
+  custom_alias: string
+  status: 'active' | 'expired' | 'disabled'
+  online: boolean
+  is_current: boolean
+  last_active_at?: string | null
+  last_login_at?: string | null
+  cookie: {
+    count: number
+    age_days: number | null
+    expired_count: number
+    first_created_at?: string
+    latest_updated_at?: string
+  }
+  last_success_at: string | null
+  bound_tasks: { id: string; name: string; status: string }[]
+  proxy: { total: number; active: number; disabled: number; note: string }
+  risk_tags: string[]
+  health: { score: number; reasons: AccountHealthReason[] }
+}
+
+export type AccountMatrixResult = {
+  accounts: AccountMatrixRow[]
+  summary: { total: number; online: number; expired: number; disabled: number; runnable: number }
+  generated_at: string
 }
 
 // 已登录账号信息：与后端 api_accounts.py AccountInfo 对齐
