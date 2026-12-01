@@ -5,8 +5,13 @@ import { App as AntdApp } from 'antd'
 import { MemoryRouter } from 'react-router-dom'
 
 const api = vi.hoisted(() => ({ getAccountMatrix: vi.fn() }))
+// FR-16 诊断面板随矩阵页挂载：mock 掉避免真实请求，给一个健康空态
+const diagApi = vi.hoisted(() => ({
+  getProfiles: vi.fn(), run: vi.fn(), getHistory: vi.fn(),
+}))
 
 vi.mock('../../../api/auth', () => ({ authApi: api }))
+vi.mock('../../../api/diagnostics', () => ({ diagnosticsApi: diagApi }))
 
 import AccountMatrix from '../AccountMatrix'
 import type { AccountMatrixResult, AccountMatrixRow } from '../../../api/auth'
@@ -70,6 +75,18 @@ function renderPage() {
 beforeEach(() => {
   vi.clearAllMocks()
   api.getAccountMatrix.mockResolvedValue(matrixFixture())
+  diagApi.getProfiles.mockResolvedValue({
+    user_id: 'u1',
+    profiles: {
+      file: { exists: true, path: 'cookies_u1.json', mtime: new Date().toISOString(), count: 12, missing_key: [], token: { found: true, expired: false } },
+      db: { count: 12, latest_updated_at: new Date().toISOString(), latest_age_sec: 10, missing_key: [] },
+      session: { exists: true, status: 'active', last_login_age_sec: 60, last_active_age_sec: 30 },
+      layers: [{ name: 'identity', valid: true }],
+    },
+    issues: [],
+    summary: { issue_count: 0, critical: 0, self_healable: 0 },
+  })
+  diagApi.getHistory.mockResolvedValue({ runs: [] })
 })
 
 describe('FR-15 账号矩阵', () => {

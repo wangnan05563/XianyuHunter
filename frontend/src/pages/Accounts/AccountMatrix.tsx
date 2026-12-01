@@ -12,6 +12,7 @@ import {
 import type { ColumnsType } from 'antd/es/table'
 import { LinkOutlined, ReloadOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
 import { authApi, type AccountMatrixResult, type AccountMatrixRow } from '../../api/auth'
+import DiagnosticsPanel from './DiagnosticsPanel'
 import { Link } from 'react-router-dom'
 
 const { Text } = Typography
@@ -175,6 +176,7 @@ export default function AccountMatrix() {
   ]
 
   return (
+    <>
     <Card
       title={<Space><SafetyCertificateOutlined />账号矩阵</Space>}
       extra={
@@ -228,5 +230,7 @@ export default function AccountMatrix() {
         }}
       />
     </Card>
+    <DiagnosticsPanel />
+    </>
   )
 }
