@@ -17,7 +17,8 @@ const MOBILE = read('../../../mobile/pages/Dashboard/index.tsx')
 describe('仪表盘页面标识', () => {
   it('桌面页有唯一 H1 与页面 testid', () => {
     expect(INDEX).toContain('data-testid="dashboard-page"')
-    expect(INDEX).toContain('<h1 className="dashboard-page-title">仪表盘</h1>')
+    // T06904：标题文案走 locales 层，契约只要求 H1 使用集中 key，不再锁死字面量
+    expect(INDEX).toContain('<h1 className="dashboard-page-title">{t(\'dashboard.title\')}</h1>')
     expect(INDEX).toContain('className="page-container xh-dashboard-page"')
   })
 

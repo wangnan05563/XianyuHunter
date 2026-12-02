@@ -22,6 +22,7 @@ import { CircuitStatusBadge } from '@/components/CircuitStatusBadge'
 import CopilotDrawer from '@/components/CopilotDrawer'
 import { useFailedSources } from '../../hooks/useFailedSources'
 import { TASK_STATUS } from '../../constants/taskStatus'
+import { t } from '../../locales'
 import './dashboard.css'
 
 // SSE lastEventId 持久化 key：提取到模块级，供 handleSseAppEvent 与 connect 共享（S2004 提取避免嵌套过深）
@@ -34,18 +35,18 @@ type DataSourceKey =
   | 'spark:events' | 'spark:orders_pending' | 'spark:orders_succeeded' | 'spark:orders_failed'
 
 const SOURCE_LABELS: Record<DataSourceKey, string> = {
-  overview: '统计卡',
-  kpi: '业务 KPI',
-  events: '事件流',
-  histogram: '价格分布',
-  tasks: '任务列表（价格分布筛选）',
-  alert: '异常雷达',
-  funnel: '评估漏斗',
-  trend: '趋势大图',
-  'spark:events': '事件曲线',
-  'spark:orders_pending': '待支付曲线',
-  'spark:orders_succeeded': '成功曲线',
-  'spark:orders_failed': '失败曲线',
+  overview: t('dashboard.sources.overview'),
+  kpi: t('dashboard.sources.kpi'),
+  events: t('dashboard.sources.events'),
+  histogram: t('dashboard.sources.histogram'),
+  tasks: t('dashboard.sources.tasks'),
+  alert: t('dashboard.sources.alert'),
+  funnel: t('dashboard.sources.funnel'),
+  trend: t('dashboard.sources.trend'),
+  'spark:events': t('dashboard.sources.sparkEvents'),
+  'spark:orders_pending': t('dashboard.sources.sparkPending'),
+  'spark:orders_succeeded': t('dashboard.sources.sparkSucceeded'),
+  'spark:orders_failed': t('dashboard.sources.sparkFailed'),
 }
 
 // sparkline 指标名与 StatCardsSection 取用的 key 一一对应：
@@ -295,18 +296,18 @@ export default function Dashboard() {
     <div className="page-container xh-dashboard-page" data-testid="dashboard-page">
       <header className="dashboard-page-header">
         <div>
-          <h1 className="dashboard-page-title">仪表盘</h1>
-          <p className="dashboard-page-subtitle">系统总览 · 关键指标、告警、事件流与价格分布，每 60 秒自动刷新</p>
+          <h1 className="dashboard-page-title">{t('dashboard.title')}</h1>
+          <p className="dashboard-page-subtitle">{t('dashboard.subtitle')}</p>
         </div>
         <div className="dashboard-page-actions">
           <Space align="center">
             <CircuitStatusBadge />
             {/* FR-28：只读副驾入口，与任务助手 Chatbot 链路分离 */}
-            <TipButton size="small" icon={<RobotOutlined />} onClick={() => setCopilotOpen(true)} tip="只读 AI 副驾：查询机会/价格/账号/执行四类数据，每条结论附来源 chip">
-              只读副驾
+            <TipButton size="small" icon={<RobotOutlined />} onClick={() => setCopilotOpen(true)} tip={t('dashboard.copilotTip')}>
+              {t('dashboard.copilot')}
             </TipButton>
-            <TipButton size="small" icon={<LineChartOutlined />} onClick={() => setTrendOpen(true)} tip="打开趋势大图，可切换指标与 7 / 30 / 90 天范围">
-              趋势大图
+            <TipButton size="small" icon={<LineChartOutlined />} onClick={() => setTrendOpen(true)} tip={t('dashboard.trendTip')}>
+              {t('dashboard.trend')}
             </TipButton>
           </Space>
         </div>
@@ -324,8 +325,8 @@ export default function Dashboard() {
               <TipButton
                 size="small"
                 onClick={() => { loadOverview(); loadSparklines(); loadAlert(); loadFunnel(); if (trendOpen) loadTrendData() }}
-                tip="重新拉取全部数据源">
-                全部重试
+                tip={t('dashboard.retryAllTip')}>
+                {t('dashboard.retryAll')}
               </TipButton>
             }
             style={{ marginBottom: 16 }}

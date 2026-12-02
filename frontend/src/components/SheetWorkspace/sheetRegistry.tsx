@@ -96,6 +96,8 @@ export const sheetRegistry: SheetMeta[] = [
   { path: '/copilot', title: 'AI 副驾', icon: <RobotOutlined />, component: lazyRetry(() => import('../../pages/Chatbot')) },
   // T06801 设备配对页（FR-33）：menu_registry 已有入口，本表补注册
   { path: '/config/pairing', title: '设备配对', icon: <SafetyCertificateOutlined />, component: lazyRetry(() => import('../../pages/Config/DevicePairing')) },
+  // FR-30 提案审批中心（T06880）：列表/详情/一次性令牌确认
+  { path: '/proposals', title: '提案审批', icon: <AuditOutlined />, component: lazyRetry(() => import('../../pages/Proposals')) }
 ]
 
 /**
