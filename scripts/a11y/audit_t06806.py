@@ -160,6 +160,37 @@ AXE_RUN_JS = """async () => {
 }"""
 
 
+def cdp_evaluate(pg, expression, arg=None, timeout_ms=15000, await_promise=False):
+    """带硬超时的页面内 JS 执行（T06900）。
+
+    Playwright 的 page.evaluate 没有 timeout 参数；当页面被 antd 动画帧/样式收敛
+    卡住主线程时，调用会无限等待，整轮矩阵无法推进。改用 CDP Runtime.evaluate
+    的 timeout 字段：超时后 Chromium 会终止本次执行，页面仍可继续使用。
+    """
+    session = pg.context.new_cdp_session(pg)
+    try:
+        if arg is None:
+            expr = f"({expression})()"
+        else:
+            expr = f"({expression})({json.dumps(arg)})"
+        resp = session.send("Runtime.evaluate", {
+            "expression": expr,
+            "returnByValue": True,
+            "awaitPromise": bool(await_promise),
+            "timeout": int(timeout_ms),
+        })
+        if resp.get("exceptionDetails"):
+            detail = resp["exceptionDetails"]
+            raise RuntimeError(detail.get("text") or detail.get("exception", {}).get("description") or "JS 执行异常")
+        return resp.get("result", {}).get("value")
+    finally:
+        try:
+            session.detach()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+
 def main():
     base = "http://127.0.0.1:8020/xianyu"
     quick = "--quick" in sys.argv
@@ -174,35 +205,48 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, executable_path=CHROME)
         # ---- 响应式溢出矩阵 ----
+        # T06900：同一视口/zoom 复用单页（108 组合 → 6 个页面），避免每路由新建
+        # context/renderer 累积导致浏览器失去响应；每路由清空本地状态，保持初始态。
         for w, h in VIEWPORTS:
             for zoom in ZOOMS:
-                for rt in routes:
-                    pg = browser.new_page(viewport={"width": w, "height": h})
-                    try:
-                        pg.goto(base + rt, wait_until="load", timeout=15000)
-                        pg.wait_for_timeout(1400)
-                        if zoom != 1.0:
-                            pg.evaluate("(z) => { document.documentElement.style.zoom = String(z); }", zoom)
-                            pg.wait_for_timeout(400)
-                        data = pg.evaluate(OVERFLOW_JS)
-                    except Exception as e:
-                        data = {"error": str(e)[:120]}
-                    key = rt + "@" + str(w) + "x" + str(int(zoom * 100))
-                    results["routes"][key] = data
+                pg = browser.new_page(viewport={"width": w, "height": h})
+                pg.set_default_timeout(15000)
+                pg.on("dialog", lambda d: d.dismiss())
+                try:
+                    for rt in routes:
+                        try:
+                            pg.goto(base + rt, wait_until="load", timeout=15000)
+                            pg.wait_for_timeout(1400)
+                            if zoom != 1.0:
+                                cdp_evaluate(pg, "(z) => { document.documentElement.style.zoom = String(z); }", zoom)
+                                pg.wait_for_timeout(400)
+                            data = cdp_evaluate(pg, OVERFLOW_JS)
+                        except Exception as e:
+                            data = {"error": str(e)[:120]}
+                        key = rt + "@" + str(w) + "x" + str(int(zoom * 100))
+                        results["routes"][key] = data
+                        print("matrix", key, "ok" if "error" not in data else "error", flush=True)
+                        try:
+                            cdp_evaluate(pg, "() => { localStorage.clear(); sessionStorage.clear(); }", timeout_ms=3000)
+                        except Exception:  # noqa: BLE001
+                            pass
+                finally:
                     pg.close()
-            print("overflow matrix done for width", w, flush=True)
+                print("overflow matrix done for width", w, "zoom", zoom, flush=True)
 
         # ---- axe + 对比度（1440 桌面档，代表路由）----
         axe_src = AXE_JS.read_text(encoding="utf-8")
         pg = browser.new_page(viewport={"width": 1440, "height": 900})
+        pg.set_default_timeout(15000)
+        pg.on("dialog", lambda d: d.dismiss())
         for rt in (routes if not quick else ["/", "/tasks", "/m/opportunities"]):
             try:
                 pg.goto(base + rt, wait_until="load", timeout=15000)
                 pg.wait_for_timeout(1500)
-                pg.evaluate("(src) => { const s = document.createElement('script'); s.textContent = src; document.head.appendChild(s); }", axe_src)
-                violations = pg.evaluate(AXE_RUN_JS)
+                pg.add_script_tag(content=axe_src)
+                violations = cdp_evaluate(pg, AXE_RUN_JS, timeout_ms=30000, await_promise=True)
                 results["axe"][rt] = violations
-                results["contrast"][rt] = pg.evaluate(CONTRAST_JS)
+                results["contrast"][rt] = cdp_evaluate(pg, CONTRAST_JS)
             except Exception as e:
                 results["axe"][rt] = [{"id": "RUN_ERROR", "impact": "serious", "n": 1, "sample": str(e)[:100]}]
             print("axe done", rt, flush=True)
@@ -210,6 +254,8 @@ def main():
 
         # ---- 键盘走查（关键路由，Tab 30 次）----
         pg = browser.new_page(viewport={"width": 1440, "height": 900})
+        pg.set_default_timeout(10000)
+        pg.on("dialog", lambda d: d.dismiss())
         for rt in (["/", "/tasks/new", "/m/opportunities"] if not quick else ["/"]):
             try:
                 pg.goto(base + rt, wait_until="load", timeout=15000)
@@ -217,7 +263,7 @@ def main():
                 seq, seen = [], set()
                 for _ in range(30):
                     pg.keyboard.press("Tab")
-                    a = pg.evaluate(ACTIVE_JS)
+                    a = cdp_evaluate(pg, ACTIVE_JS, timeout_ms=5000)
                     sig = a.get("tag", "?") + ":" + a.get("text", "")
                     if sig not in seen:
                         seen.add(sig)
