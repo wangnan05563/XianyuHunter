@@ -58,6 +58,8 @@ const ConfirmBuy = lazyRetry(() => import('./pages/ConfirmBuy'))
 // 此前缺 Route 导致 URL 落到兜底分支被静默送回首页（T02584/FR-A-2）
 const PriceDashboard = lazyRetry(() => import('./pages/PriceDashboard'))
 const Export = lazyRetry(() => import('./pages/Export'))
+// FR-30 提案审批中心（T06880）：列表/详情 diff/一次性令牌确认/拒绝
+const Proposals = lazyRetry(() => import('./pages/Proposals'))
 // 未知路由的显式落点（替代静默 Navigate to="/"）
 const NotFound = lazyRetry(() => import('./pages/NotFound'))
 
@@ -124,6 +126,7 @@ export default function App() {
             <Route path="timeline" element={<LazyRoute><Timeline /></LazyRoute>} />
             <Route path="price-dashboard" element={<LazyRoute><PriceDashboard /></LazyRoute>} />
             <Route path="export" element={<LazyRoute><Export /></LazyRoute>} />
+            <Route path="proposals" element={<LazyRoute><Proposals /></LazyRoute>} />
             <Route path="logs" element={<LazyRoute><Logs /></LazyRoute>} />
             <Route path="logs/errors" element={<LazyRoute><ErrorLogs /></LazyRoute>} />
             <Route path="config/price" element={<LazyRoute><PriceStrategy /></LazyRoute>} />
