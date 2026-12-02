@@ -547,3 +547,48 @@ def test_batch_unknown_item_rejects_whole_batch_without_state_write(
                for check in data["items"][1]["checks"])
     assert _states(tmp_repo) == []
     assert len(_actions(tmp_repo)) == 2
+
+
+def test_queue_large_candidate_set_uses_sql_pushdown(
+    client: TestClient, tmp_repo: Repository, monkeypatch,
+) -> None:
+    """T06886：候选量 >1000 时走 SQL 下推分页，响应契约与旧路径一致。"""
+    from xianyu_hunter.web.routes import api_opportunities as opp_api
+
+    _seed_task(tmp_repo, max_price=200.0)
+    for i in range(1002):
+        item_id = f"bulk-{i:04d}"
+        _seed_item(
+            tmp_repo, item_id, price=100.0,
+            first_seen=_now() - timedelta(minutes=i % 600),
+            title=f"批量商品-{i}",
+        )
+        _seed_eval(tmp_repo, item_id, risk_level="low", score=90)
+
+    monkeypatch.setattr(opp_api, "_QUEUE_PUSHDOWN_THRESHOLD", 1000)
+    pushed = client.get("/api/opportunities?limit=50", headers=_auth_headers())
+    assert pushed.status_code == 200, pushed.text
+    pushed_data = pushed.json()
+    assert pushed_data["total"] == 1002
+    assert len(pushed_data["items"]) == 50
+    assert pushed_data["counts"]["pending"] == 1002
+    assert all(item["status"] == "pending" for item in pushed_data["items"])
+
+    monkeypatch.setattr(opp_api, "_QUEUE_PUSHDOWN_THRESHOLD", 10**9)
+    baseline = client.get("/api/opportunities?limit=50", headers=_auth_headers())
+    assert baseline.status_code == 200, baseline.text
+    baseline_data = baseline.json()
+    assert baseline_data["total"] == pushed_data["total"]
+    assert [item["item_id"] for item in baseline_data["items"][:10]] == [
+        item["item_id"] for item in pushed_data["items"][:10]
+    ]
+
+    monkeypatch.setattr(opp_api, "_QUEUE_PUSHDOWN_THRESHOLD", 1000)
+    filtered = client.get(
+        "/api/opportunities?status=pending&limit=50", headers=_auth_headers()
+    )
+    assert filtered.status_code == 200, filtered.text
+    filtered_data = filtered.json()
+    assert filtered_data["total"] == 1002
+    assert len(filtered_data["items"]) == 50
+    assert filtered_data["counts"]["pending"] == 1002

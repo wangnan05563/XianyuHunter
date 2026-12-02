@@ -99,6 +99,9 @@ _ACTIVE_ORDER_PARAMS = {
 _MISSED_AFTER_DAYS = 30
 # 评分低于 70 不直接给「批准」，先进入需核验，避免低可信度机会被批量批准
 _REVIEW_SCORE_THRESHOLD = 70
+# 候选量超过该阈值才启用 SQL 下推分页：1000 条内保持原有全量投影路径，
+# 避免小库排序/计数口径发生任何变化（T06886 边界）。
+_QUEUE_PUSHDOWN_THRESHOLD = 1000
 
 _RISK_LABELS = {
     "low": "低风险",
@@ -252,6 +255,160 @@ _DETAIL_SQL = f"""
     WHERE i.user_id = :uid AND i.id = :item_id
     LIMIT 1
 """
+
+
+# T06886：候选量 >1000 时使用 SQL 下推列，避免把 2 万行全量物化到 Python 再过滤。
+# stats 先算可下推的派生列，base 再补 freshness/rank_score/派生状态；
+# 状态口径与 _project 的优先级严格对齐（执行订单 > 已售/超期 > 忽略 > 观察 > 评分/目标价 > 待决策）。
+_QUEUE_BASE_CTE = f"""
+    WITH latest AS ({_latest_eval_sql()}),
+    stats AS (
+        SELECT
+            i.rowid AS _rowid,
+            i.id AS item_id,
+            i.title,
+            i.price,
+            i.thumb_url,
+            i.region,
+            i.want_cnt,
+            i.view_cnt,
+            i.first_seen,
+            i.last_seen,
+            i.is_sold,
+            i.task_id,
+            i.seller_id,
+            t.name AS task_name,
+            t.max_price,
+            l.score AS score,
+            l.risk_level,
+            l.evaluated_at,
+            s.status AS override_status,
+            s.note AS override_note,
+            s.updated_at AS override_updated_at,
+            MAX(
+                COALESCE(julianday(:now) - julianday(i.first_seen), 0.0),
+                0.0
+            ) AS age_days,
+            CASE
+                WHEN t.max_price IS NULL THEN 0.0
+                ELSE ROUND(MAX(t.max_price - COALESCE(i.price, 0.0), 0.0), 2)
+            END AS saving,
+            ROUND(MIN(MAX(COALESCE(l.score, 0) / 100.0, 0.0), 1.0), 4) AS confidence,
+            CASE WHEN EXISTS (
+                SELECT 1 FROM orders o
+                WHERE o.item_id = i.id
+                  AND o.user_id = :uid
+                  AND o.type = 'real'
+                  AND o.status IN (:pending_pay, :takeover_pending, :succeeded)
+            ) THEN 1 ELSE 0 END AS has_active_order
+        FROM items i
+        JOIN latest l ON l.item_id = i.id
+        LEFT JOIN tasks t ON t.id = i.task_id AND t.user_id = :uid
+        LEFT JOIN opportunity_states s ON s.item_id = i.id AND s.user_id = :uid
+        WHERE i.user_id = :uid
+          AND l.risk_level = 'low'
+          AND (:task_id IS NULL OR i.task_id = :task_id)
+          AND (
+              :q IS NULL
+              OR instr(lower(i.title), lower(:q)) > 0
+          )
+    ),
+    base AS (
+        SELECT
+            stats.*,
+            MAX(
+                0.05,
+                ROUND(1.0 / (1.0 + age_days / 7.0), 4)
+            ) AS freshness,
+            ROUND(
+                saving * confidence * MAX(
+                    0.05,
+                    ROUND(1.0 / (1.0 + age_days / 7.0), 4)
+                ),
+                4
+            ) AS rank_score,
+            CASE
+                WHEN has_active_order = 1 THEN 'executed'
+                WHEN COALESCE(is_sold, 0) <> 0 THEN 'missed'
+                WHEN age_days > {_MISSED_AFTER_DAYS} THEN 'missed'
+                WHEN override_status = 'ignored' THEN 'missed'
+                WHEN override_status = 'observing' THEN 'observing'
+                WHEN COALESCE(score, 0) < {_REVIEW_SCORE_THRESHOLD} THEN 'needs_review'
+                WHEN max_price IS NULL THEN 'needs_review'
+                WHEN price > max_price THEN 'needs_review'
+                ELSE 'pending'
+            END AS status
+        FROM stats
+    )
+"""
+
+_QUEUE_COUNTS_SQL = _QUEUE_BASE_CTE + """
+    SELECT status, COUNT(*) AS cnt
+    FROM base
+    GROUP BY status
+"""
+
+
+def _queue_order_clause(sort: str, order: str) -> str | None:
+    """生成白名单排序片段；返回 None 表示该排序暂不支持下推。"""
+    direction = "DESC" if order == "desc" else "ASC"
+    if sort == "score":
+        return f"rank_score {direction}, saving {direction}, _rowid ASC"
+    if sort == "saving":
+        return f"saving {direction}, rank_score {direction}, _rowid ASC"
+    if sort == "confidence":
+        return f"confidence {direction}, rank_score {direction}, _rowid ASC"
+    if sort == "price_asc":
+        return "price ASC, rank_score DESC, _rowid ASC"
+    if sort == "first_seen":
+        return f"first_seen {direction}, rank_score {direction}, _rowid ASC"
+    return None
+
+
+def _queue_scope_counts(
+    container: Container, user_id: str, *, task_id: str | None, q: str | None, now: datetime,
+) -> dict[str, int]:
+    params = {
+        "uid": user_id,
+        "now": now.isoformat(timespec="seconds"),
+        "task_id": task_id,
+        "q": q,
+        **_ACTIVE_ORDER_PARAMS,
+    }
+    with container.repo.engine.connect() as conn:
+        rows = conn.execute(sa_text(_QUEUE_COUNTS_SQL), params).mappings().all()
+    counts = {key: 0 for key in _STATUS_LABELS}
+    for row in rows:
+        status = row["status"]
+        if status in counts:
+            counts[status] = int(row["cnt"] or 0)
+    return counts
+
+
+def _query_queue_page(
+    container: Container, user_id: str, *, status: str | None, task_id: str | None,
+    q: str | None, now: datetime, order_clause: str, limit: int, offset: int,
+) -> list[dict[str, Any]]:
+    sql = _QUEUE_BASE_CTE + f"""
+        SELECT *
+        FROM base
+        WHERE (:status IS NULL OR status = :status)
+        ORDER BY {order_clause}
+        LIMIT :limit OFFSET :offset
+    """
+    params = {
+        "uid": user_id,
+        "now": now.isoformat(timespec="seconds"),
+        "task_id": task_id,
+        "q": q,
+        "status": status,
+        "limit": limit,
+        "offset": offset,
+        **_ACTIVE_ORDER_PARAMS,
+    }
+    with container.repo.engine.connect() as conn:
+        rows = conn.execute(sa_text(sql), params).mappings().all()
+    return [dict(r) for r in rows]
 
 
 def _query_rows(container: Container, user_id: str) -> list[dict[str, Any]]:
@@ -1358,18 +1515,50 @@ def list_opportunities(
             order = saved_order
 
     now = _utcnow().replace(tzinfo=None)
-    items = [_project(row, now) for row in _query_rows(container, user_id)]
-    if task_id:
-        items = [item for item in items if item["task_id"] == task_id]
-    if q:
-        needle = q.casefold()
-        items = [item for item in items if needle in item["title"].casefold()]
-    counts = _counts(items)
-    if status:
-        items = [item for item in items if item["status"] == status]
-    total = len(items)
-    items = _sort_items(items, sort, order)
-    page = items[offset:offset + limit]
+    order_clause = _queue_order_clause(sort, order)
+    counts: dict[str, int] | None = None
+    page: list[dict[str, Any]]
+    total: int
+
+    if order_clause:
+        # 先做一次轻量状态聚合：候选量 ≤1000 时沿用旧的全量投影路径，确保
+        # 既有小库排序/计数逐字段不变；超过阈值才启用 SQL LIMIT/OFFSET。
+        db_counts = _queue_scope_counts(
+            container, user_id, task_id=task_id, q=q, now=now,
+        )
+        if sum(db_counts.values()) > _QUEUE_PUSHDOWN_THRESHOLD:
+            rows = _query_queue_page(
+                container, user_id, status=status, task_id=task_id, q=q, now=now,
+                order_clause=order_clause, limit=limit, offset=offset,
+            )
+            page = [_project(row, now) for row in rows]
+            counts = db_counts
+            total = sum(counts.values()) if not status else counts.get(status, 0)
+        else:
+            all_items = [_project(row, now) for row in _query_rows(container, user_id)]
+            if task_id:
+                all_items = [item for item in all_items if item["task_id"] == task_id]
+            if q:
+                needle = q.casefold()
+                all_items = [item for item in all_items if needle in item["title"].casefold()]
+            counts = _counts(all_items)
+            if status:
+                all_items = [item for item in all_items if item["status"] == status]
+            total = len(all_items)
+            page = _sort_items(all_items, sort, order)[offset:offset + limit]
+    else:
+        all_items = [_project(row, now) for row in _query_rows(container, user_id)]
+        if task_id:
+            all_items = [item for item in all_items if item["task_id"] == task_id]
+        if q:
+            needle = q.casefold()
+            all_items = [item for item in all_items if needle in item["title"].casefold()]
+        counts = _counts(all_items)
+        if status:
+            all_items = [item for item in all_items if item["status"] == status]
+        total = len(all_items)
+        page = _sort_items(all_items, sort, order)[offset:offset + limit]
+
     return {
         "items": page,
         "total": total,
