@@ -102,12 +102,14 @@ def _parse_dt(v: Any) -> datetime | None:
 
 def _read_file_cookies(user_id: str, cookie_dir: str | Path | None) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """读 CookieStore JSON 档案，返回 (元信息, cookie 列表)；文件不存在 exists=False"""
-    from xianyu_hunter.web.services.cookie_store import _cookie_json_path
+    from xianyu_hunter.web.services.cookie_store import _cookie_json_path, load_cookie_payload
     path = Path(cookie_dir) / Path(_cookie_json_path(user_id)).name if cookie_dir else _cookie_json_path(user_id)
     if not path.exists():
         return {"exists": False, "path": str(path)}, []
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = load_cookie_payload(path)
+        if data is None:
+            return {"exists": True, "path": str(path), "mtime": None, "error": "cookie archive decrypt failed"}, []
         mtime = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).replace(tzinfo=None)
         cookies = data.get("cookies") if isinstance(data, dict) else data
         return {"exists": True, "path": str(path), "mtime": mtime}, list(cookies or [])

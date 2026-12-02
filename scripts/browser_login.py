@@ -88,10 +88,9 @@ def _save_playwright_cookies(cookies: list[dict], data_dir: Path | None = None) 
             c for c in cookies
             if any(d in c.get("domain", "") for d in ("goofish.com", "taobao.com"))
         ]
-        cookie_file.write_text(
-            json.dumps(domain_cookies, ensure_ascii=False),
-            encoding="utf-8",
-        )
+        from xianyu_hunter.web.services.cookie_store import write_cookie_payload
+        if not write_cookie_payload(cookie_file, domain_cookies):
+            raise OSError(f"写入加密 Cookie 文件失败: {cookie_file}")
         print(f"[browser_login] Playwright Cookie 已保存到 {cookie_file} (count={len(domain_cookies)})", file=sys.stderr)
     except Exception as e:
         print(f"[browser_login] 保存 Playwright Cookie 失败: {e}", file=sys.stderr)

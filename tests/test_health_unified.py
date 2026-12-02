@@ -6,7 +6,6 @@
 - freshness 优先级：per-user 过期 + default 新鲜 → 结论取 default（T01717 根因场景）
 - reasons 逐条结构（source / cookie / issue）
 """
-import json
 import time
 
 import pytest
@@ -76,14 +75,14 @@ def client():
 
 def _write_archive(tmp_path, uid: str, cookies: list[dict], exported_at: float):
     """直接落盘档案文件（模拟真实档案数据）"""
+    from xianyu_hunter.web.services.cookie_store import write_cookie_payload
     payload = {
         "exported_at": exported_at,
         "method": "test",
         "cookie_count": len(cookies),
         "cookies": cookies,
     }
-    (tmp_path / f"cookies_{uid}.json").write_text(
-        json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    write_cookie_payload(tmp_path / f"cookies_{uid}.json", payload)
 
 
 def test_healthy_with_fresh_default_archive(client, tmp_path):
@@ -190,7 +189,8 @@ def test_self_heal_repairs_stale_per_user_from_default(client, tmp_path):
     assert data["status"] == "healthy"
 
     # per-user 档案已被修复：身份凭证与 default 一致，method 标记 self_heal
-    repaired = json.loads((tmp_path / "cookies_user_a.json").read_text(encoding="utf-8"))
+    from xianyu_hunter.web.services.cookie_store import load_cookie_payload
+    repaired = load_cookie_payload(tmp_path / "cookies_user_a.json")
     by_name = {c["name"]: c for c in repaired["cookies"]}
     fresh_by_name = {c["name"]: c for c in fresh}
     assert by_name["cookie2"]["value"] == fresh_by_name["cookie2"]["value"]
@@ -238,10 +238,10 @@ def test_invalid_returns_relogin_import_actions(client, tmp_path):
 def test_no_heal_when_archives_consistent(client, tmp_path):
     """档案一致健康 → 不触发自愈（self_healed=False，档案不被重写）"""
     _write_archive(tmp_path, "default", _full_cookies(), _NOW - 60)
-    before = (tmp_path / "cookies_default.json").read_text(encoding="utf-8")
+    before = (tmp_path / "cookies_default.json").read_bytes()
     resp = client.get("/api/auth/health/unified")
     data = resp.json()
     assert data["status"] == "healthy"
     assert data["self_healed"] is False
-    after = (tmp_path / "cookies_default.json").read_text(encoding="utf-8")
-    assert json.loads(before)["exported_at"] == json.loads(after)["exported_at"]
+    after = (tmp_path / "cookies_default.json").read_bytes()
+    assert before == after

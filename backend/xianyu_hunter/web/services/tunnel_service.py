@@ -69,7 +69,8 @@ class TunnelService:
         # 按 provider 类型传递专属参数
         kwargs: dict = {"binary_path": cfg.binary_path}
         if provider_name == "cpolar":
-            kwargs["authtoken"] = cfg.cpolar_authtoken
+            from xianyu_hunter.web.services.tunnel_credentials import get_cpolar_authtoken
+            kwargs["authtoken"] = get_cpolar_authtoken()
         elif provider_name == "tailscale":
             # 路径区分模式：path_prefix 非空时启用多应用路径前缀
             kwargs["path_prefix"] = cfg.path_prefix

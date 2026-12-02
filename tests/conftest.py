@@ -32,6 +32,34 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "backend"))
 
 
 @pytest.fixture(autouse=True)
+def isolate_secrets(tmp_path):
+    """隔离 secrets 回退存储，避免测试读写真实 Credential Locker / data/.secrets.json
+
+    为什么必须隔离：Cookie 档案加密会按需创建 Fernet 数据密钥并写入 secrets；
+    若测试走真实 keyring，会在开发机上留下测试密钥，且并发测试可能相互覆盖。
+    强制 fallback 后，Windows 上仍用 DPAPI 做真实加解密，能覆盖生产同路径行为。
+    """
+    from xianyu_hunter.infra import secrets as secrets_module
+
+    patches = [
+        patch.object(secrets_module, "KEYRING_AVAILABLE", False),
+        patch.object(secrets_module, "_RUNTIME_BROKEN", False),
+        patch.object(secrets_module, "_FALLBACK_FILE", tmp_path / "test-secrets.json"),
+        patch.object(secrets_module, "_FALLBACK_WARNED", True),
+    ]
+    for p in patches:
+        p.start()
+    try:
+        yield
+    finally:
+        for p in patches:
+            try:
+                p.stop()
+            except RuntimeError:
+                pass
+
+
+@pytest.fixture(autouse=True)
 def isolate_cookie_json(tmp_path):
     """自动隔离 CookieStore JSON 路径，避免测试污染生产 data/cookies_*.json
 

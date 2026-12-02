@@ -32,7 +32,11 @@ from xianyu_hunter.web.services.notification_engine import (
     ORDER_SCAN_MIN_INTERVAL_SEC,
     scan_and_notify,
 )
-from xianyu_hunter.web.services.cookie_store import get_cookie_store, _GOOFISH_KEY_COOKIES as _KEY_COOKIES
+from xianyu_hunter.web.services.cookie_store import (
+    get_cookie_store,
+    load_cookie_payload,
+    _GOOFISH_KEY_COOKIES as _KEY_COOKIES,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -102,9 +106,8 @@ def _check_cookies(user_id: str = "default") -> bool:
     last_login = get_data_dir() / 'last_login_cookies.json'
     if last_login.exists():
         try:
-            import json as _json
-            data = _json.loads(last_login.read_text(encoding='utf-8'))
-            cookies = data if isinstance(data, list) else data.get('cookies', [])
+            data = load_cookie_payload(last_login)
+            cookies = data if isinstance(data, list) else (data or {}).get('cookies', [])
             if cookies:
                 names = {c['name'] for c in cookies}
                 if _KEY_COOKIES & names:
@@ -641,7 +644,7 @@ def _load_cookie_data_for_health(
     last_login = get_data_dir() / "last_login_cookies.json"
     if last_login.exists():
         try:
-            raw = json.loads(last_login.read_text(encoding="utf-8"))
+            raw = load_cookie_payload(last_login)
             if isinstance(raw, list) and raw:
                 # 统一包装为 cookies_{user_id}.json 的 dict 格式，方便后续字段访问
                 data = {

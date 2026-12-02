@@ -847,8 +847,9 @@ def _cookies_table_exists(conn: sqlite3.Connection) -> bool:
 
 def _process_cookie_row(
     name: str, value: str, enc_value: bytes | None, result: dict[str, str],
+    aes_key: bytes | None = None,
 ) -> bool:
-    """处理单行 cookie：明文优先，否则检测 v20 加密格式
+    """处理单行 cookie：明文优先，v10 可解密，否则检测 v20 加密格式
 
     返回是否检测到 v20 加密（用于上层引导用户改用 CDP 方式）。
     为什么独立：原 for+if/elif+if 三层嵌套是认知复杂度的主要来源。
@@ -859,12 +860,17 @@ def _process_cookie_row(
     if value:
         result[name] = value
         return False
-    # value 为空但 encrypted_value 存在 → 检测加密格式
+    # value 为空但 encrypted_value 存在 → 尝试 v10 解密
     if not enc_value:
         return False
     enc_bytes = bytes(enc_value)
-    # v10 等旧格式理论上可解密，但 fetch-keys 场景不依赖解密
-    # 留空让后续 CDP 路径或手动输入兜底
+    if enc_bytes[:3] == b"v10" and aes_key:
+        from xianyu_hunter.web.services.chrome_cookie_crypt import decrypt_value
+        plain = decrypt_value(aes_key, enc_bytes)
+        if plain:
+            result[name] = plain
+            return False
+    # v20 无法离线解密，留空让 CDP 路径或手动输入兜底
     return enc_bytes[:3] == b"v20"
 
 
@@ -876,6 +882,8 @@ def _query_cookie_db(db_path: Path, requested_keys: list[str]) -> tuple[dict[str
     """
     result: dict[str, str] = {}
     v20_detected = False
+    from xianyu_hunter.web.services.chrome_cookie_crypt import master_key_for_cookie_db
+    aes_key = master_key_for_cookie_db(db_path)
     with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True) as conn:
         if not _cookies_table_exists(conn):
             return result, v20_detected  # 无表或数据库损坏 → 静默跳过
@@ -893,7 +901,7 @@ def _query_cookie_db(db_path: Path, requested_keys: list[str]) -> tuple[dict[str
             requested_keys,
         ).fetchall()
         for name, value, enc_value in rows:
-            if _process_cookie_row(name, value, enc_value, result):
+            if _process_cookie_row(name, value, enc_value, result, aes_key=aes_key):
                 v20_detected = True
     return result, v20_detected
 

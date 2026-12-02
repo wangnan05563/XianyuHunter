@@ -4,12 +4,13 @@
 
 安全层级：
 1. keyring（首选）：Windows DPAPI / macOS Keychain / Linux Secret Service
-2. fallback：base64 编码 + 文件权限限制（弱保护，仅防"肉眼误看"；
-   不防"有意读取"，启动时会打印警告）
+2. fallback：Windows 优先用当前用户 DPAPI 加密后落盘；非 Windows 或 DPAPI
+   不可用时退回 base64（仅防"肉眼误看"，不防"有意读取"，启动时打印警告）
 """
 from __future__ import annotations
 
 import base64
+import ctypes
 import json
 import os
 import stat
@@ -64,6 +65,10 @@ KEY_OPENAI_API_KEY = "openai_api_key"
 AI_PRESET_KEY_PREFIX = "openai_api_key_preset_"
 # Embedding 服务密钥（与 LLM 解耦：DeepSeek 等不支持 /embeddings 时需独立配置）
 KEY_EMBEDDING_API_KEY = "embedding_api_key"
+# 内网穿透 token：YAML 只保留非敏感配置，token 一律走 secrets
+KEY_CPOLAR_AUTHTOKEN = "cpolar_authtoken"
+# 本地数据加密密钥（账号 Cookie JSON / last_login 列表的 Fernet 数据密钥）
+KEY_COOKIE_STORE_DATA = "cookie_store_data_key"
 COOKIE_PREFIX = "cookie_"
 
 
@@ -153,6 +158,7 @@ def list_keys() -> list[str]:
                 KEY_WEBHOOK_URL, KEY_WEBHOOK_TOKEN,
                 KEY_NTFY_SERVER, KEY_NTFY_TOPIC, KEY_NTFY_TOKEN,
                 KEY_OPENAI_API_KEY, KEY_EMBEDDING_API_KEY,
+                KEY_CPOLAR_AUTHTOKEN, KEY_COOKIE_STORE_DATA,
             ]
             return [k for k in keys if get_secret(k) is not None]
         except Exception:
@@ -203,6 +209,70 @@ def migrate_from_env(env_path: str = ".env") -> int:
 
 _FALLBACK_FILE = Path("data/.secrets.json")
 _FALLBACK_WARNED = False
+_DPAPI_PREFIX = "dpapi:"
+_B64_PREFIX = "b64:"
+
+
+class _DataBlob(ctypes.Structure):
+    """Windows DPAPI 的 DATA_BLOB 结构（仅字段布局，无业务语义）"""
+    _fields_ = [
+        ("cbData", ctypes.c_ulong),
+        ("pbData", ctypes.POINTER(ctypes.c_char)),
+    ]
+
+
+def _dpapi_protect(plaintext: str) -> bytes | None:
+    """用当前 Windows 用户的 DPAPI 加密文本（keyring 不可用时的强回退）
+
+    返回 None 表示当前系统不是 Windows 或 DPAPI 调用失败；调用方应继续降级为
+    base64（并保留原有一次性警告），不能把失败伪装成加密成功。
+    """
+    if os.name != "nt":
+        return None
+    try:
+        dll = ctypes.WinDLL("crypt32.dll", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        raw = plaintext.encode("utf-8")
+        blob_in = _DataBlob(
+            len(raw), ctypes.cast(ctypes.create_string_buffer(raw, len(raw)),
+                                  ctypes.POINTER(ctypes.c_char))
+        )
+        blob_out = _DataBlob()
+        if not dll.CryptProtectData(
+            ctypes.byref(blob_in), None, None, None, None, 0x1, ctypes.byref(blob_out)
+        ):
+            return None
+        try:
+            return ctypes.string_at(blob_out.pbData, blob_out.cbData)
+        finally:
+            kernel32.LocalFree(blob_out.pbData)
+    except Exception:
+        return None
+
+
+def dpapi_unprotect(encrypted: bytes) -> bytes | None:
+    """用 Windows DPAPI 解密字节串；非 Windows / 失败时返回 None"""
+    if os.name != "nt" or not encrypted:
+        return None
+    try:
+        dll = ctypes.WinDLL("crypt32.dll", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        blob_in = _DataBlob(
+            len(encrypted), ctypes.cast(
+                ctypes.create_string_buffer(encrypted, len(encrypted)),
+                ctypes.POINTER(ctypes.c_char))
+        )
+        blob_out = _DataBlob()
+        if not dll.CryptUnprotectData(
+            ctypes.byref(blob_in), None, None, None, None, 0x1, ctypes.byref(blob_out)
+        ):
+            return None
+        try:
+            return ctypes.string_at(blob_out.pbData, blob_out.cbData)
+        finally:
+            kernel32.LocalFree(blob_out.pbData)
+    except Exception:
+        return None
 
 
 def _warn_fallback() -> None:
@@ -211,24 +281,35 @@ def _warn_fallback() -> None:
     if not _FALLBACK_WARNED:
         _FALLBACK_WARNED = True
         logger.warning(
-            "⚠ keyring 不可用，密钥以 base64 编码存储在 "
-            f"{_FALLBACK_FILE}（弱保护）。建议安装 keyring 后运行 "
-            "migrate_from_env() 迁移到系统密钥库。"
+            "⚠ keyring 不可用，敏感值改走本地回退存储 "
+            f"{_FALLBACK_FILE}（Windows 优先 DPAPI，非 Windows 仅 base64）。"
+            "建议安装 keyring 后运行 migrate_from_env() 迁移到系统密钥库。"
         )
 
 
 def _obfuscate(value: str) -> str:
-    """base64 编码：不是加密，仅防止肉眼直接看到明文
+    """回退存储编码：Windows 用 DPAPI，其他平台用 base64（弱保护）
 
-    为什么不用 Fernet 等真加密：密钥本身需要另一个密钥来加密，
-    对本地单用户工具来说，密钥管理复杂度远超安全收益。
-    keyring 才是正确方案，fallback 只是兜底。
+    为什么不把 base64 当加密：base64 只防肉眼误看，不防有意读取。Windows
+    是产品主目标，keyring 不可用时仍可用当前用户 DPAPI 做真实加密；仅当
+    DPAPI 也不可用（非 Windows/受限 ctypes）才退回 base64，并保留警告。
     """
-    return base64.b64encode(value.encode("utf-8")).decode("ascii")
+    protected = _dpapi_protect(value)
+    if protected is not None:
+        return _DPAPI_PREFIX + base64.b64encode(protected).decode("ascii")
+    return _B64_PREFIX + base64.b64encode(value.encode("utf-8")).decode("ascii")
 
 
 def _deobfuscate(value: str) -> str:
-    """base64 解码"""
+    """解码回退存储；兼容历史无前缀的纯 base64 值与新版前缀格式"""
+    if value.startswith(_DPAPI_PREFIX):
+        protected = base64.b64decode(value[len(_DPAPI_PREFIX):])
+        plain = dpapi_unprotect(protected)
+        if plain is None:
+            raise ValueError("DPAPI 解保护失败")
+        return plain.decode("utf-8")
+    if value.startswith(_B64_PREFIX):
+        value = value[len(_B64_PREFIX):]
     return base64.b64decode(value.encode("ascii")).decode("utf-8")
 
 

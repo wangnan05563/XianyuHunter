@@ -219,9 +219,9 @@ def test_import_archives_per_user_and_default(client, tmp_path):
     # 双档案均落盘
     assert (tmp_path / "cookies_user_a.json").exists()
     assert (tmp_path / "cookies_default.json").exists()
-    import json
+    from xianyu_hunter.web.services.cookie_store import load_cookie_payload
     for fname in ("cookies_user_a.json", "cookies_default.json"):
-        archive = json.loads((tmp_path / fname).read_text(encoding="utf-8"))
+        archive = load_cookie_payload(tmp_path / fname)
         assert archive["method"] == "import"
         names = {c["name"] for c in archive["cookies"]}
         assert {"cookie2", "sgcookie", "unb"} <= names

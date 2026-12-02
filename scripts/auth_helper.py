@@ -151,10 +151,15 @@ def _load_local_cookies_for_injection() -> list[dict]:
         if not f.exists():
             continue
         try:
-            raw = json.loads(f.read_text(encoding="utf-8"))
+            try:
+                from xianyu_hunter.web.services.cookie_store import load_cookie_payload
+                raw = load_cookie_payload(f)
+            except Exception:  # noqa: BLE001
+                # 独立子进程兜底：后端包不可用时仍兼容历史明文文件
+                raw = json.loads(f.read_text(encoding="utf-8"))
         except Exception:  # noqa: BLE001
             continue
-        cookies = raw if isinstance(raw, list) else (raw.get("cookies") or [])
+        cookies = raw if isinstance(raw, list) else ((raw or {}).get("cookies") or [])
         for c in cookies:
             if not isinstance(c, dict):
                 continue

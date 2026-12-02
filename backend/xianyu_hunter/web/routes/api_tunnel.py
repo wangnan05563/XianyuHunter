@@ -26,6 +26,7 @@ from xianyu_hunter.web.services.tunnel_providers import (
     TailscaleFunnelAuthError,
 )
 from xianyu_hunter.web.services.tunnel_notifications import notify_tunnel_started
+from xianyu_hunter.web.services import tunnel_credentials
 
 router = APIRouter(prefix="/api/tunnel", tags=["tunnel"])
 
@@ -131,13 +132,39 @@ def _save_tunnel_field(field: str, value: str) -> None:
     """将单个 tunnel 配置字段增量写入 config.yaml 并热重载
 
     用于 setup 向导：每步执行成功后立即持久化结果，避免后续步骤失败时丢失前序成果。
+    cpolar token 例外：只写 secrets，不再写入 YAML 明文。
     """
+    if field == "cpolar_authtoken":
+        tunnel_credentials.save_cpolar_authtoken(value)
+        return
     raw = _load_yaml_raw()
     tunnel_section = raw.get("tunnel", {})
     tunnel_section[field] = value
     raw["tunnel"] = tunnel_section
     _config_yaml_path().write_text(_dump_yaml_raw(raw), encoding="utf-8")
     reload_config()
+
+
+def _purge_legacy_cpolar_token() -> None:
+    """secrets 已有 token 时，删除 config.yaml 里的历史明文键"""
+    token = tunnel_credentials.get_cpolar_authtoken()
+    if not token:
+        return
+    from xianyu_hunter.infra import secrets
+    if not secrets.get_secret(secrets.KEY_CPOLAR_AUTHTOKEN):
+        return
+    raw = _load_yaml_raw()
+    tunnel_section = raw.get("tunnel") or {}
+    if not tunnel_section.get("cpolar_authtoken"):
+        return
+    tunnel_section.pop("cpolar_authtoken", None)
+    raw["tunnel"] = tunnel_section
+    try:
+        _config_yaml_path().write_text(_dump_yaml_raw(raw), encoding="utf-8")
+        reload_config()
+    except Exception:
+        # 清理旧明文失败不阻塞主流程；下次保存/启动会再次尝试
+        pass
 
 
 # ---------- 状态控制端点（免认证） ----------
@@ -156,6 +183,7 @@ def tunnel_status() -> JSONResponse:
 @router.post("/start")
 def tunnel_start() -> JSONResponse:
     """启动隧道，返回公网 URL"""
+    _purge_legacy_cpolar_token()
     svc = get_tunnel_service()
     try:
         url = svc.start()
@@ -211,7 +239,7 @@ def tunnel_stop() -> JSONResponse:
 def tunnel_config_get() -> JSONResponse:
     """获取当前隧道配置（authtoken 脱敏：仅保留末4位）"""
     cfg = get_config().tunnel
-    token = cfg.cpolar_authtoken
+    token = tunnel_credentials.get_cpolar_authtoken()
     # 脱敏：空值返回空串，非空仅显示末4位
     masked_token = token[-4:].rjust(len(token), "•") if token else ""
     return JSONResponse({
@@ -239,13 +267,15 @@ def tunnel_config_save(body: TunnelConfigBody) -> JSONResponse:
     new_raw = copy.deepcopy(raw)
 
     # 保留已有 authtoken：前端传空串表示"不修改"，只有非空才覆盖
-    existing_token = raw.get("tunnel", {}).get("cpolar_authtoken", "")
+    # token 只落 secrets，不再写入 config.yaml 明文
+    existing_token = tunnel_credentials.get_cpolar_authtoken()
     new_token = body.cpolar_authtoken if body.cpolar_authtoken else existing_token
+    if new_token:
+        tunnel_credentials.save_cpolar_authtoken(new_token)
 
     new_raw["tunnel"] = {
         "provider": body.provider,
         "local_port": body.local_port,
-        "cpolar_authtoken": new_token,
         "binary_path": body.binary_path,
         "auto_start": body.auto_start,
         "tunnel_mode": body.tunnel_mode,

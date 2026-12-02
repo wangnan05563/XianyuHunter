@@ -7,7 +7,6 @@
 """
 from __future__ import annotations
 
-import json
 import time
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -36,7 +35,8 @@ def _reset_orchestrator():
 def _backup_json() -> dict | None:
     """备份当前 JSON 数据，测试后恢复"""
     if _COOKIE_JSON.exists():
-        return json.loads(_COOKIE_JSON.read_text(encoding="utf-8"))
+        from xianyu_hunter.web.services.cookie_store import load_cookie_payload
+        return load_cookie_payload(_COOKIE_JSON)
     return None
 
 
@@ -46,8 +46,9 @@ def _restore_json(data: dict | None) -> None:
         if _COOKIE_JSON.exists():
             _COOKIE_JSON.unlink()
     else:
+        from xianyu_hunter.web.services.cookie_store import write_cookie_payload
         _COOKIE_JSON.parent.mkdir(parents=True, exist_ok=True)
-        _COOKIE_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        write_cookie_payload(_COOKIE_JSON, data)
     # 清除 CookieStore 缓存
     store = get_cookie_store()
     store._cache = None
@@ -56,6 +57,7 @@ def _restore_json(data: dict | None) -> None:
 
 def _write_mock_json(cookies: list[dict], method: str = "test") -> None:
     """写入 mock JSON 数据"""
+    from xianyu_hunter.web.services.cookie_store import write_cookie_payload
     _COOKIE_JSON.parent.mkdir(parents=True, exist_ok=True)
     data = {
         "exported_at": time.time(),
@@ -63,7 +65,7 @@ def _write_mock_json(cookies: list[dict], method: str = "test") -> None:
         "cookie_count": len(cookies),
         "cookies": cookies,
     }
-    _COOKIE_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_cookie_payload(_COOKIE_JSON, data)
     # 清除 CookieStore 缓存
     store = get_cookie_store()
     store._cache = None

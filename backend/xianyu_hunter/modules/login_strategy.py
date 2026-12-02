@@ -169,13 +169,15 @@ class LoginStrategySelector:
         json_path = Path("data") / "cookies.json"
         if json_path.exists():
             try:
-                import json
-                data = json.loads(json_path.read_text(encoding="utf-8"))
+                from xianyu_hunter.web.services.cookie_store import load_cookie_payload
+                data = load_cookie_payload(json_path)
+                if not isinstance(data, dict):
+                    data = {}
                 cookies = data.get("cookies", [])
                 names = {c.get("name", "") for c in cookies}
                 if self.KEY_COOKIES & names:
                     return True
-            except (json.JSONDecodeError, OSError):
+            except (ValueError, OSError):
                 pass
 
         # 2. 检查 SQLite

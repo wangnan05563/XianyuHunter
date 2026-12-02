@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from typing import Any, Protocol
 
+from xianyu_hunter.web.services.chrome_cookie_crypt import encrypt_value
+
 
 class _ConnectionLike(Protocol):
     """兼容 sqlite3.Connection 与 SQLAlchemy Connection 的最小接口"""
@@ -50,11 +52,11 @@ _CREATE_TABLE_SQL = """
 # 三个调用点原硬编码完全一致，收敛后仍保持不变
 _UPSERT_SQL = """
     INSERT OR REPLACE INTO cookies (
-        host_key, name, value, path, expires_utc,
+        host_key, name, value, encrypted_value, path, expires_utc,
         is_secure, is_httponly, creation_utc, last_access_utc,
         has_expires, is_persistent, priority, samesite,
         source_scheme, source_port
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, -1, 2, 0)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, -1, 2, 0)
 """
 
 
@@ -63,17 +65,30 @@ def init_cookie_table(conn: _ConnectionLike) -> None:
     conn.execute(_CREATE_TABLE_SQL)
 
 
-def upsert_cookie(conn: _ConnectionLike, cookie_data: dict) -> None:
+def upsert_cookie(
+    conn: _ConnectionLike, cookie_data: dict, *, aes_key: bytes | None = None,
+) -> None:
     """插入/更新单条 cookie（不捕获异常，由调用方决定错误处理策略）
 
     cookie_data 必须包含以下字段：
     host_key, name, value, path, expires_utc,
     is_secure, is_httponly, creation_utc, last_access_utc
+
+    ``aes_key`` 为 Chromium 主密钥时，value 会改写为 v10 密文写入
+    encrypted_value，value 列留空；密钥不可用则保持明文写入。
     """
+    value = cookie_data["value"]
+    encrypted_value: bytes | None = None
+    if aes_key and value:
+        encrypted = encrypt_value(aes_key, value)
+        if encrypted:
+            encrypted_value = encrypted
+            value = ""
     conn.execute(_UPSERT_SQL, (
         cookie_data["host_key"],
         cookie_data["name"],
-        cookie_data["value"],
+        value,
+        encrypted_value or b"",
         cookie_data["path"],
         cookie_data["expires_utc"],
         cookie_data["is_secure"],
@@ -83,7 +98,9 @@ def upsert_cookie(conn: _ConnectionLike, cookie_data: dict) -> None:
     ))
 
 
-def batch_upsert_cookies(conn: _ConnectionLike, cookies: list[dict]) -> int:
+def batch_upsert_cookies(
+    conn: _ConnectionLike, cookies: list[dict], *, aes_key: bytes | None = None,
+) -> int:
     """批量插入/更新 cookie
 
     单条失败不影响其他 cookie（与 cookie_store._sync_to_sqlite 原逻辑一致），
@@ -95,7 +112,7 @@ def batch_upsert_cookies(conn: _ConnectionLike, cookies: list[dict]) -> int:
     count = 0
     for cookie_data in cookies:
         try:
-            upsert_cookie(conn, cookie_data)
+            upsert_cookie(conn, cookie_data, aes_key=aes_key)
             count += 1
         except Exception:
             # 静默跳过单条失败，保持与原 _sync_to_sqlite 行为一致

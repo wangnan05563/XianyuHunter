@@ -31,6 +31,7 @@ from xianyu_hunter.paths import get_data_dir
 from xianyu_hunter.web.services.cookie_store import (
     get_cookie_store,
     _GOOFISH_KEY_COOKIES,
+    load_cookie_payload,
 )
 
 logger = get_logger()
@@ -128,8 +129,7 @@ def _load_cookie_data_for_health(store, user_id: str) -> tuple[dict | None, list
     last_login = get_data_dir() / _LAST_LOGIN_COOKIES_FILE
     if last_login.exists():
         try:
-            import json as _json
-            raw = _json.loads(last_login.read_text(encoding="utf-8"))
+            raw = load_cookie_payload(last_login)
             if isinstance(raw, list) and raw:
                 data = {
                     "exported_at": raw[0].get("expires", 0) if isinstance(raw[0], dict) else 0,
@@ -730,9 +730,7 @@ def _collect_health_sources(store, uid: str) -> list[dict]:
     last_login = get_data_dir() / _LAST_LOGIN_COOKIES_FILE
     if last_login.exists():
         try:
-            import json as _json
-
-            raw = _json.loads(last_login.read_text(encoding="utf-8"))
+            raw = load_cookie_payload(last_login)
             if isinstance(raw, list) and raw:
                 sources.append({
                     "source": _LAST_LOGIN_COOKIES_FILE,

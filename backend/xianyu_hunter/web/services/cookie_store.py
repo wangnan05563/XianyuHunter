@@ -21,10 +21,13 @@ import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
+from xianyu_hunter.infra import secret_box
 from xianyu_hunter.infra.yaml_config import get_config
 from xianyu_hunter.paths import get_browser_data_dir, get_data_dir
 from xianyu_hunter.web.services.cookie_db import batch_upsert_cookies, delete_cookies_by_domain, init_cookie_table
+from xianyu_hunter.web.services.chrome_cookie_crypt import master_key_for_cookie_db
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +52,57 @@ def _cookie_json_path(user_id: str = "default") -> Path:
     if not _USER_ID_RE.match(user_id):
         raise ValueError(f"invalid user_id: {user_id!r}")
     return Path(_COOKIE_JSON_DIR, f"cookies_{user_id}.json")
+
+
+def _atomic_write_json(path: Path, document: Any) -> bool:
+    """原子写 JSON 文件（同目录 tmp + replace）"""
+    try:
+        tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(
+            json.dumps(document, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(path)
+        return True
+    except OSError:
+        logger.error("写入 Cookie 档案失败: %s", path.name, exc_info=True)
+        return False
+
+
+def write_cookie_payload(path: Path, payload: Any) -> bool:
+    """加密写入 Cookie 档案（dict / list 均可）
+
+    加密不可用时直接失败（fail-closed），绝不把 Cookie 明文重新落盘；
+    调用方应把 False 当作写入失败反馈给用户，而不是继续使用旧明文。
+    """
+    sealed = secret_box.encrypt_payload(payload)
+    if sealed is None:
+        logger.error("Cookie 档案加密不可用，拒绝明文写入: %s", path.name)
+        return False
+    return _atomic_write_json(path, sealed)
+
+
+def load_cookie_payload(path: Path, *, migrate: bool = True) -> Any | None:
+    """读取 Cookie 档案（透明解密），旧明文在首次读取时一次性加密迁移
+
+    返回 None 表示文件不存在、JSON 损坏或密文无法解密。密文解密失败时绝不把
+    信封当业务数据返回，避免上层把 ciphertext 当 cookie 列表继续处理。
+    """
+    if not path.exists():
+        return None
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return None
+
+    if secret_box.is_envelope(raw):
+        return secret_box.decrypt_payload(raw)
+
+    if migrate:
+        # 旧版档案是明文 JSON；读取成功后立刻改写成密文，避免明文长期留存。
+        # 写失败不影响本次读取（可用性优先），下次读取会再次尝试迁移。
+        if write_cookie_payload(path, raw):
+            logger.info("Cookie 档案已从明文迁移为加密存储: %s", path.name)
+    return raw
 
 # 闲鱼登录关键 Cookie 名称 / 缓存 TTL / 测试值过滤 / 格式正则
 # 配置化（cookie_management 节点）：统一管理散落在 cookie_store / cookie_rotator /
@@ -539,7 +593,9 @@ class CookieStore:
         if not path.exists():
             return None
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = load_cookie_payload(path, migrate=True)
+            if not isinstance(data, dict):
+                return None
             with self._lock:
                 if self._cache is None:
                     self._cache = {}
@@ -555,25 +611,17 @@ class CookieStore:
             return None
 
     def _write_json(self, data: dict, user_id: str = "default") -> bool:
-        """原子写入指定用户的 JSON Cookie 文件"""
+        """原子加密写入指定用户的 JSON Cookie 文件"""
         path = _cookie_json_path(user_id)
-        try:
-            # 使用 pid + thread id 生成唯一 tmp 文件名，避免并发写入竞争同一个 .tmp 路径
-            # 为什么不用固定 .tmp：两个并发的 _write_json(user_id="default") 会
-            # 同时写 cookies_default.tmp 造成数据损坏，即便最终 replace 是原子的
-            tmp = path.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
-            tmp.parent.mkdir(parents=True, exist_ok=True)
-            tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-            tmp.replace(path)
-            with self._lock:
-                if self._cache is None:
-                    self._cache = {}
-                self._cache[user_id] = (data, time.time())
-            logger.info("Cookie 已导出到 JSON [%s]: %d 个, method=%s", user_id, data.get("cookie_count", 0), data.get("method"))
-            return True
-        except OSError as e:
-            logger.error("写入 Cookie JSON 失败 [%s]: %s", user_id, e)
+        if not write_cookie_payload(path, data):
             return False
+        with self._lock:
+            if self._cache is None:
+                self._cache = {}
+            self._cache[user_id] = (data, time.time())
+        logger.info("Cookie 已导出到加密 JSON [%s]: %d 个, method=%s",
+                    user_id, data.get("cookie_count", 0), data.get("method"))
+        return True
 
     def _check_sqlite(self) -> bool:
         """兜底方案：检查 browser-data SQLite 中是否有闲鱼 Cookie"""
@@ -616,6 +664,12 @@ class CookieStore:
         cookie_db.parent.mkdir(parents=True, exist_ok=True)
 
         now_utc = int(time.time()) + 11644473600  # Chrome 时间戳（Windows epoch）
+        aes_key = master_key_for_cookie_db(cookie_db)
+        if aes_key is None:
+            logger.warning(
+                "Chromium Cookie 主密钥不可用，browser-data Cookies 将保持明文: %s",
+                cookie_db,
+            )
 
         try:
             with sqlite3.connect(str(cookie_db)) as conn:
@@ -643,7 +697,7 @@ class CookieStore:
                     for c in cookies
                     if c.get("name") and c.get("value") and c.get("domain")
                 ]
-                synced = batch_upsert_cookies(conn, cookie_data_list)
+                synced = batch_upsert_cookies(conn, cookie_data_list, aes_key=aes_key)
                 conn.commit()
             logger.info("Cookie 已同步到 SQLite: %d/%d 个", synced, len(cookies))
             return synced > 0

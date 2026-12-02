@@ -32,7 +32,7 @@ from fastapi import APIRouter, Body
 from fastapi.responses import JSONResponse
 
 from xianyu_hunter.web.routes.auth_helpers import make_auth_response
-from xianyu_hunter.web.services.cookie_store import get_cookie_store
+from xianyu_hunter.web.services.cookie_store import get_cookie_store, load_cookie_payload
 # 打包后 __file__ 在 _internal/ 下，parents[4] 会指错位置；统一走 paths.get_app_dir()
 # 开发模式返回项目根 CWD，打包模式返回 exe 同级目录（安装时复制 scripts/ 子进程脚本）
 from xianyu_hunter.paths import get_app_dir, get_data_dir
@@ -446,10 +446,7 @@ def _load_last_login_cookies() -> dict | None:
     last_login = get_data_dir() / "last_login_cookies.json"
     if not last_login.exists():
         return None
-    try:
-        raw = json.loads(last_login.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return None
+    raw = load_cookie_payload(last_login)
     if isinstance(raw, list) and raw:
         return {"cookies": raw}
     return None

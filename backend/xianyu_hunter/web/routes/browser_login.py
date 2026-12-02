@@ -400,8 +400,9 @@ async def _inject_cookies_to_worker() -> None:
             logger.warning("Cookie 文件不存在: %s，跳过注入", cookie_file)
             return
 
-        cookies = json.loads(cookie_file.read_text(encoding="utf-8"))
-        if not cookies:
+        from xianyu_hunter.web.services.cookie_store import load_cookie_payload
+        cookies = load_cookie_payload(cookie_file)
+        if not isinstance(cookies, list) or not cookies:
             logger.warning("Cookie 文件为空，跳过注入")
             return
 

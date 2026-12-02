@@ -8,7 +8,6 @@
 """
 from __future__ import annotations
 
-import json
 import time
 from pathlib import Path
 
@@ -39,7 +38,8 @@ def _reset_orchestrator():
 def _backup_json() -> dict | None:
     """备份当前 JSON 数据，测试后恢复（防止测试污染生产数据）"""
     if _COOKIE_JSON.exists():
-        return json.loads(_COOKIE_JSON.read_text(encoding="utf-8"))
+        from xianyu_hunter.web.services.cookie_store import load_cookie_payload
+        return load_cookie_payload(_COOKIE_JSON)
     return None
 
 
@@ -49,8 +49,9 @@ def _restore_json(data: dict | None) -> None:
         if _COOKIE_JSON.exists():
             _COOKIE_JSON.unlink()
     else:
+        from xianyu_hunter.web.services.cookie_store import write_cookie_payload
         _COOKIE_JSON.parent.mkdir(parents=True, exist_ok=True)
-        _COOKIE_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        write_cookie_payload(_COOKIE_JSON, data)
     # 清除 CookieStore 缓存，确保下次读取到最新数据
     from xianyu_hunter.web.services.cookie_store import get_cookie_store
     store = get_cookie_store()

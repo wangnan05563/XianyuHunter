@@ -791,6 +791,8 @@ _SENSITIVE_KEYS = frozenset({
     # FR-D-1 覆盖审计（tests/test_sensitive_keys_coverage.py）跑出来的同类明文泄露：
     # tunnel.cpolar_authtoken 是 cpolar 账号鉴权令牌，原本也不在清单里
     "cpolar_authtoken",
+    # Cookie 档案 Fernet 数据密钥（secrets 键名），泄露即可解密全部 Cookie
+    "cookie_store_data_key",
     # keyring 侧的凭据槽（当前 YAML 模型没有同名字段，命中即为脱敏，属防御性覆盖）
     "webhook_token", "embedding_api_key",
 })
