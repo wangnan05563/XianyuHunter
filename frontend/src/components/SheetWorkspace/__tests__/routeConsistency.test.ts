@@ -57,6 +57,13 @@ const NO_MENU_ENTRY = new Set([
   '/tasks/:id', // 详情页：需 :id 参数
   '/tasks/:id/edit', // 编辑页：需 :id 参数
   '/confirm-buy', // 确认抢单：由通知回链带 item_id 打开
+  // 四期一级 IA 由 cockpitNav 顶部导航承载（见 constants/cockpitNav.ts），
+  // 不再进旧左侧菜单重复登记；否则同一入口会在两套导航里出现。
+  '/opportunities',
+  '/price',
+  '/accounts',
+  '/inbox',
+  '/copilot',
 ])
 
 describe('sheetRegistry ↔ menu_registry.yaml 入口完整性', () => {
