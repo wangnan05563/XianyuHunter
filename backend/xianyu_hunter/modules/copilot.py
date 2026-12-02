@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -209,6 +210,174 @@ TOOLS: list[ReadOnlyTool] = [
 WHITELIST = {t.name for t in TOOLS}
 
 
+# ---------------- 提案工具（FR-30 联动，与只读工具分层） ----------------
+
+@dataclass(frozen=True)
+class ProposalTool:
+    """propose_* 工具：只生成待确认提案，永不直接写配置。"""
+    name: str
+    kind: str
+    description: str
+    keywords: tuple[str, ...] = ()
+
+
+PROPOSAL_TOOLS: tuple[ProposalTool, ...] = (
+    ProposalTool(
+        "propose_config_change", "config_change",
+        "生成配置修改提案；返回 diff/影响/撤销与一次性确认令牌，未确认不写配置",
+        ("修改配置", "改配置", "调整配置", "配置改", "设为", "改成"),
+    ),
+    ProposalTool(
+        "propose_task_pause", "task_pause",
+        "生成暂停任务提案；需用户到提案审批中心确认后才暂停",
+        ("暂停任务", "停掉任务", "暂停采集", "停止任务"),
+    ),
+    ProposalTool(
+        "propose_dry_run", "dry_run",
+        "生成商品演练提案；只登记 dry_run 订单，不启动真实浏览器链路",
+        ("演练", "dry run", "dry-run", "试跑"),
+    ),
+)
+
+PROPOSAL_WHITELIST = {t.name for t in PROPOSAL_TOOLS}
+_KIND_LABELS = {"config_change": "配置修改", "task_pause": "任务暂停", "dry_run": "演练"}
+
+
+@dataclass
+class ProposalIntent:
+    tool: str
+    kind: str
+    payload: dict[str, Any] = field(default_factory=dict)
+    error: str = ""
+
+
+_TASK_ID_RE = re.compile(
+    r"(?:任务(?:\s*ID)?|task(?:_id)?)\s*[:：=]?\s*([A-Za-z0-9][A-Za-z0-9_-]{1,63})",
+    re.IGNORECASE,
+)
+_ITEM_IDS_RE = re.compile(
+    r"(?:商品(?:\s*ID(?:s)?)?|item(?:_ids?)?)\s*[:：=]?\s*"
+    r"([A-Za-z0-9][A-Za-z0-9_\-、,，和及\s]*)",
+    re.IGNORECASE,
+)
+_PATCH_JSON_RE = re.compile(r"(?:patch|补丁)\s*[:：=]?\s*(\{.*\})", re.IGNORECASE | re.DOTALL)
+_CONFIG_SET_RE = re.compile(
+    r"(?:配置|config)\s*(?:项)?\s*([A-Za-z0-9_.-]+)\s*"
+    r"(?:改为|设为|设置成|改成|调整到|=)\s*([^\s，。；]+)",
+    re.IGNORECASE,
+)
+
+
+def _extract_task_id(text: str) -> str | None:
+    m = _TASK_ID_RE.search(text)
+    if not m:
+        return None
+    value = m.group(1).strip()
+    # “任务状态”这类普通词不应被当成 ID
+    if value.casefold() in {"状态", "status", "列表", "list"}:
+        return None
+    return value
+
+
+def _extract_item_ids(text: str) -> list[str]:
+    m = _ITEM_IDS_RE.search(text)
+    if not m:
+        return []
+    raw = m.group(1).strip()
+    parts = [p.strip() for p in re.split(r"[、,，\s]+|和|及", raw) if p.strip()]
+    return [p for p in parts if p.casefold() not in {"和", "及"}]
+
+
+def _coerce_scalar(raw: str) -> Any:
+    value = raw.strip().strip('"\'“”')
+    low = value.casefold()
+    if low in {"true", "false"}:
+        return low == "true"
+    if low in {"null", "none"}:
+        return None
+    try:
+        return json.loads(value)
+    except (json.JSONDecodeError, TypeError):
+        return value
+
+
+def _nested_patch(dotted: str, value: Any) -> dict:
+    parts = [p for p in dotted.split(".") if p]
+    patch: dict[str, Any] = {}
+    node = patch
+    for part in parts[:-1]:
+        node = node.setdefault(part, {})
+    node[parts[-1]] = value
+    return patch
+
+
+def extract_proposal_intent(question: str) -> ProposalIntent | None:
+    """关键词降级路由：无 LLM 时也能把三类自然语言意图转成提案参数。
+
+    返回 None 表示不是提案意图，继续走只读问答。
+    """
+    q = (question or "").strip()
+    if not q:
+        return None
+    low = q.casefold()
+
+    if any(k in low for k in ("演练", "dry run", "dry-run", "试跑")):
+        ids = _extract_item_ids(q)
+        if not ids:
+            return ProposalIntent(
+                "propose_dry_run", "dry_run",
+                error="请提供要演练的商品 ID（例如：对商品 item-1、item-2 发起演练）。",
+            )
+        return ProposalIntent("propose_dry_run", "dry_run", {"item_ids": ids})
+
+    if "暂停" in q and ("任务" in q or "task" in low):
+        task_id = _extract_task_id(q)
+        if not task_id:
+            return ProposalIntent(
+                "propose_task_pause", "task_pause",
+                error="请提供要暂停的任务 ID（例如：暂停任务 task-1）。",
+            )
+        return ProposalIntent("propose_task_pause", "task_pause", {"task_id": task_id})
+
+    if ("配置" in q or "config" in low) and any(
+        k in q for k in ("改为", "设为", "设置成", "改成", "调整到", "patch", "补丁", "=")
+    ):
+        patch_match = _PATCH_JSON_RE.search(q)
+        if patch_match:
+            try:
+                patch = json.loads(patch_match.group(1))
+            except json.JSONDecodeError:
+                return ProposalIntent(
+                    "propose_config_change", "config_change",
+                    error="配置 patch 不是合法 JSON，请检查后重试。",
+                )
+            if not isinstance(patch, dict) or not patch:
+                return ProposalIntent(
+                    "propose_config_change", "config_change",
+                    error="配置 patch 必须是非空 JSON 对象。",
+                )
+            return ProposalIntent("propose_config_change", "config_change", {"patch": patch})
+
+        set_match = _CONFIG_SET_RE.search(q)
+        if set_match:
+            path = set_match.group(1).strip(".")
+            if not path:
+                return ProposalIntent(
+                    "propose_config_change", "config_change",
+                    error="请提供配置项路径，例如：把配置 eval.pass_score 改为 70。",
+                )
+            return ProposalIntent(
+                "propose_config_change", "config_change",
+                {"patch": _nested_patch(path, _coerce_scalar(set_match.group(2)))},
+            )
+        return ProposalIntent(
+            "propose_config_change", "config_change",
+            error="请提供配置项与目标值，例如：把配置 eval.pass_score 改为 70。",
+        )
+
+    return None
+
+
 def route_by_keywords(question: str) -> list[ReadOnlyTool]:
     """降级通道：关键词路由。无命中 → 全量四工具概览。"""
     q = question.lower()
@@ -309,3 +478,100 @@ class ReadOnlyCopilot:
     def list_tools(self) -> list[dict]:
         return [{"name": t.name, "domain": t.domain, "description": t.description}
                 for t in TOOLS]
+
+
+class ProposalCopilot:
+    """FR-30 联动：只读副驾 + 提案意图入口。
+
+    分层约定：
+    - 只读问答完全复用 ReadOnlyCopilot，行为与 FR-28 一致；
+    - 命中 propose_* 意图时只调用 ProposalEngine.generate 登记 pending 提案，
+      不调用 confirm，不直接写配置；令牌只回显给用户，由用户到提案中心确认。
+    """
+
+    def __init__(self, readonly: ReadOnlyCopilot, proposal_engine: Any | None):
+        self.readonly = readonly
+        self.proposal_engine = proposal_engine
+
+    def ask(self, question: str, top_n: int = 5, user_id: str = "default") -> dict[str, Any]:
+        started = time.monotonic()
+        intent = extract_proposal_intent(question)
+        if intent is None:
+            result = self.readonly.ask(question, top_n=top_n)
+            result["proposal"] = None
+            result["intent"] = None
+            result["requires_confirmation"] = False
+            return result
+
+        if intent.error:
+            return {
+                "answer": intent.error,
+                "sources": [],
+                "degraded": False,
+                "tools_used": [],
+                "details": {},
+                "proposal": None,
+                "proposal_error": intent.error,
+                "intent": intent.tool,
+                "requires_confirmation": False,
+                "latency_ms": int((time.monotonic() - started) * 1000),
+            }
+
+        if self.proposal_engine is None:
+            error = "提案引擎未就绪，无法生成提案。"
+            return {
+                "answer": error,
+                "sources": [],
+                "degraded": False,
+                "tools_used": [],
+                "details": {},
+                "proposal": None,
+                "proposal_error": error,
+                "intent": intent.tool,
+                "requires_confirmation": False,
+                "latency_ms": int((time.monotonic() - started) * 1000),
+            }
+
+        from xianyu_hunter.modules.proposal import ProposalError
+
+        try:
+            proposal = self.proposal_engine.generate(
+                user_id, intent.kind, intent.payload, source="copilot",
+            )
+        except ProposalError as e:
+            return {
+                "answer": f"提案未生成：{e}",
+                "sources": [],
+                "degraded": False,
+                "tools_used": [],
+                "details": {},
+                "proposal": None,
+                "proposal_error": str(e),
+                "intent": intent.tool,
+                "requires_confirmation": False,
+                "latency_ms": int((time.monotonic() - started) * 1000),
+            }
+
+        label = _KIND_LABELS.get(intent.kind, intent.kind)
+        return {
+            "answer": (
+                f"已生成{label}提案「{proposal['title']}」，当前状态 pending。"
+                "确认令牌只在本次响应返回，请到提案审批中心粘贴令牌确认；"
+                "副驾不会代你执行，未确认前不会写入任何配置。"
+            ),
+            "sources": [],
+            "degraded": False,
+            "tools_used": [],
+            "details": {},
+            "proposal": proposal,
+            "intent": intent.tool,
+            "requires_confirmation": True,
+            "latency_ms": int((time.monotonic() - started) * 1000),
+        }
+
+    def list_tools(self) -> list[dict]:
+        return self.readonly.list_tools()
+
+    def list_proposal_tools(self) -> list[dict]:
+        return [{"name": t.name, "kind": t.kind, "description": t.description}
+                for t in PROPOSAL_TOOLS]
