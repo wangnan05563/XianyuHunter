@@ -22,6 +22,7 @@ from xianyu_hunter.web.routes.auth_helpers import RequestSchemeMiddleware
 from xianyu_hunter.web.middleware.exception_handler import register_exception_handlers
 from xianyu_hunter.web.middleware.request_id import setup_request_id_middleware
 from xianyu_hunter.web.middleware.security import setup_security_middleware
+from xianyu_hunter.web.middleware.remote_guard import setup_remote_guard_middleware
 from xianyu_hunter.web.startup import setup_startup_hooks
 from xianyu_hunter.web.slow_lane import apply_slow_lanes
 from xianyu_hunter.web.routes import (
@@ -512,6 +513,9 @@ def create_app() -> FastAPI:
 
     # 安全中间件：最后注册（LIFO 最先执行），在 auth/request_id 之前拦截敏感路径扫描
     setup_security_middleware(app)
+
+    # T06892：远程来源门控 + 限流 + 日志脱敏；位于 auth 之前，避免公网请求消耗会话校验。
+    setup_remote_guard_middleware(app)
 
     # 请求协议中间件：最外层原始 ASGI 中间件，写入当前请求 scheme 到 ContextVar，
     # 供 make_auth_response 按协议决定 xh_token cookie 的 Secure/SameSite（见 auth_helpers）。
