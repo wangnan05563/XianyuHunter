@@ -117,7 +117,9 @@ CONTRAST_JS = """() => {
     const large = fl >= 24 || (fl >= 18.66 && bold);
     const fg = parse(s.color);
     if (!fg || fg.a === 0) continue;
-    const bgStart = effBg(el.parentElement || el);
+    // 从元素自身开始向上合成：旧版从 parentElement 起算，会把「白字 + 自身彩色底」
+    // 的 logo/徽标误判成白底白字（ratio≈1）；自身有渐变背景时交给 complex 保守跳过。
+    const bgStart = effBg(el);
     if (bgStart === 'complex') { complex++; continue; }
     // 前景色也按 alpha 合成到求得的背景亮度近似：先把 fg 合成到该背景 RGB 近似值
     let br = 255, bg2 = 255, bb = 255;

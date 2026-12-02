@@ -37,6 +37,9 @@
   --xh-item-card-hover-border: #ffd9b3;
   --xh-brand-gradient-from: #FF6200;
   --xh-brand-gradient-to: #FF8533;
+  --xh-brand-ink: #A33D00;
+  --xh-brand-action: #C2410C;
+  --xh-brand-on-primary: #262626;
   --xh-brand-shadow: 0 2px 8px rgba(255, 98, 0, 0.25);
   --xh-ai-loading-text: #ad6800;
 }
@@ -75,6 +78,9 @@
   --xh-item-card-hover-border: rgba(255, 98, 0, 0.4);
   --xh-brand-gradient-from: #FF6200;
   --xh-brand-gradient-to: #FF8533;
+  --xh-brand-ink: #FFB27A;
+  --xh-brand-action: #C2410C;
+  --xh-brand-on-primary: #262626;
   --xh-brand-shadow: 0 2px 8px rgba(255, 98, 0, 0.45);
   --xh-ai-loading-text: #FFD666;
   /* Table 表头：与卡片背景同色，避免亮色头 */
@@ -418,6 +424,20 @@ body {
   color: #4096ff;
 }
 
+/* 静态 notification 不在 React ConfigProvider 内，仍用 antd 默认蓝色主按钮
+   （白字 #1677ff 仅 4.1:1）。统一改回品牌橙 + 深色前景，保证 4.5:1 以上。 */
+body .ant-notification .ant-btn-primary {
+  background: var(--xh-brand-gradient-from, #FF6200);
+  border-color: var(--xh-brand-gradient-from, #FF6200);
+  color: var(--xh-brand-on-primary, #262626);
+}
+
+body .ant-notification .ant-btn-primary:hover {
+  background: var(--xh-brand-gradient-to, #FF8533);
+  border-color: var(--xh-brand-gradient-to, #FF8533);
+  color: var(--xh-brand-on-primary, #262626);
+}
+
 /* 暗色主题下高亮行适配：使用深色底色 + 绿色边框，避免亮色背景刺眼 */
 [data-theme="dark"] .xh-row-highlight {
   background-color: rgba(82, 196, 26, 0.12) !important;
@@ -582,7 +602,7 @@ body {
 }
 
 .app-breadcrumb a:hover {
-  color: var(--brand-primary, #FF6200);
+  color: var(--xh-brand-ink, #A33D00);
 }
 
 .app-breadcrumb .current {

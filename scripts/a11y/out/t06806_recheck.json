@@ -2,19 +2,6 @@
  "1440/": {
   "axe": [
    {
-    "id": "color-contrast",
-    "impact": "serious",
-    "n": 3,
-    "sample": [
-     [
-      "a"
-     ],
-     [
-      ".sheet-tab > span:nth-child(2)"
-     ]
-    ]
-   },
-   {
     "id": "label-content-name-mismatch",
     "impact": "serious",
     "n": 1,
@@ -36,102 +23,17 @@
    }
   ],
   "contrast": {
-   "sampled": 80,
-   "complex": 2,
+   "sampled": 81,
+   "complex": 3,
    "disabledSkipped": 0,
-   "lowN": 9,
-   "critN": 2,
-   "critical": [
-    {
-     "tag": "div",
-     "text": "闲",
-     "ratio": 1,
-     "need": 4.5,
-     "fs": 18
-    },
-    {
-     "tag": "span",
-     "text": "仪表盘",
-     "ratio": 2.76,
-     "need": 4.5,
-     "fs": 11
-    }
-   ],
-   "low": [
-    {
-     "tag": "a",
-     "text": "首页",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "运行中任务",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 13
-    },
-    {
-     "tag": "div",
-     "text": "待支付订单",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 13
-    },
-    {
-     "tag": "div",
-     "text": "成功抢单",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 13
-    },
-    {
-     "tag": "div",
-     "text": "抢单失败",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 13
-    },
-    {
-     "tag": "div",
-     "text": "暂无漏斗数据",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "暂无事件",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "暂无价格数据",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    }
-   ]
+   "lowN": 0,
+   "critN": 0,
+   "critical": [],
+   "low": []
   }
  },
  "1440/tasks": {
   "axe": [
-   {
-    "id": "color-contrast",
-    "impact": "serious",
-    "n": 6,
-    "sample": [
-     [
-      "a"
-     ],
-     [
-      ".sheet-tab-active > span:nth-child(2)"
-     ]
-    ]
-   },
    {
     "id": "label-content-name-mismatch",
     "impact": "serious",
@@ -155,101 +57,16 @@
   ],
   "contrast": {
    "sampled": 41,
-   "complex": 2,
+   "complex": 3,
    "disabledSkipped": 1,
-   "lowN": 5,
-   "critN": 5,
-   "critical": [
-    {
-     "tag": "div",
-     "text": "闲",
-     "ratio": 1,
-     "need": 4.5,
-     "fs": 18
-    },
-    {
-     "tag": "span",
-     "text": "任务管理",
-     "ratio": 2.76,
-     "need": 4.5,
-     "fs": 11
-    },
-    {
-     "tag": "span",
-     "text": "自动",
-     "ratio": 2.05,
-     "need": 4.5,
-     "fs": 12
-    },
-    {
-     "tag": "span",
-     "text": "手动",
-     "ratio": 2.05,
-     "need": 4.5,
-     "fs": 12
-    },
-    {
-     "tag": "span",
-     "text": "全部",
-     "ratio": 1.83,
-     "need": 4.5,
-     "fs": 14
-    }
-   ],
-   "low": [
-    {
-     "tag": "a",
-     "text": "首页",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "li",
-     "text": "/",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "span",
-     "text": "新增任务",
-     "ratio": 3,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "暂无任务，点击右上角「新增任务」开始监控",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "span",
-     "text": "下一步",
-     "ratio": 3,
-     "need": 4.5,
-     "fs": 14
-    }
-   ]
+   "lowN": 0,
+   "critN": 0,
+   "critical": [],
+   "low": []
   }
  },
  "1440/items": {
   "axe": [
-   {
-    "id": "color-contrast",
-    "impact": "serious",
-    "n": 4,
-    "sample": [
-     [
-      "a"
-     ],
-     [
-      ".sheet-tab-active > span:nth-child(2)"
-     ]
-    ]
-   },
    {
     "id": "label-content-name-mismatch",
     "impact": "serious",
@@ -272,95 +89,17 @@
    }
   ],
   "contrast": {
-   "sampled": 33,
-   "complex": 2,
+   "sampled": 32,
+   "complex": 3,
    "disabledSkipped": 3,
-   "lowN": 4,
-   "critN": 5,
-   "critical": [
-    {
-     "tag": "div",
-     "text": "闲",
-     "ratio": 1,
-     "need": 4.5,
-     "fs": 18
-    },
-    {
-     "tag": "span",
-     "text": "商品中心",
-     "ratio": 2.76,
-     "need": 4.5,
-     "fs": 11
-    },
-    {
-     "tag": "span",
-     "text": "请选择任务",
-     "ratio": 1.83,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "span",
-     "text": "筛选地区",
-     "ratio": 1.83,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "span",
-     "text": "筛选品牌",
-     "ratio": 1.83,
-     "need": 4.5,
-     "fs": 14
-    }
-   ],
-   "low": [
-    {
-     "tag": "a",
-     "text": "首页",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "li",
-     "text": "/",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "请先选择任务",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "span",
-     "text": "结束导览",
-     "ratio": 3,
-     "need": 4.5,
-     "fs": 14
-    }
-   ]
+   "lowN": 0,
+   "critN": 0,
+   "critical": [],
+   "low": []
   }
  },
  "1440/price-dashboard": {
   "axe": [
-   {
-    "id": "color-contrast",
-    "impact": "serious",
-    "n": 3,
-    "sample": [
-     [
-      "a"
-     ],
-     [
-      ".sheet-tab-active > span:nth-child(2)"
-     ]
-    ]
-   },
    {
     "id": "label-content-name-mismatch",
     "impact": "serious",
@@ -393,109 +132,83 @@
    }
   ],
   "contrast": {
-   "sampled": 55,
-   "complex": 2,
+   "sampled": 54,
+   "complex": 3,
    "disabledSkipped": 0,
-   "lowN": 8,
-   "critN": 3,
-   "critical": [
-    {
-     "tag": "div",
-     "text": "闲",
-     "ratio": 1,
-     "need": 4.5,
-     "fs": 18
-    },
-    {
-     "tag": "span",
-     "text": "价格行情",
-     "ratio": 2.76,
-     "need": 4.5,
-     "fs": 11
-    },
-    {
-     "tag": "span",
-     "text": "选择品类",
-     "ratio": 1.83,
-     "need": 4.5,
-     "fs": 14
-    }
-   ],
-   "low": [
-    {
-     "tag": "a",
-     "text": "首页",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "li",
-     "text": "/",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "暂无对比数据",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "暂无已售价格数据，建议先执行实时搜索采集更多商品",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "请先在上方\"捡漏价格参考\"选择品类，再进行价格评估",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "span",
-     "text": "共 0 件商品 · 0 个品类",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 12
-    },
-    {
-     "tag": "div",
-     "text": "暂无统计数据",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "span",
-     "text": "结束导览",
-     "ratio": 3,
-     "need": 4.5,
-     "fs": 14
-    }
-   ]
+   "lowN": 0,
+   "critN": 0,
+   "critical": [],
+   "low": []
   }
  },
  "1440/config/notifier": {
   "axe": [
    {
-    "id": "color-contrast",
+    "id": "label-content-name-mismatch",
     "impact": "serious",
-    "n": 4,
+    "n": 1,
     "sample": [
      [
-      "a"
-     ],
-     [
-      ".sheet-tab-active > span:nth-child(2)"
+      "button[aria-label=\"悬浮查看 Cookie 状态，当前用户 default\"]"
      ]
     ]
    },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": [
+     [
+      ".sheet-tab-active"
+     ]
+    ]
+   }
+  ],
+  "contrast": {
+   "sampled": 27,
+   "complex": 3,
+   "disabledSkipped": 2,
+   "lowN": 0,
+   "critN": 0,
+   "critical": [],
+   "low": []
+  }
+ },
+ "1440/chatbot": {
+  "axe": [
+   {
+    "id": "label-content-name-mismatch",
+    "impact": "serious",
+    "n": 1,
+    "sample": [
+     [
+      "button[aria-label=\"悬浮查看 Cookie 状态，当前用户 default\"]"
+     ]
+    ]
+   },
+   {
+    "id": "nested-interactive",
+    "impact": "serious",
+    "n": 1,
+    "sample": [
+     [
+      ".sheet-tab-active"
+     ]
+    ]
+   }
+  ],
+  "contrast": {
+   "sampled": 36,
+   "complex": 3,
+   "disabledSkipped": 0,
+   "lowN": 0,
+   "critN": 0,
+   "critical": [],
+   "low": []
+  }
+ },
+ "1440/export": {
+  "axe": [
    {
     "id": "label-content-name-mismatch",
     "impact": "serious",
@@ -519,288 +232,16 @@
   ],
   "contrast": {
    "sampled": 28,
-   "complex": 2,
-   "disabledSkipped": 2,
-   "lowN": 4,
-   "critN": 2,
-   "critical": [
-    {
-     "tag": "div",
-     "text": "闲",
-     "ratio": 1,
-     "need": 4.5,
-     "fs": 18
-    },
-    {
-     "tag": "span",
-     "text": "通知渠道",
-     "ratio": 2.76,
-     "need": 4.5,
-     "fs": 11
-    }
-   ],
-   "low": [
-    {
-     "tag": "a",
-     "text": "首页",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "li",
-     "text": "/",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "配置渠道、免打扰与事件订阅；并发推送，不做顺序降级",
-     "ratio": 3.32,
-     "need": 4.5,
-     "fs": 12
-    },
-    {
-     "tag": "span",
-     "text": "结束导览",
-     "ratio": 3,
-     "need": 4.5,
-     "fs": 14
-    }
-   ]
-  }
- },
- "1440/chatbot": {
-  "axe": [
-   {
-    "id": "color-contrast",
-    "impact": "serious",
-    "n": 7,
-    "sample": [
-     [
-      "a[href$=\"xianyu\"]"
-     ],
-     [
-      ".sheet-tab-active > span:nth-child(2)"
-     ]
-    ]
-   },
-   {
-    "id": "label-content-name-mismatch",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      "button[aria-label=\"悬浮查看 Cookie 状态，当前用户 default\"]"
-     ]
-    ]
-   },
-   {
-    "id": "nested-interactive",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      ".sheet-tab-active"
-     ]
-    ]
-   }
-  ],
-  "contrast": {
-   "sampled": 38,
-   "complex": 2,
+   "complex": 3,
    "disabledSkipped": 0,
-   "lowN": 7,
-   "critN": 2,
-   "critical": [
-    {
-     "tag": "div",
-     "text": "闲",
-     "ratio": 1,
-     "need": 4.5,
-     "fs": 18
-    },
-    {
-     "tag": "span",
-     "text": "智能客服",
-     "ratio": 2.76,
-     "need": 4.5,
-     "fs": 11
-    }
-   ],
-   "low": [
-    {
-     "tag": "a",
-     "text": "首页",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "li",
-     "text": "/",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "暂无会话",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "常见问题",
-     "ratio": 3.54,
-     "need": 4.5,
-     "fs": 13
-    },
-    {
-     "tag": "span",
-     "text": "Shift+Enter 换行 · 拖拽 / 粘贴 / 点击上传图片 · 点赞 /",
-     "ratio": 3.31,
-     "need": 4.5,
-     "fs": 12
-    },
-    {
-     "tag": "span",
-     "text": "结束导览",
-     "ratio": 3,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "span",
-     "text": "撤 销",
-     "ratio": 4.1,
-     "need": 4.5,
-     "fs": 14
-    }
-   ]
-  }
- },
- "1440/export": {
-  "axe": [
-   {
-    "id": "color-contrast",
-    "impact": "serious",
-    "n": 6,
-    "sample": [
-     [
-      "a[href$=\"xianyu\"]"
-     ],
-     [
-      ".sheet-tab-active > span:nth-child(2)"
-     ]
-    ]
-   },
-   {
-    "id": "label-content-name-mismatch",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      "button[aria-label=\"悬浮查看 Cookie 状态，当前用户 default\"]"
-     ]
-    ]
-   },
-   {
-    "id": "nested-interactive",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      ".sheet-tab-active"
-     ]
-    ]
-   }
-  ],
-  "contrast": {
-   "sampled": 29,
-   "complex": 2,
-   "disabledSkipped": 0,
-   "lowN": 6,
-   "critN": 2,
-   "critical": [
-    {
-     "tag": "div",
-     "text": "闲",
-     "ratio": 1,
-     "need": 4.5,
-     "fs": 18
-    },
-    {
-     "tag": "span",
-     "text": "数据导出",
-     "ratio": 2.76,
-     "need": 4.5,
-     "fs": 11
-    }
-   ],
-   "low": [
-    {
-     "tag": "a",
-     "text": "首页",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "li",
-     "text": "/",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "将商品、评估、订单、事件数据导出为 CSV（Excel/Numbers 友好，含",
-     "ratio": 3.32,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "暂无可导出的数据集",
-     "ratio": 3.32,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "span",
-     "text": "结束导览",
-     "ratio": 3,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "span",
-     "text": "撤 销",
-     "ratio": 4.1,
-     "need": 4.5,
-     "fs": 14
-    }
-   ]
+   "lowN": 0,
+   "critN": 0,
+   "critical": [],
+   "low": []
   }
  },
  "1440/m/opportunities": {
   "axe": [
-   {
-    "id": "color-contrast",
-    "impact": "serious",
-    "n": 2,
-    "sample": [
-     [
-      ".ant-typography"
-     ],
-     [
-      ".ant-empty-description"
-     ]
-    ]
-   },
    {
     "id": "label-content-name-mismatch",
     "impact": "serious",
@@ -819,40 +260,10 @@
    "sampled": 18,
    "complex": 1,
    "disabledSkipped": 0,
-   "lowN": 2,
-   "critN": 2,
-   "critical": [
-    {
-     "tag": "span",
-     "text": "闲",
-     "ratio": 1,
-     "need": 4.5,
-     "fs": 18
-    },
-    {
-     "tag": "sup",
-     "text": "0",
-     "ratio": 1,
-     "need": 4.5,
-     "fs": 12
-    }
-   ],
-   "low": [
-    {
-     "tag": "span",
-     "text": "共 0 个机会 · 按综合分排序",
-     "ratio": 3.32,
-     "need": 4.5,
-     "fs": 14
-    },
-    {
-     "tag": "div",
-     "text": "暂无机会卡",
-     "ratio": 3.32,
-     "need": 4.5,
-     "fs": 14
-    }
-   ]
+   "lowN": 0,
+   "critN": 0,
+   "critical": [],
+   "low": []
   }
  },
  "1440/m/inbox": {
@@ -876,55 +287,21 @@
    "complex": 1,
    "disabledSkipped": 0,
    "lowN": 0,
-   "critN": 2,
-   "critical": [
-    {
-     "tag": "span",
-     "text": "闲",
-     "ratio": 1,
-     "need": 4.5,
-     "fs": 18
-    },
-    {
-     "tag": "sup",
-     "text": "0",
-     "ratio": 1,
-     "need": 4.5,
-     "fs": 12
-    }
-   ],
+   "critN": 0,
+   "critical": [],
    "low": []
   }
  },
  "1440/m/pair": {
-  "axe": [
-   {
-    "id": "color-contrast",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      ".ant-typography"
-     ]
-    ]
-   }
-  ],
+  "axe": [],
   "contrast": {
    "sampled": 2,
    "complex": 0,
    "disabledSkipped": 1,
-   "lowN": 1,
+   "lowN": 0,
    "critN": 0,
    "critical": [],
-   "low": [
-    {
-     "tag": "span",
-     "text": "输入桌面端显示的 8 位配对码（一次性、5 分钟内有效），或在桌面端扫码页直接扫",
-     "ratio": 3.74,
-     "need": 4.5,
-     "fs": 14
-    }
-   ]
+   "low": []
   }
  },
  "390/": {

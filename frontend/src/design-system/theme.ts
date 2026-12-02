@@ -12,6 +12,11 @@ export function createAntdTheme(isDark: boolean): ThemeConfig {
     algorithm: isDark ? theme.darkAlgorithm : theme.defaultAlgorithm,
     token: {
       colorPrimary: brand.primary,
+      colorPrimaryText: palette.brandInk,
+      colorPrimaryTextActive: palette.brandInk,
+      colorLink: palette.brandInk,
+      colorLinkHover: palette.brandInk,
+      colorLinkActive: palette.brandInk,
       colorSuccess: status.success,
       colorWarning: status.warning,
       colorError: status.danger,
@@ -22,6 +27,7 @@ export function createAntdTheme(isDark: boolean): ThemeConfig {
       colorText: palette.text,
       colorTextSecondary: palette.textSecondary,
       colorTextTertiary: palette.textMuted,
+      colorTextPlaceholder: palette.textMuted,
       colorBorder: palette.line,
       colorBorderSecondary: palette.lineStrong,
       borderRadius: 8,
@@ -68,10 +74,16 @@ export function createAntdTheme(isDark: boolean): ThemeConfig {
         headerBorderRadius: 8,
       },
       Button: {
+        primaryColor: brand.onPrimary,
         primaryShadow: 'none',
         defaultShadow: 'none',
         borderRadius: 8,
         fontWeight: 600,
+      },
+      Switch: {
+        colorPrimary: brand.action,
+        colorTextQuaternary: '#6F675C',
+        colorTextTertiary: '#595959',
       },
       Empty: {
         colorTextDescription: palette.textMuted,

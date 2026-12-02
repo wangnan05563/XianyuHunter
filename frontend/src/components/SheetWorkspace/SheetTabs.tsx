@@ -314,7 +314,7 @@ export function SheetTabs({
               padding: '6px 0',
               borderRadius: 6,
               background: themeToken.colorPrimaryBg,
-              color: themeToken.colorPrimary,
+              color: themeToken.colorPrimaryText,
               cursor: 'help',
             }}
           >
@@ -333,7 +333,7 @@ export function SheetTabs({
           onClose={() => onClose(s.id)}
           onMinimize={() => onMinimize(s.id)}
           activeBg={themeToken.colorPrimaryBg}
-          activeColor={themeToken.colorPrimary}
+          activeColor={themeToken.colorPrimaryText}
           textColor={themeToken.colorText}
           borderColor={themeToken.colorBorder}
           doubleClickCloseEnabled={preferences.doubleClickCloseEnabled}
