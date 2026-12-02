@@ -46,6 +46,24 @@ export interface ReplayHistoryItem {
   intact: boolean
 }
 
+export interface ReplayBundleFile {
+  name: string
+  size_bytes: number
+  sha256: string
+}
+
+export interface ReplayBundlePreview {
+  trace_id: string | null
+  intact: boolean
+  files: ReplayBundleFile[]
+  privacy: {
+    chat_bodies_omitted: number
+    cookies_address_chat_exported: boolean
+    value_level_pii_masking: boolean
+    note: string
+  }
+}
+
 export const replayApi = {
   build: (taskId: string, traceId?: string) =>
     client
@@ -66,6 +84,12 @@ export const replayApi = {
     client
       .get<{ replays: ReplayHistoryItem[] }>(`/api/replay/history/${encodeURIComponent(taskId)}`)
       .then((r) => r.data.replays),
+
+  /** FR-31 导出前预览：文件清单/大小/SHA256 与聊天正文剔除统计（不含正文） */
+  previewBundle: (traceId: string) =>
+    client
+      .get<ReplayBundlePreview>(`/api/replay/${encodeURIComponent(traceId)}/bundle/preview`)
+      .then((r) => r.data),
 
   /** 脱敏诊断包下载（blob + <a download>，与 rehearsal 同口径） */
   downloadBundle: async (traceId: string): Promise<void> => {
