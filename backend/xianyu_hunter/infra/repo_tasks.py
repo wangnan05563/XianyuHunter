@@ -190,13 +190,30 @@ class TasksMixin:
                 stmt = stmt.where(TaskRow.user_id == user_id)
             conn.execute(stmt.values(status=status, updated_at=_utcnow()))
 
-    def update_task_execution_state(self, task_id: str, state_json: str) -> None:
-        with self.engine.begin() as conn:
-            conn.execute(
-                TaskRow.__table__.update()
-                .where(TaskRow.id == task_id)
-                .values(execution_state=state_json, updated_at=_utcnow())
+    def update_task_execution_state(
+        self,
+        task_id: str,
+        state_json: str,
+        expected_lease_id: str | None = None,
+    ) -> bool:
+        """写入任务执行快照；传入 expected_lease_id 时做乐观租约校验。
+
+        T06888：同一任务在进程重启/重复调度后可能出现两个执行者。只有仍持有
+        当前 lease_id 的执行者能覆盖状态，旧执行者的迟到写入会被拒绝，
+        避免把新run 的进度回滚成旧run。
+        """
+        statement = TaskRow.__table__.update().where(TaskRow.id == task_id)
+        if expected_lease_id is not None:
+            # 原子条件更新：SQLite 的 json_extract 在 UPDATE 内比较当前 lease_id，
+            # 避免「先 SELECT 后 UPDATE」在并发接管时产生丢失更新。
+            statement = statement.where(
+                func.json_extract(TaskRow.execution_state, "$.lease_id") == expected_lease_id
             )
+        with self.engine.begin() as conn:
+            result = conn.execute(
+                statement.values(execution_state=state_json, updated_at=_utcnow())
+            )
+            return int(result.rowcount or 0) > 0
 
     def delete_task_cascade(self, task_id: str) -> dict[str, int]:
         """级联删除任务的所有关联数据（不含任务行本身）

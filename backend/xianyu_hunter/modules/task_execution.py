@@ -2,14 +2,19 @@
 from __future__ import annotations
 
 import json
+import os
+import socket
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from xianyu_hunter.infra.logger import get_logger
 
 logger = get_logger()
+
+# 默认租约 30 分钟；任何阶段切换/心跳会续租，旧执行者超过租约的迟到写入会被拒绝。
+DEFAULT_LEASE_SECONDS = 1800
 
 STAGE_DEFINITIONS = (
     ("collect", "采集"),
@@ -24,9 +29,15 @@ STAGE_DEFINITIONS = (
 class TaskExecutionTracker:
     """维护并持久化当前一轮的六阶段快照。"""
 
-    def __init__(self, repo: Any, task_id: str) -> None:
+    def __init__(self, repo: Any, task_id: str, *, lease_seconds: int = DEFAULT_LEASE_SECONDS,
+                 lease_id: str | None = None) -> None:
         self._repo = repo
         self._task_id = task_id
+        self._lease_seconds = max(60, int(lease_seconds))
+        self._lease_id = lease_id or uuid.uuid4().hex
+        self._lease_owner = f"{socket.gethostname()}:{os.getpid()}"
+        self._lease_lost = False
+        self._force_lease_persist = False
         self._state: dict[str, Any] | None = None
         self._active_stage: str | None = None
         self._active_started_at = 0.0
@@ -46,15 +57,40 @@ class TaskExecutionTracker:
         self._active_stage = None
         self._active_started_at = 0.0
         self._failures = {}
+        self._lease_lost = False
+        self._force_lease_persist = False
 
     @staticmethod
     def _now_iso() -> str:
         return datetime.now(timezone.utc).isoformat()
 
+    def _lease_expires_at(self) -> str:
+        return (datetime.now(timezone.utc) + timedelta(seconds=self._lease_seconds)).isoformat()
+
+    @property
+    def lease_id(self) -> str:
+        return self._lease_id
+
+    def is_lease_expired(self, now: datetime | None = None) -> bool:
+        if self._state is None:
+            return True
+        raw = self._state.get("lease_expires_at")
+        if not raw:
+            return True
+        try:
+            expires = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        except ValueError:
+            return True
+        return expires <= (now or datetime.now(timezone.utc))
+
     def _new_state(self) -> dict[str, Any]:
         now = self._now_iso()
         return {
             "run_id": uuid.uuid4().hex,
+            "lease_id": self._lease_id,
+            "lease_owner": self._lease_owner,
+            "heartbeat_at": now,
+            "lease_expires_at": self._lease_expires_at(),
             "status": "running",
             "current_stage": "collect",
             "started_at": now,
@@ -89,17 +125,53 @@ class TaskExecutionTracker:
     def _persist(self) -> None:
         if self._state is None or self._repo is None:
             return
-        self._state["updated_at"] = self._now_iso()
+        if self._lease_lost:
+            return
+        now = self._now_iso()
+        self._state["updated_at"] = now
+        self._state["heartbeat_at"] = now
+        # 每次状态变化都续租：长阶段只要还有阶段切换/心跳，就不会被误判为陈旧。
+        # 终态（finished_at 非空）不再续租，允许下一轮/重启后的执行者接管。
+        if self._state.get("finished_at"):
+            self._state["lease_expires_at"] = None
+        else:
+            self._state["lease_expires_at"] = self._lease_expires_at()
         try:
+            expected_lease = None if self._force_lease_persist else self._lease_id
+            self._force_lease_persist = False
+            accepted = self._repo.update_task_execution_state(
+                self._task_id,
+                json.dumps(self._state, ensure_ascii=False),
+                expected_lease_id=expected_lease,
+            )
+            if accepted is False:
+                self._lease_lost = True
+                logger.warning(
+                    "[Task {}] 执行快照租约已失效，拒绝旧执行者写入（lease_id={}）",
+                    self._task_id,
+                    self._lease_id,
+                )
+        except TypeError:
+            # 兼容旧 repo/测试替身：没有 expected_lease_id 参数时退化为普通写入。
             self._repo.update_task_execution_state(
                 self._task_id, json.dumps(self._state, ensure_ascii=False)
             )
         except Exception as exc:  # noqa: BLE001 - 可观测性不得阻断生产任务
             logger.warning("[Task {}] 执行阶段快照写入失败: {}", self._task_id, exc)
 
-    def start_run(self) -> None:
+    def heartbeat(self) -> None:
+        """续租并落盘心跳；长阶段可显式调用，避免租约到期。"""
+        if self._state is None or self._lease_lost:
+            return
+        self._persist()
+
+    def start_run(self, lease_id: str | None = None) -> None:
         self.reset_run()
+        if lease_id:
+            self._lease_id = lease_id
         self._state = self._new_state()
+        # 新一轮开始必须能接管上一轮（可能已崩溃/过期）的租约；后续写入再走严格校验。
+        self._force_lease_persist = True
         self.start_stage("collect")
 
     def start_stage(self, key: str) -> None:
@@ -159,4 +231,6 @@ class TaskExecutionTracker:
             stage["failure_reason"] = reason
         self._state["status"] = "error" if self._failures else status
         self._state["finished_at"] = self._now_iso()
+        # 终态不再持有租约，允许下一轮/重启后的执行者接管。
+        self._state["lease_expires_at"] = None
         self._persist()
