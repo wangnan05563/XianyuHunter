@@ -29,7 +29,7 @@ export interface OfficialCollectResult {
   evaluation: {
     score: number | null
     risk_level: string
-    dimension_scores: Record<string, number>
+    dimension_scores: Record<string, number | string | null>
     reject_reasons: string[]
     is_passed: boolean
     data_quality: string

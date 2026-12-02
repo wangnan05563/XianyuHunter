@@ -42,7 +42,7 @@ import { useEvalTrend } from './hooks/useEvalTrend'
 import { useEvalFeedback } from './hooks/useEvalFeedback'
 import { useEvalColumns } from './hooks/useEvalColumns'
 
-import { translateDimension, translateRejectReason } from './dimensionLabels'
+import { translateDimension, translateRejectReason, VISUAL_NOTE } from './dimensionLabels'
 import type { DistResponse, SellerTrendData } from './utils'
 import './evaluations.css'
 
@@ -73,7 +73,7 @@ function ExpandedDetail({ r, trendCache, trendLoading, trendError, loadSellerTre
     const ruleDims: Array<[string, number]> = []
     if (dimScores) {
       for (const [k, v] of Object.entries(dimScores)) {
-        if (k === 'ai_condition_eval') continue
+        if (k === 'ai_condition_eval' || k === 'visual_similarity') continue
         if (typeof v === 'number') ruleDims.push([k, v])
       }
     }
@@ -88,6 +88,9 @@ function ExpandedDetail({ r, trendCache, trendLoading, trendError, loadSellerTre
       dataSource: p.data_source as string | undefined,
       aiEval: dimScores?.ai_condition_eval as Record<string, unknown> | undefined,
       ruleDims,
+      visualScore: typeof dimScores?.visual_similarity === 'number' ? dimScores.visual_similarity : null,
+      visualNote: typeof dimScores?.visual_note === 'string' ? dimScores.visual_note : VISUAL_NOTE,
+      visualDegraded: typeof dimScores?.visual_degraded === 'string' ? dimScores.visual_degraded : null,
       rejectReasons: p.reject_reasons as string[] | undefined,
     }
   }, [r.payload])
@@ -95,7 +98,8 @@ function ExpandedDetail({ r, trendCache, trendLoading, trendError, loadSellerTre
   const hasDetail = d.description || d.imageUrls?.length || d.reviews?.length ||
     d.sellerCreditScore != null || d.sellerOnSaleCount != null ||
     d.sellerSoldCount != null || d.sellerRegisterDays != null ||
-    d.aiEval || d.ruleDims.length > 0 || d.rejectReasons?.length || d.dataSource
+    d.aiEval || d.ruleDims.length > 0 || d.visualScore != null || d.visualDegraded ||
+    d.rejectReasons?.length || d.dataSource
 
   return (
     <div>
@@ -132,7 +136,7 @@ function ExpandedDetail({ r, trendCache, trendLoading, trendError, loadSellerTre
               </Card>
             </Col>
           )}
-          {(d.ruleDims.length > 0 || d.rejectReasons?.length) && (
+          {(d.ruleDims.length > 0 || d.visualScore != null || d.visualDegraded || d.rejectReasons?.length) && (
             <Col xs={24} md={12}>
               <Card size="small" title="评估维度" style={{ marginBottom: 8 }}>
                 {d.ruleDims.length > 0 && (
@@ -140,6 +144,25 @@ function ExpandedDetail({ r, trendCache, trendLoading, trendError, loadSellerTre
                     {d.ruleDims.map(([k, v]) => (
                       <Tag key={k} color="blue">{translateDimension(k)}: {v}</Tag>
                     ))}
+                  </div>
+                )}
+                {(d.visualScore != null || d.visualDegraded) && (
+                  <div data-testid="eval-visual-signal" style={{ marginBottom: 8, padding: '8px 10px', borderRadius: 6, background: 'var(--xh-bg-spotlight)' }}>
+                    <Space wrap size={6}>
+                      <Tag color="purple">
+                        {translateDimension('visual_similarity')}: {d.visualScore != null ? d.visualScore : '—'}
+                      </Tag>
+                      <Tag>{d.visualNote}</Tag>
+                    </Space>
+                    {d.visualDegraded && (
+                      <Alert
+                        type="warning"
+                        showIcon
+                        style={{ marginTop: 8 }}
+                        message="视觉信号已降级"
+                        description={d.visualDegraded}
+                      />
+                    )}
                   </div>
                 )}
                 {d.rejectReasons && d.rejectReasons.length > 0 && (

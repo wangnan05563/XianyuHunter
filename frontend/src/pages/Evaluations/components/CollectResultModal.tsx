@@ -1,9 +1,9 @@
-import { Modal, Row, Col, Card, Statistic, Tag, Image, Space } from 'antd'
+import { Alert, Modal, Row, Col, Card, Statistic, Tag, Image, Space } from 'antd'
 import { formatDateTime } from '../../../utils/timeFormat'
 import { TipButton } from '@/components/TipButton'
 import { GlobalOutlined } from '@ant-design/icons'
 import type { OfficialCollectResult } from '../../../api'
-import { translateDimension, translateRejectReason } from '../dimensionLabels'
+import { translateDimension, translateRejectReason, VISUAL_NOTE } from '../dimensionLabels'
 
 interface CollectResultModalProps {
   // 标记 readonly 以表达「父级传入后子组件不应修改」的契约（SonarQube S6759）
@@ -140,21 +140,43 @@ export function CollectResultModal({ open, result, onCancel }: CollectResultModa
 
           <Card title="评估维度详情" size="small" style={{ marginBottom: 12 }}>
             <Row gutter={[8, 8]}>
-              {Object.entries(result.evaluation.dimension_scores).map(([dim, score]) => (
-                <Col key={dim} span={8}>
-                  <Statistic
-                    title={`${translateDimension(dim)} (${dim})`}
-                    value={score}
-                    valueStyle={{ fontSize: 16, color: (() => {
-                      const num = Number(score)
-                      if (num >= 70) return '#52c41a'
-                      if (num >= 40) return '#faad14'
-                      return '#ff4d4f'
-                    })() }}
-                  />
-                </Col>
-              ))}
+              {Object.entries(result.evaluation.dimension_scores)
+                .filter(([dim]) => !['visual_similarity', 'visual_note', 'visual_degraded', 'ai_condition_eval'].includes(dim))
+                .map(([dim, score]) => (
+                  <Col key={dim} span={8}>
+                    <Statistic
+                      title={`${translateDimension(dim)} (${dim})`}
+                      value={score ?? '—'}
+                      valueStyle={{ fontSize: 16, color: (() => {
+                        const num = Number(score)
+                        if (num >= 70) return '#52c41a'
+                        if (num >= 40) return '#faad14'
+                        return '#ff4d4f'
+                      })() }}
+                    />
+                  </Col>
+                ))}
             </Row>
+            {(result.evaluation.dimension_scores.visual_similarity != null
+              || result.evaluation.dimension_scores.visual_degraded) && (
+              <div data-testid="collect-visual-signal" style={{ marginTop: 10, padding: '8px 10px', borderRadius: 6, background: 'var(--xh-bg-spotlight)' }}>
+                <Space wrap size={6}>
+                  <Tag color="purple">
+                    {translateDimension('visual_similarity')}: {result.evaluation.dimension_scores.visual_similarity ?? '—'}
+                  </Tag>
+                  <Tag>{VISUAL_NOTE}</Tag>
+                </Space>
+                {typeof result.evaluation.dimension_scores.visual_degraded === 'string' && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    style={{ marginTop: 8 }}
+                    message="视觉信号已降级"
+                    description={result.evaluation.dimension_scores.visual_degraded}
+                  />
+                )}
+              </div>
+            )}
             {result.evaluation.reject_reasons.length > 0 && (
               <div style={{ marginTop: 8 }}>
                 <strong>拒绝原因：</strong>

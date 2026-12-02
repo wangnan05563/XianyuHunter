@@ -10,6 +10,7 @@ import {
 } from '@ant-design/icons'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import TagEditor from '../../components/editors/TagEditor'
+import TaskVisualConfig from './components/TaskVisualConfig'
 import { TipButton } from '@/components/TipButton'
 import CronEditor from '../../components/editors/CronEditor'
 import { ParamCalculatorPanel } from '../../components/ParamCalculator'
@@ -1534,6 +1535,26 @@ function Step3AIEval(props: {
               重置为全局
             </TipButton>
           </Space>
+        </Form.Item>
+
+        <Divider />
+
+        <Form.Item
+          label="视觉辅助筛选（eval_config.visual）"
+          help="FR-34：本地视觉相似辅助筛选，参考图最多 10 张；模型不可用时自动降级，不影响关键词/价格主链路"
+        >
+          <TaskVisualConfig
+            value={formData.eval_config?.visual}
+            onChange={(visual) => {
+              const next = { ...formData.eval_config }
+              if (visual) next.visual = visual
+              else delete next.visual
+              setFormData({
+                ...formData,
+                eval_config: Object.keys(next).length > 0 ? next : null,
+              })
+            }}
+          />
         </Form.Item>
       </Form>
 

@@ -191,11 +191,22 @@ export interface TaskAntidetectOverride {
   fail_window_sec?: number
 }
 
+// 任务级视觉相似辅助筛选（FR-34）：后端 task.eval_config.visual 直读该 JSON。
+// 参考图最多 10 张，超出由前端截断；threshold/low_threshold/timeout 沿用后端默认。
+export interface TaskVisualOverride {
+  enabled?: boolean
+  ref_images?: string[]
+  threshold?: number
+  low_threshold?: number
+  timeout?: number
+}
+
 // 任务级 eval 配置覆盖：null 表示沿用全局 AppConfig.eval
 // 与后端 EvalConfig 字段对齐，仅暴露需要任务级覆盖的字段
 export interface TaskEvalOverride {
   auto_collect_official?: boolean
   auto_collect_max_per_run?: number
+  visual?: TaskVisualOverride
 }
 
 // GET /api/tasks/options 的返回项：只有下拉需要的三个轻字段。

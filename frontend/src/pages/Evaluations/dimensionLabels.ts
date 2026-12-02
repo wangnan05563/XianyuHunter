@@ -19,7 +19,11 @@ export const DIMENSION_LABELS: Record<string, string> = {
   dispute: '纠纷',
   price: '价格',
   popularity: '热度',
+  // FR-34 本地视觉相似辅助筛选：仅辅助，非真伪鉴定
+  visual_similarity: '视觉相似度',
 }
+
+export const VISUAL_NOTE = '视觉辅助，非真伪鉴定'
 
 // === 拒绝原因（reject_reasons 的 token）===
 // 与后端 evaluator.py 中 reasons.append 的字符串保持一致
