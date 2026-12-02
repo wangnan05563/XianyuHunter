@@ -592,3 +592,104 @@ def test_queue_large_candidate_set_uses_sql_pushdown(
     assert filtered_data["total"] == 1002
     assert len(filtered_data["items"]) == 50
     assert filtered_data["counts"]["pending"] == 1002
+
+
+def test_queue_large_mixed_status_sort_and_filters_contract(
+    client: TestClient, tmp_repo: Repository, monkeypatch,
+) -> None:
+    """T06886：大候选下的混合状态、白名单排序与 task/q 过滤，下推路径须与旧路径逐字段一致。"""
+    from xianyu_hunter.web.routes import api_opportunities as opp_api
+
+    _seed_task(tmp_repo, max_price=500.0)
+    for i in range(1200):
+        item_id = f"mix-{i:04d}"
+        _seed_item(
+            tmp_repo, item_id, price=50.0 + (i % 400),
+            first_seen=_now() - timedelta(minutes=i % 500),
+            title=f"混合商品-{i}",
+        )
+        _seed_eval(tmp_repo, item_id, risk_level="low", score=70 + (i % 31))
+
+    sold_ids = [f"mix-{i:04d}" for i in range(5)]
+    old_ids = [f"mix-{i:04d}" for i in range(5, 10)]
+    low_score_ids = [f"mix-{i:04d}" for i in range(10, 15)]
+    observing_ids = [f"mix-{i:04d}" for i in range(15, 20)]
+    over_target_ids = [f"mix-{i:04d}" for i in range(20, 25)]
+    executed_ids = [f"mix-{i:04d}" for i in range(25, 30)]
+
+    with tmp_repo.engine.begin() as conn:
+        for item_id in sold_ids:
+            conn.execute(sa_text("UPDATE items SET is_sold = 1 WHERE id = :id"), {"id": item_id})
+        for item_id in old_ids:
+            conn.execute(
+                sa_text("UPDATE items SET first_seen = :first_seen, last_seen = :first_seen WHERE id = :id"),
+                {"id": item_id, "first_seen": (_now() - timedelta(days=40)).isoformat(sep=" ")},
+            )
+        for item_id in low_score_ids:
+            conn.execute(
+                sa_text("UPDATE evaluations SET score = 60 WHERE item_id = :id"), {"id": item_id}
+            )
+        for item_id in over_target_ids:
+            conn.execute(sa_text("UPDATE items SET price = 600.0 WHERE id = :id"), {"id": item_id})
+        conn.execute(OpportunityStateRow.__table__.insert().values([
+            {"user_id": "default", "item_id": item_id, "status": "observing"}
+            for item_id in observing_ids
+        ]))
+    for item_id in executed_ids:
+        _seed_order(tmp_repo, item_id, status="succeeded")
+
+    expected_counts = {
+        "pending": 1170, "observing": 5, "needs_review": 10, "executed": 5, "missed": 10,
+    }
+
+    def fetch(params: dict) -> dict:
+        resp = client.get("/api/opportunities", headers=_auth_headers(), params=params)
+        assert resp.status_code == 200, resp.text
+        data = resp.json()
+        return {
+            "total": data["total"],
+            "counts": data["counts"],
+            "ids": [item["item_id"] for item in data["items"]],
+            "statuses": [item["status"] for item in data["items"]],
+        }
+
+    monkeypatch.setattr(opp_api, "_QUEUE_PUSHDOWN_THRESHOLD", 10**9)
+    baseline_cases = {
+        "score_desc": fetch({"limit": 50, "sort": "score", "order": "desc"}),
+        "score_asc": fetch({"limit": 50, "sort": "score", "order": "asc"}),
+        "saving_desc": fetch({"limit": 50, "sort": "saving", "order": "desc"}),
+        "confidence_desc": fetch({"limit": 50, "sort": "confidence", "order": "desc"}),
+        "price_asc": fetch({"limit": 50, "sort": "price_asc", "order": "desc"}),
+        "first_seen_asc": fetch({"limit": 50, "sort": "first_seen", "order": "asc"}),
+        "needs_review": fetch({"limit": 50, "status": "needs_review"}),
+        "missed": fetch({"limit": 50, "status": "missed"}),
+        "keyword": fetch({"limit": 50, "q": "混合商品-15"}),
+        "task": fetch({"limit": 50, "task_id": "t1"}),
+    }
+    assert baseline_cases["score_desc"]["total"] == 1200
+    assert baseline_cases["score_desc"]["counts"] == expected_counts
+    assert baseline_cases["needs_review"]["total"] == 10
+    assert baseline_cases["missed"]["total"] == 10
+    assert baseline_cases["keyword"]["total"] == 11
+    assert baseline_cases["task"]["total"] == 1200
+
+    monkeypatch.setattr(opp_api, "_QUEUE_PUSHDOWN_THRESHOLD", 1000)
+    pushed_cases = {
+        "score_desc": fetch({"limit": 50, "sort": "score", "order": "desc"}),
+        "score_asc": fetch({"limit": 50, "sort": "score", "order": "asc"}),
+        "saving_desc": fetch({"limit": 50, "sort": "saving", "order": "desc"}),
+        "confidence_desc": fetch({"limit": 50, "sort": "confidence", "order": "desc"}),
+        "price_asc": fetch({"limit": 50, "sort": "price_asc", "order": "desc"}),
+        "first_seen_asc": fetch({"limit": 50, "sort": "first_seen", "order": "asc"}),
+        "needs_review": fetch({"limit": 50, "status": "needs_review"}),
+        "missed": fetch({"limit": 50, "status": "missed"}),
+        "keyword": fetch({"limit": 50, "q": "混合商品-15"}),
+        "task": fetch({"limit": 50, "task_id": "t1"}),
+    }
+
+    for case, baseline in baseline_cases.items():
+        pushed = pushed_cases[case]
+        assert pushed["total"] == baseline["total"], case
+        assert pushed["counts"] == baseline["counts"], case
+        assert pushed["ids"] == baseline["ids"], case
+        assert pushed["statuses"] == baseline["statuses"], case

@@ -160,17 +160,22 @@ def _resolve_user_id(request: Request) -> str:
 
 
 def _latest_eval_sql() -> str:
+    # T06886：旧写法用相关子查询逐商品找最新评估，5k 候选时退化为 O(n²)（实测单次
+    # _query_rows 约 9s）。改用窗口函数一次分区排序，5k/20k 下保持线性扫描。
     return """
-        SELECT e.item_id, e.score, e.risk_level, e.created_at AS evaluated_at,
-               e.dimension_scores, e.reject_reasons
-        FROM evaluations e
-        WHERE e.user_id = :uid
-          AND e.id = (
-              SELECT e2.id FROM evaluations e2
-              WHERE e2.item_id = e.item_id AND e2.user_id = :uid
-              ORDER BY e2.created_at DESC, e2.id DESC
-              LIMIT 1
-          )
+        SELECT item_id, score, risk_level, evaluated_at,
+               dimension_scores, reject_reasons
+        FROM (
+            SELECT e.item_id, e.score, e.risk_level, e.created_at AS evaluated_at,
+                   e.dimension_scores, e.reject_reasons,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY e.item_id
+                       ORDER BY e.created_at DESC, e.id DESC
+                   ) AS _rn
+            FROM evaluations e
+            WHERE e.user_id = :uid
+        )
+        WHERE _rn = 1
     """
 
 

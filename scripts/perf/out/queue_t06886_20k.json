@@ -1,0 +1,56 @@
+{
+  "items": 20000,
+  "seed_seconds": 0.9,
+  "cases": {
+    "default": {
+      "baseline": {
+        "p50_ms": 1591.3,
+        "p95_ms": 2487.5,
+        "max_ms": 2487.5,
+        "rounds": 10
+      },
+      "pushdown": {
+        "p50_ms": 443.4,
+        "p95_ms": 657.8,
+        "max_ms": 657.8,
+        "rounds": 10
+      },
+      "speedup_p95": 3.78,
+      "same_total": true,
+      "same_top10": true,
+      "total": 20000,
+      "counts": {
+        "pending": 20000,
+        "observing": 0,
+        "needs_review": 0,
+        "executed": 0,
+        "missed": 0
+      }
+    },
+    "pending": {
+      "baseline": {
+        "p50_ms": 1485.6,
+        "p95_ms": 1766.5,
+        "max_ms": 1766.5,
+        "rounds": 10
+      },
+      "pushdown": {
+        "p50_ms": 776.3,
+        "p95_ms": 1154.3,
+        "max_ms": 1154.3,
+        "rounds": 10
+      },
+      "speedup_p95": 1.53,
+      "same_total": true,
+      "same_top10": true,
+      "total": 20000,
+      "counts": {
+        "pending": 20000,
+        "observing": 0,
+        "needs_review": 0,
+        "executed": 0,
+        "missed": 0
+      }
+    }
+  }
+}
