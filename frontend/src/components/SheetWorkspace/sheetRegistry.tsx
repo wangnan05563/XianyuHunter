@@ -28,6 +28,7 @@ import {
   NotificationOutlined,
 } from '@ant-design/icons'
 import { lazyRetry } from '../../utils/lazyRetry'
+import { t } from '../../locales'
 
 export interface SheetMeta {
   /** 稳定路径或带 :param 的模式（如 /tasks/:id） */
@@ -52,52 +53,52 @@ export interface SheetMeta {
  * 维护约定：新增路由需同步 App.tsx + 此表；要进侧栏再在 config/menu_registry.yaml 注册
  */
 export const sheetRegistry: SheetMeta[] = [
-  { path: '/', title: '仪表盘', icon: <DashboardOutlined />, component: lazyRetry(() => import('../../pages/Dashboard')) },
-  { path: '/tasks', title: '任务管理', icon: <UnorderedListOutlined />, component: lazyRetry(() => import('../../pages/Tasks/TaskList')) },
-  { path: '/tasks/new', title: '新建任务', icon: <UnorderedListOutlined />, component: lazyRetry(() => import('../../pages/Tasks/TaskEditor')) },
-  { path: '/tasks/:id', title: '任务详情', icon: <UnorderedListOutlined />, component: lazyRetry(() => import('../../pages/Tasks/TaskDetail')) },
-  { path: '/tasks/:id/edit', title: '编辑任务', icon: <UnorderedListOutlined />, component: lazyRetry(() => import('../../pages/Tasks/TaskEditor')) },
-  { path: '/items', title: '商品中心', icon: <ShoppingOutlined />, component: lazyRetry(() => import('../../pages/Items/ItemList')) },
-  { path: '/orders', title: '抢单记录', icon: <ThunderboltOutlined />, component: lazyRetry(() => import('../../pages/Orders/Orders')) },
-  { path: '/evaluations', title: '评估明细', icon: <AuditOutlined />, component: lazyRetry(() => import('../../pages/Evaluations/index')) },
-  { path: '/timeline', title: '事件时间线', icon: <FieldTimeOutlined />, component: lazyRetry(() => import('../../pages/Timeline')) },
-  { path: '/logs', title: '实时日志', icon: <FileTextOutlined />, component: lazyRetry(() => import('../../pages/Logs/Logs')) },
-  { path: '/logs/errors', title: '错误日志', icon: <BugOutlined />, component: lazyRetry(() => import('../../pages/Logs/ErrorLogs')) },
-  { path: '/config/price', title: '价格策略', icon: <DollarOutlined />, component: lazyRetry(() => import('../../pages/Config/PriceStrategy')) },
-  { path: '/config/eval', title: '评估规则', icon: <SafetyCertificateOutlined />, component: lazyRetry(() => import('../../pages/Config/EvalRules')) },
-  { path: '/config/notifier', title: '通知渠道', icon: <BellOutlined />, component: lazyRetry(() => import('../../pages/Config/NotifierChannels')) },
-  { path: '/config/version', title: '配置版本', icon: <HistoryOutlined />, component: lazyRetry(() => import('../../pages/Config/VersionManager')) },
-  { path: '/config/ai', title: 'AI 服务', icon: <RobotOutlined />, component: lazyRetry(() => import('../../pages/Config/AIConfig')) },
-  { path: '/config/search', title: '搜索参数', icon: <SearchOutlined />, component: lazyRetry(() => import('../../pages/Config/SearchConfig')) },
-  { path: '/config/buyer', title: '抢单策略', icon: <AimOutlined />, component: lazyRetry(() => import('../../pages/Config/BuyerStrategy')) },
-  { path: '/config/chatbot', title: '客服配置', icon: <MessageOutlined />, component: lazyRetry(() => import('../../pages/Chatbot/Config')) },
-  { path: '/maintenance', title: '系统清理', icon: <ClearOutlined />, component: lazyRetry(() => import('../../pages/Maintenance/Cleanup')) },
-  { path: '/maintenance/db', title: '数据库维护', icon: <DatabaseOutlined />, component: lazyRetry(() => import('../../pages/Maintenance/DatabaseAdmin')) },
+  { path: '/', title: t('sheets.dashboard'), icon: <DashboardOutlined />, component: lazyRetry(() => import('../../pages/Dashboard')) },
+  { path: '/tasks', title: t('sheets.tasks'), icon: <UnorderedListOutlined />, component: lazyRetry(() => import('../../pages/Tasks/TaskList')) },
+  { path: '/tasks/new', title: t('sheets.taskNew'), icon: <UnorderedListOutlined />, component: lazyRetry(() => import('../../pages/Tasks/TaskEditor')) },
+  { path: '/tasks/:id', title: t('sheets.taskDetail'), icon: <UnorderedListOutlined />, component: lazyRetry(() => import('../../pages/Tasks/TaskDetail')) },
+  { path: '/tasks/:id/edit', title: t('sheets.taskEdit'), icon: <UnorderedListOutlined />, component: lazyRetry(() => import('../../pages/Tasks/TaskEditor')) },
+  { path: '/items', title: t('sheets.items'), icon: <ShoppingOutlined />, component: lazyRetry(() => import('../../pages/Items/ItemList')) },
+  { path: '/orders', title: t('sheets.orders'), icon: <ThunderboltOutlined />, component: lazyRetry(() => import('../../pages/Orders/Orders')) },
+  { path: '/evaluations', title: t('sheets.evaluations'), icon: <AuditOutlined />, component: lazyRetry(() => import('../../pages/Evaluations/index')) },
+  { path: '/timeline', title: t('sheets.timeline'), icon: <FieldTimeOutlined />, component: lazyRetry(() => import('../../pages/Timeline')) },
+  { path: '/logs', title: t('sheets.logs'), icon: <FileTextOutlined />, component: lazyRetry(() => import('../../pages/Logs/Logs')) },
+  { path: '/logs/errors', title: t('sheets.errorLogs'), icon: <BugOutlined />, component: lazyRetry(() => import('../../pages/Logs/ErrorLogs')) },
+  { path: '/config/price', title: t('sheets.priceStrategy'), icon: <DollarOutlined />, component: lazyRetry(() => import('../../pages/Config/PriceStrategy')) },
+  { path: '/config/eval', title: t('sheets.evalRules'), icon: <SafetyCertificateOutlined />, component: lazyRetry(() => import('../../pages/Config/EvalRules')) },
+  { path: '/config/notifier', title: t('sheets.notifier'), icon: <BellOutlined />, component: lazyRetry(() => import('../../pages/Config/NotifierChannels')) },
+  { path: '/config/version', title: t('sheets.versionManager'), icon: <HistoryOutlined />, component: lazyRetry(() => import('../../pages/Config/VersionManager')) },
+  { path: '/config/ai', title: t('sheets.aiService'), icon: <RobotOutlined />, component: lazyRetry(() => import('../../pages/Config/AIConfig')) },
+  { path: '/config/search', title: t('sheets.searchConfig'), icon: <SearchOutlined />, component: lazyRetry(() => import('../../pages/Config/SearchConfig')) },
+  { path: '/config/buyer', title: t('sheets.buyerStrategy'), icon: <AimOutlined />, component: lazyRetry(() => import('../../pages/Config/BuyerStrategy')) },
+  { path: '/config/chatbot', title: t('sheets.chatbotConfig'), icon: <MessageOutlined />, component: lazyRetry(() => import('../../pages/Chatbot/Config')) },
+  { path: '/maintenance', title: t('sheets.cleanup'), icon: <ClearOutlined />, component: lazyRetry(() => import('../../pages/Maintenance/Cleanup')) },
+  { path: '/maintenance/db', title: t('sheets.database'), icon: <DatabaseOutlined />, component: lazyRetry(() => import('../../pages/Maintenance/DatabaseAdmin')) },
   // 向量库维护不再有独立页：入口收敛到「客服配置 › 向量库维护」Tab（T02577 D-9）
-  { path: '/maintenance/tunnel', title: '内网穿透', icon: <GlobalOutlined />, component: lazyRetry(() => import('../../pages/Maintenance/Tunnel')) },
-  { path: '/batch-refresh', title: '批量采集', icon: <CloudDownloadOutlined />, component: lazyRetry(() => import('../../pages/Maintenance/BatchRefresh')) },
-  { path: '/anticrawl', title: '反爬登录管理', icon: <ExperimentOutlined />, component: lazyRetry(() => import('../../pages/AntiCrawl')) },
-  { path: '/price-dashboard', title: '价格行情', icon: <DollarOutlined />, component: lazyRetry(() => import('../../pages/PriceDashboard')) },
-  { path: '/notifications', title: '通知中心', icon: <BellOutlined />, component: lazyRetry(() => import('../../pages/Notifications')) },
+  { path: '/maintenance/tunnel', title: t('sheets.tunnel'), icon: <GlobalOutlined />, component: lazyRetry(() => import('../../pages/Maintenance/Tunnel')) },
+  { path: '/batch-refresh', title: t('sheets.batchRefresh'), icon: <CloudDownloadOutlined />, component: lazyRetry(() => import('../../pages/Maintenance/BatchRefresh')) },
+  { path: '/anticrawl', title: t('sheets.anticrawl'), icon: <ExperimentOutlined />, component: lazyRetry(() => import('../../pages/AntiCrawl')) },
+  { path: '/price-dashboard', title: t('sheets.priceDashboard'), icon: <DollarOutlined />, component: lazyRetry(() => import('../../pages/PriceDashboard')) },
+  { path: '/notifications', title: t('sheets.notifications'), icon: <BellOutlined />, component: lazyRetry(() => import('../../pages/Notifications')) },
   // 半自动模式确认抢单页：外部通知链接回链到此，需注册到 sheetRegistry
   // 否则 SheetWorkspace 不识别该路径，会显示"未打开任何页面"
-  { path: '/confirm-buy', title: '确认抢单', icon: <ThunderboltOutlined />, component: lazyRetry(() => import('../../pages/ConfirmBuy')) },
-  { path: '/menu-admin', title: '菜单管理', icon: <SettingOutlined />, component: lazyRetry(() => import('../../pages/MenuAdmin')) },
-  { path: '/chatbot', title: '智能客服', icon: <MessageOutlined />, component: lazyRetry(() => import('../../pages/Chatbot')) },
-  { path: '/about', title: '关于', icon: <InfoCircleOutlined />, component: lazyRetry(() => import('../../pages/About')) },
-  { path: '/export', title: '数据导出', icon: <CloudDownloadOutlined />, component: lazyRetry(() => import('../../pages/Export')) },
-  { path: '/help', title: '帮助文档', icon: <BlockOutlined />, component: lazyRetry(() => import('../../pages/Help')) },
+  { path: '/confirm-buy', title: t('sheets.confirmBuy'), icon: <ThunderboltOutlined />, component: lazyRetry(() => import('../../pages/ConfirmBuy')) },
+  { path: '/menu-admin', title: t('sheets.menuAdmin'), icon: <SettingOutlined />, component: lazyRetry(() => import('../../pages/MenuAdmin')) },
+  { path: '/chatbot', title: t('sheets.chatbot'), icon: <MessageOutlined />, component: lazyRetry(() => import('../../pages/Chatbot')) },
+  { path: '/about', title: t('sheets.about'), icon: <InfoCircleOutlined />, component: lazyRetry(() => import('../../pages/About')) },
+  { path: '/export', title: t('sheets.export'), icon: <CloudDownloadOutlined />, component: lazyRetry(() => import('../../pages/Export')) },
+  { path: '/help', title: t('sheets.help'), icon: <BlockOutlined />, component: lazyRetry(() => import('../../pages/Help')) },
   // 四期一级 IA（cf318f5）：App.tsx + cockpitNav 已注册但本表漏同步，
   // 工作区模式下 openSheet 返回 not_found、URL 回退到仪表盘（维护约定见上方注释）
-  { path: '/opportunities', title: '机会中心', icon: <AimOutlined />, component: lazyRetry(() => import('../../pages/Opportunities/OpportunitiesPage')) },
-  { path: '/price', title: '价格情报', icon: <DollarOutlined />, component: lazyRetry(() => import('../../pages/PriceDashboard')) },
-  { path: '/accounts', title: '账号与风控', icon: <SafetyCertificateOutlined />, component: lazyRetry(() => import('../../pages/AntiCrawl')) },
-  { path: '/inbox', title: '行动中心', icon: <NotificationOutlined />, component: lazyRetry(() => import('../../pages/Inbox')) },
-  { path: '/copilot', title: 'AI 副驾', icon: <RobotOutlined />, component: lazyRetry(() => import('../../pages/Chatbot')) },
+  { path: '/opportunities', title: t('sheets.opportunities'), icon: <AimOutlined />, component: lazyRetry(() => import('../../pages/Opportunities/OpportunitiesPage')) },
+  { path: '/price', title: t('sheets.price'), icon: <DollarOutlined />, component: lazyRetry(() => import('../../pages/PriceDashboard')) },
+  { path: '/accounts', title: t('sheets.accounts'), icon: <SafetyCertificateOutlined />, component: lazyRetry(() => import('../../pages/AntiCrawl')) },
+  { path: '/inbox', title: t('sheets.inbox'), icon: <NotificationOutlined />, component: lazyRetry(() => import('../../pages/Inbox')) },
+  { path: '/copilot', title: t('sheets.copilot'), icon: <RobotOutlined />, component: lazyRetry(() => import('../../pages/Chatbot')) },
   // T06801 设备配对页（FR-33）：menu_registry 已有入口，本表补注册
-  { path: '/config/pairing', title: '设备配对', icon: <SafetyCertificateOutlined />, component: lazyRetry(() => import('../../pages/Config/DevicePairing')) },
+  { path: '/config/pairing', title: t('sheets.devicePairing'), icon: <SafetyCertificateOutlined />, component: lazyRetry(() => import('../../pages/Config/DevicePairing')) },
   // FR-30 提案审批中心（T06880）：列表/详情/一次性令牌确认
-  { path: '/proposals', title: '提案审批', icon: <AuditOutlined />, component: lazyRetry(() => import('../../pages/Proposals')) }
+  { path: '/proposals', title: t('sheets.proposals'), icon: <AuditOutlined />, component: lazyRetry(() => import('../../pages/Proposals')) },
 ]
 
 /**

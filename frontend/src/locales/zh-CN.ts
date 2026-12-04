@@ -86,5 +86,6 @@ export const zhCN = {
     inbox: '行动中心',
     copilot: 'AI 副驾',
     devicePairing: '设备配对',
+    proposals: '提案审批',
   },
 } as const
