@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { App as AntApp } from 'antd'
 
 const mocks = vi.hoisted(() => ({
@@ -21,6 +21,7 @@ vi.mock('../../../api', async (importOriginal) => {
 })
 
 import EvalRules from '../EvalRules'
+import { configApi } from '../../../api'
 import { useConfigStore } from '../../../stores/configStore'
 import type { AppConfig } from '../../../api/types'
 
@@ -78,5 +79,39 @@ describe('评估规则页首屏', () => {
     await waitFor(() => expect(mocks.distribution).toHaveBeenCalled())
     await waitFor(() => expect(mocks.stats).toHaveBeenCalled())
     await waitFor(() => expect(screen.getByText(/最近 24 小时/)).toBeInTheDocument())
+  })
+
+  it('权重错误可一键归一化并重置与刷新分布', async () => {
+    useConfigStore.setState({
+      config: { ...CONFIG, eval: { ...CONFIG.eval, weights: { professional: 30, credit: 30, dispute: 20, price: 10 } } } as unknown as AppConfig,
+      original: structuredClone(CONFIG), loading: false, error: null,
+    })
+    render(<AntApp><EvalRules /></AntApp>)
+    await waitFor(() => expect(screen.getByTestId('eval-weights-error')).toBeInTheDocument())
+    fireEvent.click(screen.getByText('一键归一化'))
+    fireEvent.click(screen.getByTestId('eval-reset'))
+    fireEvent.click(screen.getByTestId('eval-dist-refresh'))
+    await waitFor(() => expect(mocks.distribution).toHaveBeenCalledTimes(2))
+  })
+
+  it('配置加载失败时展示错误说明与重试入口', async () => {
+    useConfigStore.setState({ config: null, original: null, loading: false, error: '网络超时' })
+    vi.spyOn(configApi, 'get').mockRejectedValueOnce(new Error('网络超时'))
+    render(<AntApp><EvalRules /></AntApp>)
+    await waitFor(() => expect(screen.getByTestId('eval-config-error')).toBeInTheDocument())
+    expect(screen.getByText(/网络超时/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /重\s*试/ })).toBeInTheDocument()
+  })
+
+  it('配置缺少评估段时提示不完整', async () => {
+    useConfigStore.setState({ config: { eval: undefined } as unknown as AppConfig, original: null, loading: false, error: null })
+    render(<AntApp><EvalRules /></AntApp>)
+    expect(screen.getByText('评估配置不完整，无法编辑')).toBeInTheDocument()
+  })
+
+  it('配置为空且无错误时展示加载骨架', async () => {
+    useConfigStore.setState({ config: null, original: null, loading: true, error: null })
+    render(<AntApp><EvalRules /></AntApp>)
+    expect(screen.getByTestId('eval-config-loading')).toBeInTheDocument()
   })
 })

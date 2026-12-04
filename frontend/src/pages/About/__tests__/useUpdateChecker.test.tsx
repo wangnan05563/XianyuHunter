@@ -10,6 +10,8 @@ vi.mock('../../../api', () => ({
   aboutApi: {
     get: vi.fn(),
     checkUpdate: vi.fn(),
+    downloadUpdate: vi.fn(),
+    installUpdate: vi.fn(),
   },
 }))
 
@@ -337,5 +339,43 @@ describe('useUpdateChecker', () => {
     })
 
     expect(result.current.state).toEqual({ kind: 'latest' })
+  })
+
+  it('下载安装：新版本有下载地址时可完成下载并触发安装', async () => {
+    vi.useRealTimers()
+    vi.mocked(aboutApi.checkUpdate).mockResolvedValue({
+      current: '1.0.0', latest: '1.1.0', has_update: true,
+      release_url: 'https://github.com/release', download_url: 'https://dl/app.exe',
+      checked_at: '', source: 'github',
+    })
+    vi.mocked(aboutApi.downloadUpdate).mockResolvedValue({ status: 'done', total: 100, bytes_downloaded: 100, error: null })
+    vi.mocked(aboutApi.installUpdate).mockResolvedValue({ ok: true, message: '安装程序已启动' })
+
+    const { result } = renderHook(() => useUpdateChecker('1.0.0'), { wrapper })
+    await act(async () => { await result.current.run() })
+    expect(result.current.state.kind).toBe('newer')
+
+    await act(async () => { await result.current.update(result.current.state) })
+    expect(result.current.download.status).toBe('done')
+    expect(aboutApi.downloadUpdate).toHaveBeenCalledWith('https://dl/app.exe', '1.1.0')
+
+    await act(async () => { await result.current.install(result.current.state) })
+    expect(aboutApi.installUpdate).toHaveBeenCalledWith('https://dl/app.exe')
+    expect(result.current.download.installed).toBe(true)
+  })
+
+  it('无下载地址：update 降级打开 release 页面', async () => {
+    vi.useRealTimers()
+    vi.mocked(aboutApi.checkUpdate).mockResolvedValue({
+      current: '1.0.0', latest: '1.1.0', has_update: true,
+      release_url: 'https://github.com/release', download_url: '',
+      checked_at: '', source: 'github',
+    })
+    const open = vi.spyOn(globalThis, 'open').mockImplementation(() => null)
+    const { result } = renderHook(() => useUpdateChecker('1.0.0'), { wrapper })
+    await act(async () => { await result.current.run() })
+    await act(async () => { await result.current.update(result.current.state) })
+    expect(open).toHaveBeenCalledWith('https://github.com/release', '_blank', 'noopener,noreferrer')
+    open.mockRestore()
   })
 })

@@ -139,4 +139,14 @@ describe('登录页数据源失败态（T02939）', () => {
     await waitFor(() => expect(apiMocks.getBrowserImportStatus).toHaveBeenCalled())
     expect(screen.queryByText(/加载失败/)).not.toBeInTheDocument()
   })
+
+  it('自动获取 Cookie 失败：显示结构化失败说明与改用浏览器登录入口', async () => {
+    fetchMock.mockResolvedValue({ json: async () => ({ ok: false, hint: 'Chrome v20 应用绑定加密，无法读取' }) })
+    renderPage()
+    await openTab(/Cookie 注入/)
+    fireEvent.click(screen.getByText('从浏览器自动获取'))
+    await waitFor(() => expect(screen.getByText('没能自动获取到 Cookie')).toBeInTheDocument())
+    expect(screen.getByText(/改用浏览器登录/)).toBeInTheDocument()
+    expect(screen.getByText(/查看技术细节/)).toBeInTheDocument()
+  })
 })
