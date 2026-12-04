@@ -1,0 +1,338 @@
+{
+  "ok": true,
+  "steps": [
+    {
+      "step": "status_initial",
+      "code": 200,
+      "body": {
+        "status": "ok",
+        "risk": {
+          "scopes": [
+            {
+              "scope": "collect",
+              "label": "采集",
+              "paused": false,
+              "reason": "",
+              "updated_at": null,
+              "updated_by": ""
+            },
+            {
+              "scope": "evaluate",
+              "label": "评估",
+              "paused": false,
+              "reason": "",
+              "updated_at": null,
+              "updated_by": ""
+            },
+            {
+              "scope": "execute",
+              "label": "执行",
+              "paused": false,
+              "reason": "",
+              "updated_at": null,
+              "updated_by": ""
+            }
+          ],
+          "paused_scopes": [],
+          "any_paused": false,
+          "summary": "全局运行正常",
+          "revision": 0,
+          "generated_at": "2026-11-29T11:30:46+00:00"
+        },
+        "scopes": [
+          {
+            "scope": "collect",
+            "label": "采集",
+            "description": "停止发起新的搜索/采集请求；已进入队列的页面不会被继续抓取。"
+          },
+          {
+            "scope": "evaluate",
+            "label": "评估",
+            "description": "停止新的详情抓取与 AI 评估；搜索到的新条目本轮不落库。"
+          },
+          {
+            "scope": "execute",
+            "label": "执行",
+            "description": "停止新的下单/出价；已经提交到平台的订单保持原状态，不会被取消或改写。"
+          }
+        ]
+      }
+    },
+    {
+      "step": "pause_without_reason",
+      "code": 400,
+      "body": {
+        "detail": "暂停必须填写原因"
+      }
+    },
+    {
+      "step": "pause_collect_execute",
+      "code": 200,
+      "body": {
+        "status": "applied",
+        "requires_confirmation": false,
+        "message": "全局暂停状态已更新。",
+        "changes": [
+          {
+            "scope": "collect",
+            "paused": true
+          },
+          {
+            "scope": "execute",
+            "paused": true
+          }
+        ],
+        "risk": {
+          "scopes": [
+            {
+              "scope": "collect",
+              "label": "采集",
+              "paused": true,
+              "reason": "HTTP 冒烟：平台风控告警",
+              "updated_at": "2026-11-29T11:30:46+00:00",
+              "updated_by": "manual"
+            },
+            {
+              "scope": "evaluate",
+              "label": "评估",
+              "paused": false,
+              "reason": "",
+              "updated_at": null,
+              "updated_by": ""
+            },
+            {
+              "scope": "execute",
+              "label": "执行",
+              "paused": true,
+              "reason": "HTTP 冒烟：平台风控告警",
+              "updated_at": "2026-11-29T11:30:46+00:00",
+              "updated_by": "manual"
+            }
+          ],
+          "paused_scopes": [
+            "collect",
+            "execute"
+          ],
+          "any_paused": true,
+          "summary": "全局已暂停：采集、执行",
+          "revision": 1795951846723915,
+          "generated_at": "2026-11-29T11:30:47+00:00"
+        },
+        "audit_entries": 2
+      }
+    },
+    {
+      "step": "status_after_pause",
+      "code": 200,
+      "body": {
+        "status": "ok",
+        "risk": {
+          "scopes": [
+            {
+              "scope": "collect",
+              "label": "采集",
+              "paused": true,
+              "reason": "HTTP 冒烟：平台风控告警",
+              "updated_at": "2026-11-29T11:30:46+00:00",
+              "updated_by": "manual"
+            },
+            {
+              "scope": "evaluate",
+              "label": "评估",
+              "paused": false,
+              "reason": "",
+              "updated_at": null,
+              "updated_by": ""
+            },
+            {
+              "scope": "execute",
+              "label": "执行",
+              "paused": true,
+              "reason": "HTTP 冒烟：平台风控告警",
+              "updated_at": "2026-11-29T11:30:46+00:00",
+              "updated_by": "manual"
+            }
+          ],
+          "paused_scopes": [
+            "collect",
+            "execute"
+          ],
+          "any_paused": true,
+          "summary": "全局已暂停：采集、执行",
+          "revision": 1795951846723915,
+          "generated_at": "2026-11-29T11:30:47+00:00"
+        },
+        "scopes": [
+          {
+            "scope": "collect",
+            "label": "采集",
+            "description": "停止发起新的搜索/采集请求；已进入队列的页面不会被继续抓取。"
+          },
+          {
+            "scope": "evaluate",
+            "label": "评估",
+            "description": "停止新的详情抓取与 AI 评估；搜索到的新条目本轮不落库。"
+          },
+          {
+            "scope": "execute",
+            "label": "执行",
+            "description": "停止新的下单/出价；已经提交到平台的订单保持原状态，不会被取消或改写。"
+          }
+        ]
+      }
+    },
+    {
+      "step": "resume_without_confirm",
+      "code": 200,
+      "body": {
+        "status": "confirmation_required",
+        "requires_confirmation": true,
+        "message": "恢复全局运行需要二次确认；请确认后再次提交。",
+        "changes": [
+          {
+            "scope": "collect",
+            "paused": false
+          }
+        ],
+        "risk": {
+          "scopes": [
+            {
+              "scope": "collect",
+              "label": "采集",
+              "paused": true,
+              "reason": "HTTP 冒烟：平台风控告警",
+              "updated_at": "2026-11-29T11:30:46+00:00",
+              "updated_by": "manual"
+            },
+            {
+              "scope": "evaluate",
+              "label": "评估",
+              "paused": false,
+              "reason": "",
+              "updated_at": null,
+              "updated_by": ""
+            },
+            {
+              "scope": "execute",
+              "label": "执行",
+              "paused": true,
+              "reason": "HTTP 冒烟：平台风控告警",
+              "updated_at": "2026-11-29T11:30:46+00:00",
+              "updated_by": "manual"
+            }
+          ],
+          "paused_scopes": [
+            "collect",
+            "execute"
+          ],
+          "any_paused": true,
+          "summary": "全局已暂停：采集、执行",
+          "revision": 1795951846723915,
+          "generated_at": "2026-11-29T11:30:47+00:00"
+        },
+        "audit_entries": 0
+      }
+    },
+    {
+      "step": "resume_collect_confirm",
+      "code": 200,
+      "body": {
+        "status": "applied",
+        "requires_confirmation": false,
+        "message": "全局暂停状态已更新。",
+        "changes": [
+          {
+            "scope": "collect",
+            "paused": false
+          }
+        ],
+        "risk": {
+          "scopes": [
+            {
+              "scope": "collect",
+              "label": "采集",
+              "paused": false,
+              "reason": "恢复采集",
+              "updated_at": "2026-11-29T11:30:47+00:00",
+              "updated_by": "manual"
+            },
+            {
+              "scope": "evaluate",
+              "label": "评估",
+              "paused": false,
+              "reason": "",
+              "updated_at": null,
+              "updated_by": ""
+            },
+            {
+              "scope": "execute",
+              "label": "执行",
+              "paused": true,
+              "reason": "HTTP 冒烟：平台风控告警",
+              "updated_at": "2026-11-29T11:30:46+00:00",
+              "updated_by": "manual"
+            }
+          ],
+          "paused_scopes": [
+            "execute"
+          ],
+          "any_paused": true,
+          "summary": "全局已暂停：执行",
+          "revision": 1795951847024029,
+          "generated_at": "2026-11-29T11:30:47+00:00"
+        },
+        "audit_entries": 1
+      }
+    },
+    {
+      "step": "resume_execute_confirm",
+      "code": 200,
+      "body": {
+        "status": "applied",
+        "requires_confirmation": false,
+        "message": "全局暂停状态已更新。",
+        "changes": [
+          {
+            "scope": "execute",
+            "paused": false
+          }
+        ],
+        "risk": {
+          "scopes": [
+            {
+              "scope": "collect",
+              "label": "采集",
+              "paused": false,
+              "reason": "恢复采集",
+              "updated_at": "2026-11-29T11:30:47+00:00",
+              "updated_by": "manual"
+            },
+            {
+              "scope": "evaluate",
+              "label": "评估",
+              "paused": false,
+              "reason": "",
+              "updated_at": null,
+              "updated_by": ""
+            },
+            {
+              "scope": "execute",
+              "label": "执行",
+              "paused": false,
+              "reason": "手动恢复全局运行",
+              "updated_at": "2026-11-29T11:30:47+00:00",
+              "updated_by": "manual"
+            }
+          ],
+          "paused_scopes": [],
+          "any_paused": false,
+          "summary": "全局运行正常",
+          "revision": 1795951847030027,
+          "generated_at": "2026-11-29T11:30:47+00:00"
+        },
+        "audit_entries": 1
+      }
+    }
+  ],
+  "db": "C:\\PYFIX_~4\\tmpnvqabcc4\\risk-http.db"
+}
