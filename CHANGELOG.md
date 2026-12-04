@@ -2,7 +2,7 @@
 
 本文件记录 XianyuHunter（闲鱼猎人）的所有版本变化，遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 格式与 [Semantic Versioning](https://semver.org/lang/zh-CN/) 2.0.0 规范。
 
-版本号变更规则见 [VERSIONING.md](docs/standards/VERSIONING.md)。
+版本号变更规则见 [版本控制流程.md](docs/standards/版本控制流程.md)。
 
 ---
 

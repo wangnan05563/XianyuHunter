@@ -2,7 +2,7 @@
 
 本文件只定义契约，不提供真实协议实现。为什么：
 1. 真实协议需要 wss 端点、注册报文、Protobuf schema、sign 签名 JS（Node.js
-   子进程）与完整登录态 Cookie——见 docs/requirements/闲鱼IM-WebSocket协议评估-20261110.md
+   子进程）与完整登录态 Cookie——见 docs/requirements/评估-闲鱼IM-WebSocket协议-20261110.md
    §2/§5，这些资产要么来自上游逆向项目（cv-cat/XianYuApis、pyxianyu），
    要么必须在授权账号上抓包验证，无法在本机凭空写出；
 2. L1 骨架的验收判据（重连退避、降级、事件留痕、开关默认关闭）全部可用
@@ -45,7 +45,7 @@ def build_transport_factory(
     """
     raise ProtocolNotImplemented(
         "真实闲鱼 IM 协议适配器属 L2 阶段（需授权账号抓包 + 协议资产），"
-        "详见 docs/requirements/闲鱼IM-WebSocket协议评估-20261110.md §6"
+        "详见 docs/requirements/评估-闲鱼IM-WebSocket协议-20261110.md §6"
     )
 
 

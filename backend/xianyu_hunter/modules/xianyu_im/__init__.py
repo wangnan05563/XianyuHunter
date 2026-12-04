@@ -1,6 +1,6 @@
 """闲鱼 IM WebSocket 长连接模块（T05073 / O-01）
 
-L1 骨架（协议评估见 docs/requirements/闲鱼IM-WebSocket协议评估-20261110.md）：
+L1 骨架（协议评估见 docs/requirements/评估-闲鱼IM-WebSocket协议-20261110.md）：
 
 - client.py：传输抽象 + 连接状态机（指数退避重连、看门狗、连续失败降级）；
 - service.py：与 FastAPI 生命周期的组装（启动/停止/事件发布/降级留痕）；
