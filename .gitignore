@@ -378,3 +378,20 @@ installer-lite.iss
 # ui_sweep.py / visual_gate.py 的输出目录，单轮可达 100MB+，属可再生审计证据，不入库。
 # 历史教训：该目录长期未被忽略，体积随迭代线性增长且从未被清理。
 /ui-audit/
+
+# ---------- 运行期数据库副本（2026-12-04）----------
+# 本地启动后端/前端时各自生成的 SQLite 与 Chroma 向量库副本。
+# 这些是用户环境数据，不属于源码；必须根锚定，避免误伤 backend/xianyu_hunter/data。
+/backend/data/
+/frontend/data/
+
+# ---------- Vitest 临时配置（2026-12-04）----------
+# Vitest 启动时生成的临时配置文件，运行结束即失效。
+/frontend/vitest.config.ts.timestamp-*.mjs
+
+# ---------- 根目录一次性分析产物（2026-12-04）----------
+# MTask/PRD 抓取与会话调试的中间文件，以及空的临时统计 JSON。
+/.free
+/.tmp-s3.txt
+/hotspots.json
+/tree-new.json
