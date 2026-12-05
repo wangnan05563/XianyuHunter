@@ -1,11 +1,12 @@
 {
   "_comment": "Node.js 工具链配置 - 所有脚本统一从此文件读取 node 路径，避免硬编码",
   "node": {
-    "exe_path": "D:\\tools\\nodejs24\\node.exe",
-    "dir_path": "D:\\tools\\nodejs24",
+    "exe_path": "D:\\UserData\\Data_node\\nodejs24\\node.exe",
+    "dir_path": "D:\\UserData\\Data_node\\nodejs24",
     "min_version": [18, 0, 0],
     "search_paths": [
-      "D:\\tools\\nodejs24\\node.exe",
+      "D:\\UserData\\Data_node\\nodejs24\\node.exe",
+      "D:\\code\\nodejs\\node.exe",
       "%NODE_HOME%\\node.exe",
       "%ProgramFiles%\\nodejs\\node.exe",
       "%LOCALAPPDATA%\\Programs\\nodejs\\node.exe"

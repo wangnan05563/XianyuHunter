@@ -502,7 +502,7 @@ if ($SkipFrontend) {
     if ($nodeExe -and $nodeExe -ne 'node' -and (Test-Path (Join-Path (Split-Path $nodeExe) 'npm.cmd'))) {
         $npmCmd = Join-Path (Split-Path $nodeExe) 'npm.cmd'
     } elseif (Test-CommandAvailable 'npm') { $npmCmd = 'npm' }
-    elseif (Test-Path 'D:\tools\nodejs24\npm.cmd') { $npmCmd = 'D:\tools\nodejs24\npm.cmd' }
+    elseif (Test-Path 'D:\UserData\Data_node\nodejs24\npm.cmd') { $npmCmd = 'D:\UserData\Data_node\nodejs24\npm.cmd' }
 
     if (-not $npmCmd) {
         Write-Warn "找不到 npm，跳过前端构建。请确认 Node.js 安装后重跑（可加 -SkipSystem）"
