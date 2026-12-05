@@ -24,8 +24,8 @@ WORK = Path(r"D:\tmp\xh-perf")
 JMX_DIR = WORK / "jmx_native"
 OUT_DIR = WORK / "output"
 RESULTS = REPO / "results"
-JMETER_HOME = Path(r"D:\code\Jmeter\apache-jmeter-5.6.3")
-JAVA = Path(r"D:\code\Java\jdk-25.0.1\bin\java.exe")
+JMETER_HOME = Path(r"D:\tools\Jmeter\apache-jmeter-5.6.3")
+JAVA = Path(r"D:\tools\Java\jdk-25.0.1\bin\java.exe")
 
 
 def _load_jtl(path: Path) -> list[dict]:
