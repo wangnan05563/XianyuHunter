@@ -1,0 +1,204 @@
+﻿taskNo,route,label,round2_status,control,source,nodeCode,verified
+T08192,/,创建新的监控任务,done,创建新的监控任务,pages\Dashboard\index.tsx:346,fn:dashboard:button:创建新的监控任务,false
+T08193,/,查看新手引导说明,done,查看新手引导说明,pages\Dashboard\index.tsx:349,fn:dashboard:button:查看新手引导说明,false
+T08194,/,全局导航入口说明,todo,,,fn:dashboard:button:其余入口仍可从这里-侧栏或命令面板到达,false
+T08198,/items,静默采集更新,done,采集更新商品信息（不打开原帖）,pages\Items\ItemList.tsx:927,fn:items:button:采集更新商品信息-不打开原帖-,false
+T08199,/items,删除商品关联,done,删除商品关联,pages\Items\ItemList.tsx:932,fn:items:button:删除商品关联,false
+T08200,/items,刷新闲鱼Cookie,done,前往登录页刷新闲鱼 Cookie,pages\Items\ItemList.tsx:992,fn:items:button:前往登录页刷新闲鱼-cookie,false
+T08202,/items,刷新商品数据,done,刷新当前任务的商品数据,pages\Items\ItemList.tsx:1030,fn:items:button:刷新当前任务的商品数据,false
+T08203,/items,设置轮询间隔,done,自动轮询间隔（秒）,pages\Items\ItemList.tsx:1104,fn:items:button:轮询间隔单位-秒-,false
+T08204,/items,前往任务管理,done,前往任务管理页面,pages\Items\ItemList.tsx:1122,fn:items:button:前往任务管理页面,false
+T08205,/items,自定义列显示,done,拖拽调整列顺序或显示/隐藏字段,pages\Items\ItemList.tsx:1127,fn:items:button:拖拽调整列顺序或显示-隐藏字段,false
+T08206,/items,清空搜索历史,done,清空搜索历史关键词,pages\Items\ItemList.tsx:1158,fn:items:button:清空搜索历史关键词,false
+T08207,/items,重新加载列表,done,重新加载商品列表,pages\Items\ItemList.tsx:1173,fn:items:button:重新加载商品列表,false
+T08208,/items,退出实时模式提示,done,退出实时模式,pages\Items\ItemList.tsx:1180,fn:items:button:exit-live-mode-tip,false
+T08209,/items,重置筛选条件,done,清空筛选条件,pages\Items\ItemList.tsx:1270,fn:items:button:清空搜索词与地区-品牌筛选-状态回到全部,false
+T08210,/items,选择监控任务,done,选择任务：,pages\Items\ItemList.tsx:1008,fn:items:button:填写请选择任务,false
+T08211,/items,搜索商品标题,done,搜索标题,pages\Items\ItemList.tsx:1039,fn:items:button:填写搜索标题,false
+T08215,/items,设置自动轮询,done,自动轮询开关,pages\Items\ItemList.tsx:1094,fn:items:button:填写自动轮询间隔-秒-,false
+T08219,/orders,确认支付完成,done,确认完成,pages\Orders\Orders.tsx:365,fn:orders:button:确认已在闲鱼完成支付,false
+T08220,/orders,关闭完成提示,done,关闭完成提示,pages\Orders\Orders.tsx:397,fn:orders:button:关闭完成提示,false
+T08221,/orders,重试失败订单,done,重试失败单,pages\Orders\Orders.tsx:898,fn:orders:button:重试此失败订单-受冷却与次数上限约束-,false
+T08222,/orders,查看执行回放,done,执行回放,pages\Orders\Orders.tsx:922,fn:orders:button:查看本轮执行回放-采集-评估-决策-执行-通知-,false
+T08223,/orders,删除订单,done,删除订单,pages\Orders\Orders.tsx:934,fn:orders:button:删除此订单-不可恢复-,false
+T08224,/orders,重新加载订单,done,重新加载订单列表,pages\Orders\Orders.tsx:1004,fn:orders:button:重新加载订单列表,false
+T08225,/orders,自定义表格列,done,自定义表格显示列与顺序,pages\Orders\Orders.tsx:1005,fn:orders:button:自定义表格显示列与顺序,false
+T08227,/orders,清除筛选保留定位,done,清除筛选,pages\Orders\Orders.tsx:1044,fn:orders:button:去掉-status-type-筛选参数-保留-ref-继续定位,false
+T08228,/orders,清除定位参数,done,清除定位,pages\Orders\Orders.tsx:1046,fn:orders:button:清除-url-中的-ref-定位参数-回到正常分页列表,false
+T08230,/evaluations,计算建议阈值,done,建议阈值：,pages\Evaluations\index.tsx:255,fn:evaluations:button:根据目标通过率计算建议评分阈值-后端按全部评估计算-,false
+T08231,/evaluations,批量官方采集,done,官方采集,pages\Evaluations\components\CollectResultModal.tsx:27,fn:evaluations:button:对选中商品批量访问官方页面采集,false
+T08232,/evaluations,取消选中商品,done,取消选择,pages\Evaluations\index.tsx:395,fn:evaluations:button:取消已选中的商品,false
+T08233,/evaluations,清除告警定位,done,清除定位,pages\Evaluations\index.tsx:733,fn:evaluations:button:清除告警深链参数-回到正常筛选视图,false
+T08235,/evaluations,重置筛选条件,done,重置,pages\Evaluations\index.tsx:860,fn:evaluations:button:重置全部筛选条件,false
+T08236,/evaluations,重新加载评估,done,重新加载评估列表,pages\Evaluations\index.tsx:861,fn:evaluations:button:重新加载评估列表数据,false
+T08237,/evaluations,重算评估分值,done,重新评估,pages\Evaluations\index.tsx:863,fn:evaluations:button:用当前规则重新计算评估分值-点击后需二次确认,false
+T08239,/evaluations,配置列显示排序,done,打开列显示与排序配置,pages\Evaluations\index.tsx:893,fn:evaluations:button:打开列显示与排序配置,false
+T08240,/evaluations,刷新登录态,done,前往登录页刷新闲鱼登录态,pages\Evaluations\index.tsx:930,fn:evaluations:button:前往登录页刷新闲鱼登录态-登录后回到评估明细,false
+T08241,/evaluations,重新请求列表,done,重新请求评估列表,pages\Evaluations\index.tsx:966,fn:evaluations:button:重新请求评估列表,false
+T08242,/evaluations,重置评估筛选,done,重置,pages\Evaluations\index.tsx:860,fn:evaluations:button:清空商品id-评分-时间-品牌-状态-价格筛选与结果分类-回到全部评估,false
+T08244,/evaluations,选择监控任务,done,选择任务,pages\Evaluations\index.tsx:751,fn:evaluations:button:填写选择任务,false
+T08245,/evaluations,按时间筛选,done,按时间范围筛选,pages\Evaluations\index.tsx:777,fn:evaluations:button:填写按时间范围筛选,false
+T08246,/evaluations,选择品牌,done,选择品牌,pages\Evaluations\index.tsx:784,fn:evaluations:button:填写选择品牌,false
+T08247,/evaluations,筛选评估状态,done,状态,pages\Evaluations\index.tsx:987,fn:evaluations:button:填写状态筛选,false
+T08251,/export,重新加载,done,重新加载,pages\Export\index.tsx:159,fn:export:button:重新加载,false
+T08256,/confirm-buy,前往评估明细,done,前往评估明细列表,pages\ConfirmBuy\index.tsx:146,fn:confirm-buy:button:前往评估明细列表,false
+T08257,/confirm-buy,返回评估列表,done,放弃抢单并返回评估列表,pages\ConfirmBuy\index.tsx:228,fn:confirm-buy:button:返回评估明细列表,false
+T08258,/confirm-buy,提交真实订单,done,确认抢单（二次确认弹窗）,pages\ConfirmBuy\index.tsx:226,fn:confirm-buy:button:提交真实订单-本页面无法撤销-需在闲鱼-app-内取消-,false
+T08259,/confirm-buy,放弃抢单,done,放弃抢单并返回评估列表,pages\ConfirmBuy\index.tsx:228,fn:confirm-buy:button:放弃抢单并返回评估列表,false
+T08260,/tasks,打开原帖,done,打开原帖,pages\Tasks\TaskList.tsx:801,fn:tasks:button:打开原帖,false
+T08262,/tasks,打开任务编辑,done,编辑,pages\Tasks\TaskList.tsx:955,fn:tasks:button:打开该任务编辑页,false
+T08263,/tasks,查看任务详情,done,查看该任务详情与关联数,pages\Tasks\TaskList.tsx:936,fn:tasks:button:查看该任务详情与关联数,false
+T08264,/tasks,编辑该任务,done,编辑该任务,pages\Tasks\TaskList.tsx:955,fn:tasks:button:编辑该任务,false
+T08269,/tasks,新建任务,done,新建一个任务,pages\Tasks\TaskList.tsx:1016,fn:tasks:button:新建一个任务,false
+T08270,/tasks,重新加载列表,done,重新加载任务列表,pages\Tasks\TaskList.tsx:1094,fn:tasks:button:重新加载任务列表,false
+T08271,/tasks,批量修改配置,done,预览并批量修改选中任务配置,pages\Tasks\TaskList.tsx:1107,fn:tasks:button:预览并批量修改选中任务配置,false
+T08273,/tasks,批量恢复任务,done,恢复,pages\Tasks\TaskList.tsx:1109,fn:tasks:button:批量恢复选中任务,false
+T08276,/tasks,清除选中状态,done,清除已选中的任务,pages\Tasks\TaskList.tsx:1112,fn:tasks:button:清除已选中的任务,false
+T08277,/tasks,停止该任务,done,确认停止该任务？,pages\Tasks\TaskList.tsx:1193,fn:tasks:button:停止该任务-需二次确认-,false
+T08278,/tasks,复制任务,done,复制该任务为新任务,pages\Tasks\TaskList.tsx:1203,fn:tasks:button:复制该任务为新任务,false
+T08280,/tasks,删除该任务,done,确认删除该任务？,pages\Tasks\TaskList.tsx:1221,fn:tasks:button:删除该任务-需二次确认-,false
+T08281,/tasks,实时查询关联,done,实时查询关联数据,pages\Tasks\TaskList.tsx:1275,fn:tasks:button:实时查询关联数据,false
+T08282,/tasks,查看过滤结果,done,查看被实时搜索过滤掉的结果,pages\Tasks\TaskList.tsx:1292,fn:tasks:button:查看被实时搜索过滤掉的结果,false
+T08283,/tasks,手动添加关联,done,手动添加关联,pages\Tasks\TaskList.tsx:1343,fn:tasks:button:手动添加一条关联,false
+T08285,/tasks,解析创建任务,done,用解析结果前往创建任务,pages\Tasks\TaskList.tsx:1498,fn:tasks:button:用解析结果前往创建任务,false
+T08286,/tasks,删除私有模板,done,删除该私有模板,pages\Tasks\TaskList.tsx:1634,fn:tasks:button:删除该私有模板,false
+T08289,/tasks,输入ID查询,done,输入商品 ID 或卖家 ID,pages\Tasks\TaskList.tsx:1355,fn:tasks:button:填写输入商品-id-或卖家-id,false
+T08290,/tasks/new,返回任务列表,done,返回任务列表,pages\Tasks\TaskEditor.tsx:716,fn:tasks-new:button:返回任务列表,false
+T08291,/tasks/new,清除本地草稿,done,清除本地草稿,pages\Tasks\TaskEditor.tsx:695,fn:tasks-new:button:清除本地草稿,false
+T08292,/tasks/new,前往登录页,done,前往登录页,pages\Tasks\TaskEditor.tsx:718,fn:tasks-new:button:前往登录页,false
+T08293,/tasks/new,编辑搜索配置,done,编辑全局搜索配置,pages\Tasks\TaskEditor.tsx:974,fn:tasks-new:button:编辑全局搜索配置,false
+T08295,/tasks/new,编辑采集配置,done,编辑全局批量采集配置,pages\Tasks\TaskEditor.tsx:1155,fn:tasks-new:button:编辑全局批量采集配置,false
+T08297,/tasks/new,跳过步骤创建,done,直接创建（跳过后续步骤）,pages\Tasks\TaskEditor.tsx:1322,fn:tasks-new:button:跳过后续步骤直接创建-价格-搜索-ai-反爬等全部沿用全局默认配置-创建后可随时编辑,false
+T08299,/tasks/new,提交保存任务,done,提交创建或保存任务,pages\Tasks\TaskEditor.tsx:1330,fn:tasks-new:button:提交创建或保存任务,false
+T08301,/tasks/new,重置评估阈值,done,重置评估阈值为全局值,pages\Tasks\TaskEditor.tsx:1432,fn:tasks-new:button:重置评估阈值为全局值,false
+T08303,/tasks/new,重置采集条数,done,重置每轮采集条数为全局值,pages\Tasks\TaskEditor.tsx:1526,fn:tasks-new:button:重置每轮采集条数为全局值,false
+T08304,/tasks/new,关闭弹窗,done,关闭弹窗,pages\Tasks\TaskEditor.tsx:1669,fn:tasks-new:button:关闭弹窗,false
+T08305,/tasks/new,重置为初始配置,done,重置为初始配置,pages\Tasks\TaskEditor.tsx:1670,fn:tasks-new:button:重置为初始配置,false
+T08306,/tasks/new,保存配置,done,保存配置,pages\Tasks\TaskEditor.tsx:1671,fn:tasks-new:button:保存配置,false
+T08307,/tasks/new,取消保存,done,取消保存,pages\Tasks\TaskEditor.tsx:1752,fn:tasks-new:button:取消保存,false
+T08308,/tasks/new,确认保存配置,done,保存配置,pages\Tasks\TaskEditor.tsx:1671,fn:tasks-new:button:确认保存并写入配置,false
+T08309,/tasks/new,保存配置,done,保存配置,pages\Tasks\TaskEditor.tsx:1671,fn:tasks-new:button:保存配置-2,false
+T08312,/tasks/new,填写降价阈值,done,任务降价阈值（百分比）,pages\Tasks\TaskEditor.tsx:873,fn:tasks-new:button:填写任务降价阈值-百分比-,false
+T08316,/tasks/new,填写最低价,done,最低价,pages\Tasks\TaskEditor.tsx:2322,fn:tasks-new:button:填写最低价,false
+T08318,/accounts,进入风控中心,done,风控中心,pages\Accounts\AccountMatrix.tsx:184,fn:accounts:button:风控中心,false
+T08319,/inbox,查看执行回放,done,执行,pages\Inbox\index.tsx:447,fn:inbox:button:查看该任务最近一轮执行回放,false
+T08323,/copilot,清空搜索历史,done,清空搜索历史,pages\Chatbot\index.tsx:1010,fn:copilot:button:清空搜索历史,false
+T08325,/copilot,转接人工客服,done,转接人工客服,pages\Chatbot\index.tsx:606,fn:copilot:button:转接至人工客服,false
+T08326,/copilot,打开会话列表,done,打开会话列表,pages\Chatbot\index.tsx:1061,fn:copilot:button:打开会话列表,false
+T08327,/copilot,刷新会话列表,done,重新加载会话列表,pages\Chatbot\index.tsx:1079,fn:copilot:button:重新加载会话列表,false
+T08328,/copilot,刷新当前内容,done,重新加载当前内容,pages\Chatbot\index.tsx:1382,fn:copilot:button:重新加载当前内容,false
+T08330,/copilot,停止生成,done,停止当前流式生成,pages\Chatbot\index.tsx:1556,fn:copilot:button:停止当前流式生成,false
+T08332,/copilot,编辑消息,todo,,,fn:copilot:button:把这条消息放回输入框-修改后再发送,false
+T08333,/copilot,撤回消息,done,已撤回,pages\Chatbot\index.tsx:1615,fn:copilot:button:撤回这条消息-2-分钟内-,false
+T08336,/anticrawl,刷新全部数据,done,刷新全部数据,pages\AntiCrawl\index.tsx:894,fn:anticrawl:button:刷新全部数据,false
+T08337,/anticrawl,重试失败模块,done,重试失败项,pages\AntiCrawl\index.tsx:921,fn:anticrawl:button:只重拉失败的这几块-不影响其余卡片,false
+T08338,/anticrawl,初始化反爬协调,done,初始化反爬协调器，启动登录策略,pages\AntiCrawl\index.tsx:990,fn:anticrawl:button:初始化反爬协调器-启动登录策略,false
+T08341,/anticrawl,失效Cookie层,done,按换行或逗号批量导入 Cookie,pages\AntiCrawl\index.tsx:1092,fn:anticrawl:button:主动失效该-cookie-层,false
+T08343,/anticrawl,读取浏览器Cookie,done,从浏览器读取 Cookie 并整框替换文本框内容（不合并）,pages\AntiCrawl\index.tsx:1330,fn:anticrawl:button:从浏览器读取-cookie-并整框替换文本框内容-不合并-,false
+T08347,/anticrawl,选择导入浏览器,done,选择导入 Cookie 的浏览器,pages\AntiCrawl\index.tsx:1320,fn:anticrawl:button:填写选择导入-cookie-的浏览器,false
+T08348,/anticrawl,填写Cookie文本,done,Cookie 文本,pages\AntiCrawl\index.tsx:1342,fn:anticrawl:button:填写cookie-文本,false
+T08349,/menu-admin,撤销全部修改,done,撤销全部,pages\MenuAdmin\index.tsx:508,fn:menu-admin:button:撤销全部,false
+T08351,/menu-admin,重新加载菜单,done,重新加载菜单配置,pages\MenuAdmin\index.tsx:441,fn:menu-admin:button:重新加载菜单配置,false
+T08352,/menu-admin,重置默认菜单,done,重置为默认菜单配置,pages\MenuAdmin\index.tsx:458,fn:menu-admin:button:重置为默认菜单配置,false
+T08353,/menu-admin,保存菜单修改,done,保存菜单配置修改,pages\MenuAdmin\index.tsx:467,fn:menu-admin:button:保存菜单配置修改,false
+T08358,/notifications,删除勾选通知,done,删除,pages\Notifications\index.tsx:417,fn:notifications:button:删除勾选的通知-不可恢复-,false
+T08360,/notifications,删除该通知,done,确认删除该通知？,pages\Notifications\index.tsx:411,fn:notifications:button:删除该通知-不可恢复-,false
+T08361,/config/price,放弃未保存修改,done,放弃本页未保存的修改并重置,pages\Config\PriceStrategy.tsx:387,fn:config-price:button:放弃本页未保存的修改并重置,false
+T08362,/config/price,重新加载配置,done,重新加载配置,pages\Config\PriceStrategy.tsx:855,fn:config-price:button:重新加载配置,false
+T08363,/config/price,恢复最高价,done,恢复最高价原始值,pages\Config\PriceStrategy.tsx:494,fn:config-price:button:恢复最高价原始值,false
+T08364,/config/price,恢复最低价,done,恢复最低价原始值,pages\Config\PriceStrategy.tsx:558,fn:config-price:button:恢复最低价原始值,false
+T08365,/config/price,恢复市场价比例,done,恢复市场价比例原始值,pages\Config\PriceStrategy.tsx:632,fn:config-price:button:恢复市场价比例原始值,false
+T08366,/config/price,恢复TopN值,done,恢复 TopN 原始值,pages\Config\PriceStrategy.tsx:680,fn:config-price:button:恢复-topn-原始值,false
+T08367,/config/price,重新请求分布,done,重新请求价格分布,pages\Config\PriceStrategy.tsx:750,fn:config-price:button:重新请求价格分布,false
+T08368,/config/price,重新估算分布,done,刷新价格分布与估算,pages\Config\PriceStrategy.tsx:820,fn:config-price:button:重新请求价格分布-并按当前硬性上下限重新估算-不会保存配置,false
+T08369,/config/price,重新加载配置,done,重新加载配置,pages\Config\PriceStrategy.tsx:855,fn:config-price:button:重新加载配置-2,false
+T08370,/config/eval,放弃未保存修改,done,放弃本页未保存的修改并重置,pages\Config\EvalRules.tsx:292,fn:config-eval:button:放弃本页未保存的修改并重置,false
+T08371,/config/eval,重新加载配置,done,重新加载配置,pages\Config\EvalRules.tsx:328,fn:config-eval:button:重新加载配置,false
+T08372,/config/eval,恢复PassScore,done,恢复 pass_score 原始值,pages\Config\EvalRules.tsx:625,fn:config-eval:button:恢复-pass-score-原始值,false
+T08373,/config/eval,恢复AutoBuyScore,done,恢复 auto_buy_score 原始值,pages\Config\EvalRules.tsx:670,fn:config-eval:button:恢复-auto-buy-score-原始值,false
+T08374,/config/eval,获取近7天分布,done,重新获取近 7 天评估分布,pages\Config\EvalRules.tsx:890,fn:config-eval:button:重新获取近-7-天评估分布,false
+T08375,/config/eval,获取采集统计,done,重新获取采集统计,pages\Config\EvalRules.tsx:1030,fn:config-eval:button:重新获取采集统计,false
+T08376,/config/notifier,放弃修改并重置,done,放弃本页未保存的修改并重置,pages\Config\NotifierChannels\index.tsx:266,fn:config-notifier:button:放弃本页未保存的修改并重置,false
+T08377,/config/notifier,重新加载配置,done,重新加载通知渠道配置,pages\Config\NotifierChannels\index.tsx:301,fn:config-notifier:button:重新加载通知渠道配置,false
+T08379,/config/version,刷新版本备份信息,done,重新加载版本与备份信息,pages\Config\VersionManager.tsx:225,fn:config-version:button:重新加载版本与备份信息,false
+T08381,/config/version,生成脱敏配置,done,生成脱敏配置用于分享,pages\Config\VersionManager.tsx:231,fn:config-version:button:生成脱敏配置用于分享,false
+T08382,/config/version,导入JSON配置,done,从 JSON 文件导入配置,pages\Config\VersionManager.tsx:235,fn:config-version:button:从-json-文件导入配置,false
+T08383,/config/version,回滚至上版本,done,回滚到上一版本备份,pages\Config\VersionManager.tsx:272,fn:config-version:button:回滚到上一版本备份,false
+T08384,/config/version,查看备份详情,done,备份详情,pages\Config\VersionManager.tsx:364,fn:config-version:button:查看该备份的详细信息,false
+T08385,/config/version,从备份恢复配置,done,从该备份恢复配置,pages\Config\VersionManager.tsx:328,fn:config-version:button:从该备份恢复配置,false
+T08386,/config/version,关闭备份详情,done,关闭备份详情弹窗,pages\Config\VersionManager.tsx:364,fn:config-version:button:关闭备份详情弹窗,false
+T08387,/config/version,覆盖现有配置,done,用当前备份覆盖现有配置,pages\Config\VersionManager.tsx:369,fn:config-version:button:用当前备份覆盖现有配置,false
+T08389,/config/version,复制配置到剪贴板,done,复制配置文本到剪贴板,pages\Config\VersionManager.tsx:416,fn:config-version:button:复制配置文本到剪贴板,false
+T08390,/config/search,放弃修改并重置,done,放弃本页未保存的修改并重置,pages\Config\SearchConfig.tsx:267,fn:config-search:button:放弃本页未保存的修改并重置,false
+T08391,/config/search,重新加载搜索配置,done,重新加载配置,pages\Config\SearchConfig.tsx:304,fn:config-search:button:重新加载配置,false
+T08392,/config/search,填写搜索标签,done,输入筛选标签后回车,pages\Config\SearchConfig.tsx:610,fn:config-search:button:填写label,false
+T08396,/config/buyer,放弃修改并重置,done,放弃本页未保存的修改并重置,pages\Config\BuyerStrategy.tsx:287,fn:config-buyer:button:放弃本页未保存的修改并重置,false
+T08397,/config/buyer,重新加载买家配置,done,重新加载配置,pages\Config\BuyerStrategy.tsx:324,fn:config-buyer:button:重新加载配置,false
+T08398,/config/buyer,填写买家标签,todo,,,fn:config-buyer:button:填写label,false
+T08402,/config/chatbot,编辑FAQ条目,done,编辑 FAQ,pages\Chatbot\Config.tsx:905,fn:config-chatbot:button:编辑该条-faq,false
+T08403,/config/chatbot,删除FAQ条目,done,删除这条 FAQ？,pages\Chatbot\Config.tsx:272,fn:config-chatbot:button:删除该条-faq,false
+T08408,/config/chatbot,设置RAG Top-K,done,RAG 检索,pages\Chatbot\Config.tsx:459,fn:config-chatbot:button:填写rag-top-k,false
+T08409,/config/chatbot,设置RAG上下文限制,done,RAG 上下文最大字符,pages\Chatbot\Config.tsx:485,fn:config-chatbot:button:填写rag-上下文最大字符,false
+T08412,/config/chatbot,设置LLM总超时,done,LLM HTTP 总超时秒,pages\Chatbot\Config.tsx:533,fn:config-chatbot:button:填写llm-http-总超时秒,false
+T08424,/logs,多条件搜索日志,done,搜索,pages\Logs\Logs.tsx:328,fn:logs:button:按关键词-级别-任务-时间范围搜索日志,false
+T08425,/logs,导出筛选日志CSV,done,按当前筛选条件导出 CSV，最多 1000 条,pages\Logs\Logs.tsx:336,fn:logs:button:按当前筛选条件-关键词-级别-任务id-时间范围-导出-csv-最多-1000-条,false
+T08426,/logs,导出原始日志文件,done,导出全部原始日志文件,pages\Logs\Logs.tsx:339,fn:logs:button:导出全部原始日志文件-run-stdout-stderr-不受筛选条件影响-,false
+T08427,/logs,重新加载原始日志,done,重新加载原始日志,pages\Logs\Logs.tsx:417,fn:logs:button:重新加载原始日志,false
+T08432,/logs/errors,重试失败操作,done,重试,pages\Logs\ErrorLogs.tsx:607,fn:logs-errors:button:重试,false
+T08433,/logs/errors,清除错误筛选,done,清除筛选,pages\Logs\ErrorLogs.tsx:614,fn:logs-errors:button:清除筛选,false
+T08434,/logs/errors,复制AI上下文,done,复制 AI 上下文到剪贴板,pages\Logs\ErrorLogs.tsx:387,fn:logs-errors:button:复制-ai-上下文到剪贴板,false
+T08439,/logs/errors,按状态类型搜索,done,状态,pages\Logs\ErrorLogs.tsx:515,fn:logs-errors:button:按状态与错误类型搜索日志,false
+T08440,/logs/errors,清空搜索历史,done,清空搜索历史关键词,pages\Logs\ErrorLogs.tsx:531,fn:logs-errors:button:清空搜索历史关键词,false
+T08441,/logs/errors,标记为已解决,done,将选中项标记为已解决,pages\Logs\ErrorLogs.tsx:557,fn:logs-errors:button:将选中项标记为已解决,false
+T08442,/logs/errors,标记为已忽略,done,将选中项标记为已忽略,pages\Logs\ErrorLogs.tsx:566,fn:logs-errors:button:将选中项标记为已忽略,false
+T08444,/logs/errors,清除勾选状态,done,取消选择,pages\Logs\ErrorLogs.tsx:589,fn:logs-errors:button:清除当前勾选,false
+T08446,/logs/errors,填写筛选状态,done,状态,pages\Logs\ErrorLogs.tsx:515,fn:logs-errors:button:填写状态,false
+T08448,/maintenance,设置清理时间范围,done,保留天数,pages\Maintenance\Cleanup.tsx:599,fn:maintenance:button:天,false
+T08449,/maintenance,刷新存储概览,done,刷新存储状态概览,pages\Maintenance\Cleanup.tsx:422,fn:maintenance:button:刷新存储状态概览,false
+T08450,/maintenance,执行缓存清理,done,缓存清理,pages\Maintenance\Cleanup.tsx:493,fn:maintenance:button:清理所选范围的缓存-预览或真实执行-,false
+T08454,/maintenance/db,刷新表数据,done,刷新表列表与数据,pages\Maintenance\DatabaseAdmin.tsx:834,fn:maintenance-db:button:刷新表列表与数据,false
+T08455,/maintenance/db,新增数据记录,done,新增,pages\Maintenance\DatabaseAdmin.tsx:897,fn:maintenance-db:button:新增一行记录,false
+T08457,/maintenance/db,打开数据导入,done,打开数据导入弹窗,pages\Maintenance\DatabaseAdmin.tsx:903,fn:maintenance-db:button:打开数据导入弹窗,false
+T08458,/maintenance/db,查看字段结构,done,查看当前表字段结构,pages\Maintenance\DatabaseAdmin.tsx:924,fn:maintenance-db:button:查看当前表字段结构,false
+T08460,/maintenance/db,清空搜索历史,done,清空搜索历史关键词,pages\Maintenance\DatabaseAdmin.tsx:960,fn:maintenance-db:button:清空搜索历史关键词,false
+T08461,/maintenance/db,编辑数据记录,done,编辑该行记录,pages\Maintenance\DatabaseAdmin.tsx:978,fn:maintenance-db:button:编辑该行记录,false
+T08462,/maintenance/db,删除单行记录,done,删除,pages\Maintenance\DatabaseAdmin.tsx:900,fn:maintenance-db:button:删除该行-需输入确认码-,false
+T08463,/maintenance/db,上传CSV文件,done,选择 CSV 文件,pages\Maintenance\DatabaseAdmin.tsx:1076,fn:maintenance-db:button:选择本地-csv-文件上传,false
+T08465,/maintenance/db,填写确认令牌,done,确认码输入框,pages\Maintenance\DatabaseAdmin.tsx:643,fn:maintenance-db:button:填写confirm-token,false
+T08467,/maintenance/tunnel,Cloudflare授权,done,执行 Cloudflare 授权登录,pages\Maintenance\Tunnel.tsx:403,fn:maintenance-tunnel:button:执行-cloudflare-授权登录,false
+T08468,/maintenance/tunnel,刷新隧道状态,done,重新加载隧道状态与配置,pages\Maintenance\Tunnel.tsx:801,fn:maintenance-tunnel:button:重新加载隧道状态与配置,false
+T08470,/maintenance/tunnel,打开公网地址,done,打开公网地址,pages\Maintenance\Tunnel.tsx:869,fn:maintenance-tunnel:button:在新窗口打开公网地址,false
+T08471,/maintenance/tunnel,下载Cloudflared,done,下载 cloudflared 二进制文件,pages\Maintenance\Tunnel.tsx:896,fn:maintenance-tunnel:button:下载-cloudflared-二进制文件,false
+T08473,/maintenance/tunnel,填写隧道名称,done,隧道名称,pages\Maintenance\Tunnel.tsx:428,fn:maintenance-tunnel:button:填写隧道名称,false
+T08474,/maintenance/tunnel,填写固定域名,done,固定域名,pages\Maintenance\Tunnel.tsx:470,fn:maintenance-tunnel:button:填写固定域名,false
+T08476,/maintenance/tunnel,填写cpolar令牌,done,请输入 cpolar authtoken,pages\Maintenance\Tunnel.tsx:1035,fn:maintenance-tunnel:button:填写cpolar-authtoken,false
+T08479,/batch-refresh,重试批量任务,done,重试,pages\Maintenance\BatchRefresh.tsx:605,fn:batch-refresh:button:重试,false
+T08480,/batch-refresh,刷新执行状态,done,刷新当前批次执行状态,pages\Maintenance\BatchRefresh.tsx:617,fn:batch-refresh:button:刷新当前批次执行状态,false
+T08481,/batch-refresh,保存并热更新,done,保存并热更新配置,pages\Maintenance\BatchRefresh.tsx:758,fn:batch-refresh:button:保存并热更新配置,false
+T08483,/batch-refresh,恢复调度任务,done,从断点继续当前批次,pages\Maintenance\BatchRefresh.tsx:232,fn:batch-refresh:button:tips-resume,false
+T08485,/batch-refresh,查看执行详情,done,查看该条执行历史详情,pages\Maintenance\BatchRefresh.tsx:1249,fn:batch-refresh:button:查看该条执行历史详情,false
+T08486,/batch-refresh,删除单条历史,done,删除,pages\Maintenance\BatchRefresh.tsx:1258,fn:batch-refresh:button:删除该条历史记录-操作不可恢复,false
+T08488,/batch-refresh,重置筛选条件,done,重置,pages\Maintenance\BatchRefresh.tsx:1453,fn:batch-refresh:button:重置所有筛选条件,false
+T08489,/batch-refresh,清理过期历史,done,清理,pages\Maintenance\BatchRefresh.tsx:1463,fn:batch-refresh:button:清理-30-天前的执行历史,false
+T08496,/batch-refresh,填写数值参数,done,触发间隔（分钟）/批次大小等数值参数,pages\Maintenance\BatchRefresh.tsx:1224,fn:batch-refresh:button:填写如-500,false
+T08500,/login,取消登录过程,done,取消当前登录过程,pages\Login\index.tsx:313,fn:login:button:取消当前登录过程,false
+T08501,/login,重启浏览器登录,done,重新启动浏览器窗口登录,pages\Login\index.tsx:323,fn:login:button:重新启动浏览器窗口登录,false
+T08502,/login,读取系统Cookie,done,从系统浏览器读取 Cookie 并填充,pages\Login\index.tsx:384,fn:login:button:从系统浏览器读取-cookie-并填充,false
+T08503,/login,清空Cookie字段,done,清空已填写的 Cookie 字段,pages\Login\index.tsx:398,fn:login:button:清空已填写的-cookie-字段,false
+T08504,/login,切换浏览器登录,done,改用浏览器登录,pages\Login\index.tsx:439,fn:login:button:切换到-浏览器登录-用弹出的-playwright-窗口扫码-登录态会自动写入,false
+T08505,/login,注入Cookie登录,done,点击「注入 Cookie 登录」,pages\Login\index.tsx:1492,fn:login:button:注入-cookie-完成登录,false
+T08506,/login,文件导入Cookie,done,从文件导入 Cookie,pages\Login\index.tsx:583,fn:login:button:从文件导入-cookie,false
+T08507,/login,打开系统浏览器,done,在系统浏览器打开闲鱼登录页,pages\Login\index.tsx:675,fn:login:button:在系统浏览器打开闲鱼登录页,false
+T08508,/login,Edge自动导入,done,自动关闭 Edge 后导入 Cookie,pages\Login\index.tsx:703,fn:login:button:自动关闭-edge-后导入-cookie,false
+T08510,/login,检测浏览器状态,done,重新检测浏览器状态,pages\Login\index.tsx:744,fn:login:button:重新检测浏览器状态,false
+T08511,/login,导入Cookie JSON,done,校验并导入 Cookie JSON（写入档案并注入 Worker）,pages\Login\index.tsx:817,fn:login:button:校验并导入-cookie-json-写入档案并注入-worker-,false
+T08512,/login,清空输入回执,done,清空输入与回执,pages\Login\index.tsx:827,fn:login:button:清空输入与回执,false
+T08513,/login,导入JSON文件,done,从 JSON 文件导入,pages\Login\index.tsx:833,fn:login:button:从-json-文件导入,false
+T08514,/login,查看Cookie教程,done,查看获取 Cookie 的图文教程,pages\Login\index.tsx:1447,fn:login:button:查看获取-cookie-的图文教程,false
+T08515,/login,关闭教程弹窗,done,关闭教程弹窗,pages\Login\index.tsx:1469,fn:login:button:关闭教程弹窗,false
+T08517,/onboarding,检测登录状态,done,刷新并检测当前登录状态,pages\Onboarding\index.tsx:117,fn:onboarding:button:刷新并检测当前登录状态,false
+T08518,/onboarding,创建监控任务,done,创建监控任务,pages\Onboarding\index.tsx:180,fn:onboarding:button:创建监控任务,false
+T08519,/onboarding,进入通知配置,done,进入下一步配置通知,pages\Onboarding\index.tsx:205,fn:onboarding:button:进入下一步配置通知,false
+T08521,/onboarding,完成初始化,done,完成初始化设置,pages\Onboarding\index.tsx:230,fn:onboarding:button:完成初始化设置,false
+T08525,/onboarding,填写示例标签,todo,,,fn:onboarding:button:填写例如-iphone-15-pro,false
+T08529,/help,搜索帮助章节,done,搜索帮助文档章节,pages\Help\index.tsx:783,fn:help:button:填写搜索章节-,false

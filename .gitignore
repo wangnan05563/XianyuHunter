@@ -114,6 +114,8 @@ scripts/.screenshots/
 !assets/*.png
 # UI 地图用例审计（2026-12-06）的路由截图是报告证据，需随报告入库。
 !deliverables/ui-audit-20261206/shots/*.png
+# 第二轮源码级复核的抽样截图。
+!deliverables/ui-audit-20261206/shots2/*.png
 
 # ---------- 临时文件 ----------
 *.tmp
