@@ -1,0 +1,339 @@
+﻿taskNo,route,menu,page,label,nodeCode,result,score,matchedText,pageChars,httpErrors,screenshot
+T08192,/,总览,总览,创建新的监控任务,fn:dashboard:button:创建新的监控任务,todo(控件未定位),0.5,任务,3372,,root.png
+T08193,/,总览,总览,查看新手引导说明,fn:dashboard:button:查看新手引导说明,todo(控件未定位),0.121,未读通知 12 条，点击查看,3372,,root.png
+T08194,/,总览,总览,全局导航入口说明,fn:dashboard:button:其余入口仍可从这里-侧栏或命令面板到达,todo(控件未定位),0.121,全局暂停状态：全局运行正常,3372,,root.png
+T08195,/opportunities,交易运营,机会中心,套用保存视图,fn:opportunities:button:填写套用保存视图,done(入口已定位),1.0,套用保存视图,455,,opportunities.png
+T08196,/opportunities,交易运营,机会中心,搜索商品标题,fn:opportunities:button:填写搜索商品标题,done(入口已定位),1.0,搜索商品标题,455,,opportunities.png
+T08197,/opportunities,交易运营,机会中心,筛选全部任务,fn:opportunities:button:填写全部任务,done(入口已定位),0.85,全部任务,455,,opportunities.png
+T08198,/items,交易运营,商品库,静默采集更新,fn:items:button:采集更新商品信息-不打开原帖-,todo(控件未定位),0.0,,312,,items.png
+T08199,/items,交易运营,商品库,删除商品关联,fn:items:button:删除商品关联,todo(控件未定位),0.17,商品中心,312,,items.png
+T08200,/items,交易运营,商品库,刷新闲鱼Cookie,fn:items:button:前往登录页刷新闲鱼-cookie,todo(控件未定位),0.5,刷新,312,,items.png
+T08201,/items,交易运营,商品库,实时搜索写入,fn:items:button:调用闲鱼实时搜索并写入最新商品,done(入口已定位),0.85,实时搜索,312,,items.png
+T08202,/items,交易运营,商品库,刷新商品数据,fn:items:button:刷新当前任务的商品数据,todo(控件未定位),0.5,刷新,312,,items.png
+T08203,/items,交易运营,商品库,设置轮询间隔,fn:items:button:轮询间隔单位-秒-,todo(控件未定位),0.17,高级设置 / 维护,312,,items.png
+T08204,/items,交易运营,商品库,前往任务管理,fn:items:button:前往任务管理页面,todo(控件未定位),0.34,管理任务,312,,items.png
+T08205,/items,交易运营,商品库,自定义列显示,fn:items:button:拖拽调整列顺序或显示-隐藏字段,todo(控件未定位),0.0,,312,,items.png
+T08206,/items,交易运营,商品库,清空搜索历史,fn:items:button:清空搜索历史关键词,todo(控件未定位),0.17,实时搜索,312,,items.png
+T08207,/items,交易运营,商品库,重新加载列表,fn:items:button:重新加载商品列表,todo(控件未定位),0.0,,312,,items.png
+T08208,/items,交易运营,商品库,退出实时模式提示,fn:items:button:exit-live-mode-tip,todo(控件未定位),0.121,实时搜索,312,,items.png
+T08209,/items,交易运营,商品库,重置筛选条件,fn:items:button:清空搜索词与地区-品牌筛选-状态回到全部,todo(控件未定位),0.51,清空筛选条件,312,,items.png
+T08210,/items,交易运营,商品库,选择监控任务,fn:items:button:填写请选择任务,todo(控件未定位),0.34,选择任务,312,,items.png
+T08211,/items,交易运营,商品库,搜索商品标题,fn:items:button:填写搜索标题,todo(控件未定位),0.34,搜索标题,312,,items.png
+T08212,/items,交易运营,商品库,筛选地区,fn:items:button:填写筛选地区,done(入口已定位),1.0,筛选地区,312,,items.png
+T08213,/items,交易运营,商品库,筛选品牌,fn:items:button:填写筛选品牌,done(入口已定位),1.0,筛选品牌,312,,items.png
+T08214,/items,交易运营,商品库,筛选商品状态,fn:items:button:填写状态筛选,done(入口已定位),0.68,按商品状态筛选,312,,items.png
+T08215,/items,交易运营,商品库,设置自动轮询,fn:items:button:填写自动轮询间隔-秒-,todo(控件未定位),0.51,自动轮询开关,312,,items.png
+T08216,/orders,交易运营,订单,关闭接管弹窗,fn:orders:button:关闭接管弹窗,done(入口已定位),0.85,接管,2132,,orders.png
+T08217,/orders,交易运营,订单,开始接管订单,fn:orders:button:开始接管此订单,done(入口已定位),0.85,接管,2132,,orders.png
+T08218,/orders,交易运营,订单,取消接管,fn:orders:button:取消接管并保留订单为待处理,done(入口已定位),0.85,接管,2132,,orders.png
+T08219,/orders,交易运营,订单,确认支付完成,fn:orders:button:确认已在闲鱼完成支付,todo(控件未定位),0.17,确认时间,2132,,orders.png
+T08220,/orders,交易运营,订单,关闭完成提示,fn:orders:button:关闭完成提示,todo(控件未定位),0.17,关闭此 sheet,2132,,orders.png
+T08221,/orders,交易运营,订单,重试失败订单,fn:orders:button:重试此失败订单-受冷却与次数上限约束-,todo(控件未定位),0.17,按订单状态筛选,2132,,orders.png
+T08222,/orders,交易运营,订单,查看执行回放,fn:orders:button:查看本轮执行回放-采集-评估-决策-执行-通知-,todo(控件未定位),0.17,未读通知 12 条，点击查看,2132,,orders.png
+T08223,/orders,交易运营,订单,删除订单,fn:orders:button:删除此订单-不可恢复-,todo(控件未定位),0.5,删除,2132,,orders.png
+T08224,/orders,交易运营,订单,重新加载订单,fn:orders:button:重新加载订单列表,todo(控件未定位),0.17,按订单状态筛选,2132,,orders.png
+T08225,/orders,交易运营,订单,自定义表格列,fn:orders:button:自定义表格显示列与顺序,todo(控件未定位),0.0,,2132,,orders.png
+T08226,/orders,交易运营,订单,刷新抢单记录,fn:orders:button:重新请求抢单记录列表,done(入口已定位),0.85,抢单记录,2132,,orders.png
+T08227,/orders,交易运营,订单,清除筛选保留定位,fn:orders:button:去掉-status-type-筛选参数-保留-ref-继续定位,todo(控件未定位),0.121,按订单状态筛选,2132,,orders.png
+T08228,/orders,交易运营,订单,清除定位参数,fn:orders:button:清除-url-中的-ref-定位参数-回到正常分页列表,todo(控件未定位),0.0,,2132,,orders.png
+T08229,/orders,交易运营,订单,选择全部状态,fn:orders:button:填写全部状态,done(入口已定位),0.85,全部状态,2132,,orders.png
+T08230,/evaluations,交易运营,评估记录,计算建议阈值,fn:evaluations:button:根据目标通过率计算建议评分阈值-后端按全部评估计算-,todo(控件未定位),0.0,,451,,evaluations.png
+T08231,/evaluations,交易运营,评估记录,批量官方采集,fn:evaluations:button:对选中商品批量访问官方页面采集,todo(控件未定位),0.17,批量评估未评估商品,451,,evaluations.png
+T08232,/evaluations,交易运营,评估记录,取消选中商品,fn:evaluations:button:取消已选中的商品,todo(控件未定位),0.17,按商品状态筛选,451,,evaluations.png
+T08233,/evaluations,交易运营,评估记录,清除告警定位,fn:evaluations:button:清除告警深链参数-回到正常筛选视图,todo(控件未定位),0.0,,451,,evaluations.png
+T08234,/evaluations,交易运营,评估记录,立即查询,fn:evaluations:button:立即按当前筛选条件查询-改完条件约-300ms-后也会自动查一次-,done(入口已定位),0.85,查询,451,,evaluations.png
+T08235,/evaluations,交易运营,评估记录,重置筛选条件,fn:evaluations:button:重置全部筛选条件,todo(控件未定位),0.51,清空筛选条件,451,,evaluations.png
+T08236,/evaluations,交易运营,评估记录,重新加载评估,fn:evaluations:button:重新加载评估列表数据,todo(控件未定位),0.34,重新评估,451,,evaluations.png
+T08237,/evaluations,交易运营,评估记录,重算评估分值,fn:evaluations:button:用当前规则重新计算评估分值-点击后需二次确认,todo(控件未定位),0.17,评估明细,451,,evaluations.png
+T08238,/evaluations,交易运营,评估记录,批量评估商品,fn:evaluations:button:对尚未评估的商品批量评估,done(入口已定位),0.85,批量评估未评估商品,451,,evaluations.png
+T08239,/evaluations,交易运营,评估记录,配置列显示排序,fn:evaluations:button:打开列显示与排序配置,todo(控件未定位),0.143,列配置,451,,evaluations.png
+T08240,/evaluations,交易运营,评估记录,刷新登录态,fn:evaluations:button:前往登录页刷新闲鱼登录态-登录后回到评估明细,todo(控件未定位),0.5,刷新,451,,evaluations.png
+T08241,/evaluations,交易运营,评估记录,重新请求列表,fn:evaluations:button:重新请求评估列表,todo(控件未定位),0.17,重新评估,451,,evaluations.png
+T08242,/evaluations,交易运营,评估记录,重置评估筛选,fn:evaluations:button:清空商品id-评分-时间-品牌-状态-价格筛选与结果分类-回到全部评估,todo(控件未定位),0.5,重置,451,,evaluations.png
+T08243,/evaluations,交易运营,评估记录,模糊匹配搜索,fn:evaluations:button:填写模糊匹配,done(入口已定位),0.85,模糊匹配,451,,evaluations.png
+T08244,/evaluations,交易运营,评估记录,选择监控任务,fn:evaluations:button:填写选择任务,todo(控件未定位),0.34,选择任务,451,,evaluations.png
+T08245,/evaluations,交易运营,评估记录,按时间筛选,fn:evaluations:button:填写按时间范围筛选,todo(控件未定位),0.212,按任务筛选,451,,evaluations.png
+T08246,/evaluations,交易运营,评估记录,选择品牌,fn:evaluations:button:填写选择品牌,todo(控件未定位),0.283,选择任务,451,,evaluations.png
+T08247,/evaluations,交易运营,评估记录,筛选评估状态,fn:evaluations:button:填写状态筛选,todo(控件未定位),0.34,按商品状态筛选,451,,evaluations.png
+T08248,/evaluations,交易运营,评估记录,设置最低分,fn:evaluations:button:填写最低,done(入口已定位),0.85,最低,451,,evaluations.png
+T08249,/evaluations,交易运营,评估记录,设置最高分,fn:evaluations:button:填写最高,done(入口已定位),0.85,最高,451,,evaluations.png
+T08250,/timeline,交易运营,时间线,刷新事件时间线,fn:timeline:button:重新请求事件时间线,done(入口已定位),0.85,事件时间线,2186,,timeline.png
+T08251,/export,交易运营,数据导出,重新加载,fn:export:button:重新加载,todo(控件未定位),0.0,,748,,export.png
+T08252,/export,交易运营,数据导出,任务ID过滤,fn:export:button:填写任务-id-过滤-可选-,done(入口已定位),1.0,任务 ID 过滤（可选）,748,,export.png
+T08253,/export,交易运营,数据导出,订单状态过滤,fn:export:button:填写订单状态过滤-如-succeeded-failed-pending-,done(入口已定位),1.0,订单状态过滤（如 succeeded/failed/pending）,748,,export.png
+T08254,/export,交易运营,数据导出,事件等级过滤,fn:export:button:填写事件等级过滤-如-info-warning-error-,done(入口已定位),1.0,事件等级过滤（如 info/warning/error）,748,,export.png
+T08255,/confirm-buy,交易运营,确认抢单,返回系统首页,fn:confirm-buy:button:返回系统首页,done(入口已定位),0.85,首页,222,,confirm_buy.png
+T08256,/confirm-buy,交易运营,确认抢单,前往评估明细,fn:confirm-buy:button:前往评估明细列表,todo(控件未定位),0.0,,222,,confirm_buy.png
+T08257,/confirm-buy,交易运营,确认抢单,返回评估列表,fn:confirm-buy:button:返回评估明细列表,todo(控件未定位),0.17,返回首页,222,,confirm_buy.png
+T08258,/confirm-buy,交易运营,确认抢单,提交真实订单,fn:confirm-buy:button:提交真实订单-本页面无法撤销-需在闲鱼-app-内取消-,todo(控件未定位),0.0,,222,,confirm_buy.png
+T08259,/confirm-buy,交易运营,确认抢单,放弃抢单,fn:confirm-buy:button:放弃抢单并返回评估列表,todo(控件未定位),0.283,确认抢单,222,,confirm_buy.png
+T08260,/tasks,任务中心,任务列表,打开原帖,fn:tasks:button:打开原帖,todo(控件未定位),0.283,打开命令面板（Ctrl+K）,1825,,tasks.png
+T08261,/tasks,任务中心,任务列表,删除任务关联,fn:tasks:button:删除该关联,done(入口已定位),0.85,删除任务,1825,,tasks.png
+T08262,/tasks,任务中心,任务列表,打开任务编辑,fn:tasks:button:打开该任务编辑页,todo(控件未定位),0.5,编辑,1825,,tasks.png
+T08263,/tasks,任务中心,任务列表,查看任务详情,fn:tasks:button:查看该任务详情与关联数,todo(控件未定位),0.17,任务编排,1825,,tasks.png
+T08264,/tasks,任务中心,任务列表,编辑该任务,fn:tasks:button:编辑该任务,todo(控件未定位),0.5,编辑,1825,,tasks.png
+T08265,/tasks,任务中心,任务列表,暂停该任务,fn:tasks:button:暂停该任务,done(入口已定位),0.85,暂停,1825,,tasks.png
+T08266,/tasks,任务中心,任务列表,启动该任务,fn:tasks:button:启动该任务,done(入口已定位),0.85,启动,1825,,tasks.png
+T08267,/tasks,任务中心,任务列表,展开更多操作,fn:tasks:button:展开更多操作-复制-另存为模板-停止-删除-,done(入口已定位),0.85,更多操作,1825,,tasks.png
+T08268,/tasks,任务中心,任务列表,打开模板市场,fn:tasks:button:打开任务模板市场,done(入口已定位),0.85,模板市场,1825,,tasks.png
+T08269,/tasks,任务中心,任务列表,新建任务,fn:tasks:button:新建一个任务,todo(控件未定位),0.567,智能建任务,1825,,tasks.png
+T08270,/tasks,任务中心,任务列表,重新加载列表,fn:tasks:button:重新加载任务列表,todo(控件未定位),0.0,,1825,,tasks.png
+T08271,/tasks,任务中心,任务列表,批量修改配置,fn:tasks:button:预览并批量修改选中任务配置,todo(控件未定位),0.0,,1825,,tasks.png
+T08272,/tasks,任务中心,任务列表,批量暂停任务,fn:tasks:button:批量暂停选中任务,done(入口已定位),0.85,暂停任务,1825,,tasks.png
+T08273,/tasks,任务中心,任务列表,批量恢复任务,fn:tasks:button:批量恢复选中任务,todo(控件未定位),0.17,任务编排,1825,,tasks.png
+T08274,/tasks,任务中心,任务列表,批量停止任务,fn:tasks:button:批量停止选中任务,done(入口已定位),0.85,停止任务,1825,,tasks.png
+T08275,/tasks,任务中心,任务列表,批量删除任务,fn:tasks:button:批量删除选中任务,done(入口已定位),0.85,删除任务,1825,,tasks.png
+T08276,/tasks,任务中心,任务列表,清除选中状态,fn:tasks:button:清除已选中的任务,todo(控件未定位),0.5,状态,1825,,tasks.png
+T08277,/tasks,任务中心,任务列表,停止该任务,fn:tasks:button:停止该任务-需二次确认-,todo(控件未定位),0.425,停止任务,1825,,tasks.png
+T08278,/tasks,任务中心,任务列表,复制任务,fn:tasks:button:复制该任务为新任务,todo(控件未定位),0.567,复制为新任务,1825,,tasks.png
+T08279,/tasks,任务中心,任务列表,展开更多操作,fn:tasks:button:展开更多操作,done(入口已定位),0.85,更多操作,1825,,tasks.png
+T08280,/tasks,任务中心,任务列表,删除该任务,fn:tasks:button:删除该任务-需二次确认-,todo(控件未定位),0.425,删除任务,1825,,tasks.png
+T08281,/tasks,任务中心,任务列表,实时查询关联,fn:tasks:button:实时查询关联数据,todo(控件未定位),0.17,🔗 闲鱼内容关联,1825,,tasks.png
+T08282,/tasks,任务中心,任务列表,查看过滤结果,fn:tasks:button:查看被实时搜索过滤掉的结果,todo(控件未定位),0.17,未读通知 12 条，点击查看,1825,,tasks.png
+T08283,/tasks,任务中心,任务列表,手动添加关联,fn:tasks:button:手动添加一条关联,todo(控件未定位),0.17,自动 手动,1825,,tasks.png
+T08284,/tasks,任务中心,任务列表,关闭智能建任务,fn:tasks:button:关闭智能建任务弹窗,done(入口已定位),0.85,智能建任务,1825,,tasks.png
+T08285,/tasks,任务中心,任务列表,解析创建任务,fn:tasks:button:用解析结果前往创建任务,todo(控件未定位),0.34,智能建任务,1825,,tasks.png
+T08286,/tasks,任务中心,任务列表,删除私有模板,fn:tasks:button:删除该私有模板,todo(控件未定位),0.17,模板市场,1825,,tasks.png
+T08287,/tasks,任务中心,任务列表,按状态筛选,fn:tasks:button:填写按任务状态筛选,done(入口已定位),0.637,按任务状态筛选,1825,,tasks.png
+T08288,/tasks,任务中心,任务列表,搜索任务,fn:tasks:button:填写按-key-或标题搜索,done(入口已定位),0.92,搜索任务名 / 关键词 / ID,1825,,tasks.png
+T08289,/tasks,任务中心,任务列表,输入ID查询,fn:tasks:button:填写输入商品-id-或卖家-id,todo(控件未定位),0.17,搜索任务名 / 关键词 / ID,1825,,tasks.png
+T08290,/tasks/new,任务中心,任务编辑,返回任务列表,fn:tasks-new:button:返回任务列表,todo(控件未定位),0.34,返回列表,578,,tasks_new.png
+T08291,/tasks/new,任务中心,任务编辑,清除本地草稿,fn:tasks-new:button:清除本地草稿,todo(控件未定位),0.0,,578,,tasks_new.png
+T08292,/tasks/new,任务中心,任务编辑,前往登录页,fn:tasks-new:button:前往登录页,todo(控件未定位),0.0,,578,,tasks_new.png
+T08293,/tasks/new,任务中心,任务编辑,编辑搜索配置,fn:tasks-new:button:编辑全局搜索配置,todo(控件未定位),0.51,全局搜索配置,578,,tasks_new.png
+T08294,/tasks/new,任务中心,任务编辑,编辑反检测配置,fn:tasks-new:button:编辑全局反检测配置,done(入口已定位),0.85,反检测,578,,tasks_new.png
+T08295,/tasks/new,任务中心,任务编辑,编辑采集配置,fn:tasks-new:button:编辑全局批量采集配置,todo(控件未定位),0.51,批量采集配置,578,,tasks_new.png
+T08296,/tasks/new,任务中心,任务编辑,返回上一步,fn:tasks-new:button:返回上一步,done(入口已定位),0.85,上一步,578,,tasks_new.png
+T08297,/tasks/new,任务中心,任务编辑,跳过步骤创建,fn:tasks-new:button:跳过后续步骤直接创建-价格-搜索-ai-反爬等全部沿用全局默认配置-创建后可随时编辑,todo(控件未定位),0.17,直接创建,578,,tasks_new.png
+T08298,/tasks/new,任务中心,任务编辑,进入下一步,fn:tasks-new:button:进入下一步,done(入口已定位),0.85,下一步,578,,tasks_new.png
+T08299,/tasks/new,任务中心,任务编辑,提交保存任务,fn:tasks-new:button:提交创建或保存任务,todo(控件未定位),0.17,任务编排,578,,tasks_new.png
+T08300,/tasks/new,任务中心,任务编辑,编辑AI评估配置,fn:tasks-new:button:编辑全局-ai-评估配置,done(入口已定位),0.85,AI 评估,578,,tasks_new.png
+T08301,/tasks/new,任务中心,任务编辑,重置评估阈值,fn:tasks-new:button:重置评估阈值为全局值,todo(控件未定位),0.34,评估通过阈值（eval_threshold）,578,,tasks_new.png
+T08302,/tasks/new,任务中心,任务编辑,重置采集开关,fn:tasks-new:button:重置自动采集开关为全局值,done(入口已定位),0.85,开 关,578,,tasks_new.png
+T08303,/tasks/new,任务中心,任务编辑,重置采集条数,fn:tasks-new:button:重置每轮采集条数为全局值,todo(控件未定位),0.51,每轮最多采集条数（auto_collect_max_per_run）,578,,tasks_new.png
+T08304,/tasks/new,任务中心,任务编辑,关闭弹窗,fn:tasks-new:button:关闭弹窗,todo(控件未定位),0.283,关闭此 sheet,578,,tasks_new.png
+T08305,/tasks/new,任务中心,任务编辑,重置为初始配置,fn:tasks-new:button:重置为初始配置,todo(控件未定位),0.283,重置为全局,578,,tasks_new.png
+T08306,/tasks/new,任务中心,任务编辑,保存配置,fn:tasks-new:button:保存配置,todo(控件未定位),0.283,全局搜索配置,578,,tasks_new.png
+T08307,/tasks/new,任务中心,任务编辑,取消保存,fn:tasks-new:button:取消保存,todo(控件未定位),0.0,,578,,tasks_new.png
+T08308,/tasks/new,任务中心,任务编辑,确认保存配置,fn:tasks-new:button:确认保存并写入配置,todo(控件未定位),0.17,6调度与确认,578,,tasks_new.png
+T08309,/tasks/new,任务中心,任务编辑,保存配置,fn:tasks-new:button:保存配置-2,todo(控件未定位),0.283,全局搜索配置,578,,tasks_new.png
+T08310,/tasks/new,任务中心,任务编辑,填写商品关键词,fn:tasks-new:button:填写例-索尼-a7m4-iphone-15-pro-256g,done(入口已定位),0.85,关键词（必填）,578,,tasks_new.png
+T08311,/tasks/new,任务中心,任务编辑,填写任务名称,fn:tasks-new:button:填写给任务起个易记的名字,done(入口已定位),0.85,任务名称（可选，默认=关键词）,578,,tasks_new.png
+T08312,/tasks/new,任务中心,任务编辑,填写降价阈值,fn:tasks-new:button:填写任务降价阈值-百分比-,todo(控件未定位),0.51,任务降价阈值（百分比）,578,,tasks_new.png
+T08313,/tasks/new,任务中心,任务编辑,填写地区关键词,fn:tasks-new:button:填写例-北京-上海-广东,done(入口已定位),0.85,关键词（必填）,578,,tasks_new.png
+T08314,/tasks/new,任务中心,任务编辑,填写免打扰开始,fn:tasks-new:button:填写免打扰开始时间,done(入口已定位),0.567,免打扰开始时间,578,,tasks_new.png
+T08315,/tasks/new,任务中心,任务编辑,填写免打扰结束,fn:tasks-new:button:填写免打扰结束时间,done(入口已定位),0.567,免打扰结束时间,578,,tasks_new.png
+T08316,/tasks/new,任务中心,任务编辑,填写最低价,fn:tasks-new:button:填写最低价,todo(控件未定位),0.0,,578,,tasks_new.png
+T08317,/tasks/new,任务中心,任务编辑,填写最高价,fn:tasks-new:button:填写最高价,done(入口已定位),0.85,最高价,578,,tasks_new.png
+T08318,/accounts,账号与增长,账号矩阵,进入风控中心,fn:accounts:button:风控中心,todo(控件未定位),0.17,机会中心,1361,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status,accounts.png
+T08319,/inbox,账号与增长,行动收件箱,查看执行回放,fn:inbox:button:查看该任务最近一轮执行回放,todo(控件未定位),0.17,未读通知 12 条，点击查看,2680,,inbox.png
+T08320,/inbox,账号与增长,行动收件箱,设置优先级,fn:inbox:button:填写优先级,done(入口已定位),0.85,优先级,2680,,inbox.png
+T08321,/copilot,账号与增长,AI 副驾,新建会话,fn:copilot:button:新建一个会话,done(入口已定位),1.0,新建会话,408,,copilot.png
+T08322,/copilot,账号与增长,AI 副驾,仅显示收藏,fn:copilot:button:切换只显示收藏的会话,done(入口已定位),0.85,收藏,408,,copilot.png
+T08323,/copilot,账号与增长,AI 副驾,清空搜索历史,fn:copilot:button:清空搜索历史,todo(控件未定位),0.17,搜索参数,408,,copilot.png
+T08324,/copilot,账号与增长,AI 副驾,打开帮助中心,fn:copilot:button:打开帮助中心,done(入口已定位),0.85,帮助中心,408,,copilot.png
+T08325,/copilot,账号与增长,AI 副驾,转接人工客服,fn:copilot:button:转接至人工客服,todo(控件未定位),0.17,立即转人工,408,,copilot.png
+T08326,/copilot,账号与增长,AI 副驾,打开会话列表,fn:copilot:button:打开会话列表,todo(控件未定位),0.17,打开命令面板（Ctrl+K）,408,,copilot.png
+T08327,/copilot,账号与增长,AI 副驾,刷新会话列表,fn:copilot:button:重新加载会话列表,todo(控件未定位),0.17,新建会话,408,,copilot.png
+T08328,/copilot,账号与增长,AI 副驾,刷新当前内容,fn:copilot:button:重新加载当前内容,todo(控件未定位),0.17,搜索会话标题或内容,408,,copilot.png
+T08329,/copilot,账号与增长,AI 副驾,上传图片,fn:copilot:button:上传图片-最多-4-张-,done(入口已定位),1.0,上传图片,408,,copilot.png
+T08330,/copilot,账号与增长,AI 副驾,停止生成,fn:copilot:button:停止当前流式生成,todo(控件未定位),0.283,调度器已停止,408,,copilot.png
+T08331,/copilot,账号与增长,AI 副驾,发送消息,fn:copilot:button:发送消息-enter-,done(入口已定位),0.85,发 送,408,,copilot.png
+T08332,/copilot,账号与增长,AI 副驾,编辑消息,fn:copilot:button:把这条消息放回输入框-修改后再发送,todo(控件未定位),0.283,输入消息，Enter 发送 / Shift+Enter 换行,408,,copilot.png
+T08333,/copilot,账号与增长,AI 副驾,撤回消息,fn:copilot:button:撤回这条消息-2-分钟内-,todo(控件未定位),0.283,输入消息，Enter 发送 / Shift+Enter 换行,408,,copilot.png
+T08334,/copilot,账号与增长,AI 副驾,搜索会话,fn:copilot:button:填写搜索会话标题或内容,done(入口已定位),0.92,搜索会话标题或内容,408,,copilot.png
+T08335,/copilot,账号与增长,AI 副驾,选择问答模型,fn:copilot:button:填写选择问答模型,done(入口已定位),0.85,问答模型,408,,copilot.png
+T08336,/anticrawl,账号与增长,风控中心,刷新全部数据,fn:anticrawl:button:刷新全部数据,todo(控件未定位),0.5,刷新,1377,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns,anticrawl.png
+T08337,/anticrawl,账号与增长,风控中心,重试失败模块,fn:anticrawl:button:只重拉失败的这几块-不影响其余卡片,todo(控件未定位),0.17,连续失败（WAF 熔断）,1377,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns,anticrawl.png
+T08338,/anticrawl,账号与增长,风控中心,初始化反爬协调,fn:anticrawl:button:初始化反爬协调器-启动登录策略,todo(控件未定位),0.425,初始化协调器（Launch 模式）,1377,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns,anticrawl.png
+T08339,/anticrawl,账号与增长,风控中心,更新Cookie弹窗,fn:anticrawl:button:打开分层-cookie-更新弹窗,done(入口已定位),0.85,更新 Cookie,1377,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns,anticrawl.png
+T08340,/anticrawl,账号与增长,风控中心,刷新Cookie状态,fn:anticrawl:button:刷新-cookie-层状态,done(入口已定位),0.756,刷新 Cookie 层状态,1377,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns,anticrawl.png
+T08341,/anticrawl,账号与增长,风控中心,失效Cookie层,fn:anticrawl:button:主动失效该-cookie-层,todo(控件未定位),0.637,刷新 Cookie 层状态,1377,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns,anticrawl.png
+T08342,/anticrawl,账号与增长,风控中心,刷新伪装统计,fn:anticrawl:button:刷新频率伪装统计,done(入口已定位),0.68,刷新频率伪装统计,1377,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns,anticrawl.png
+T08343,/anticrawl,账号与增长,风控中心,读取浏览器Cookie,fn:anticrawl:button:从浏览器读取-cookie-并整框替换文本框内容-不合并-,todo(控件未定位),0.595,统一管理登录策略、Token 续期会话、Cookie 分层、浏览器指纹与频率伪装,1377,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns,anticrawl.png
+T08344,/anticrawl,账号与增长,风控中心,启动会话续期,fn:anticrawl:button:启动会话管理并开始续期,done(入口已定位),0.85,启动会话,1377,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns,anticrawl.png
+T08345,/anticrawl,账号与增长,风控中心,停止会话续期,fn:anticrawl:button:停止会话管理与后台续期-token-将不再自动续期-,done(入口已定位),0.85,停止会话,1377,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns,anticrawl.png
+T08346,/anticrawl,账号与增长,风控中心,执行健康检查,fn:anticrawl:button:执行健康检查,done(入口已定位),0.92,点击「检查」按钮执行健康检查,1377,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns,anticrawl.png
+T08347,/anticrawl,账号与增长,风控中心,选择导入浏览器,fn:anticrawl:button:填写选择导入-cookie-的浏览器,todo(控件未定位),0.283,统一管理登录策略、Token 续期会话、Cookie 分层、浏览器指纹与频率伪装,1377,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns,anticrawl.png
+T08348,/anticrawl,账号与增长,风控中心,填写Cookie文本,fn:anticrawl:button:填写cookie-文本,todo(控件未定位),0.472,更新 Cookie,1377,503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/status; 503 http://127.0.0.1:8010/xianyu/api/v3/proxy-pool/cooldowns,anticrawl.png
+T08349,/menu-admin,账号与增长,菜单管理,撤销全部修改,fn:menu-admin:button:撤销全部,todo(控件未定位),0.0,,1402,,menu_admin.png
+T08350,/menu-admin,账号与增长,菜单管理,返回上一页,fn:menu-admin:button:返回上一页,done(入口已定位),1.0,返回上一页,1402,,menu_admin.png
+T08351,/menu-admin,账号与增长,菜单管理,重新加载菜单,fn:menu-admin:button:重新加载菜单配置,todo(控件未定位),0.17,菜单管理,1402,,menu_admin.png
+T08352,/menu-admin,账号与增长,菜单管理,重置默认菜单,fn:menu-admin:button:重置为默认菜单配置,todo(控件未定位),0.34,重置为默认,1402,,menu_admin.png
+T08353,/menu-admin,账号与增长,菜单管理,保存菜单修改,fn:menu-admin:button:保存菜单配置修改,todo(控件未定位),0.5,保存,1402,,menu_admin.png
+T08354,/notifications,账号与增长,通知中心,全部标记已读,fn:notifications:button:将所有未读通知标记为已读,done(入口已定位),1.0,全部标记已读,2106,,notifications.png
+T08355,/notifications,账号与增长,通知中心,清空已读通知,fn:notifications:button:清空所有已读通知-不可恢复-,done(入口已定位),0.85,清空已读,2106,,notifications.png
+T08356,/notifications,账号与增长,通知中心,刷新通知列表,fn:notifications:button:刷新通知列表与计数,done(入口已定位),0.92,刷新通知列表与计数,2106,,notifications.png
+T08357,/notifications,账号与增长,通知中心,标记已读,fn:notifications:button:把勾选的通知标记为已读,done(入口已定位),1.0,标记已读,2106,,notifications.png
+T08358,/notifications,账号与增长,通知中心,删除勾选通知,fn:notifications:button:删除勾选的通知-不可恢复-,todo(控件未定位),0.5,删除,2106,,notifications.png
+T08359,/notifications,账号与增长,通知中心,标记该通知已读,fn:notifications:button:标记该通知为已读,done(入口已定位),0.85,已 读,2106,,notifications.png
+T08360,/notifications,账号与增长,通知中心,删除该通知,fn:notifications:button:删除该通知-不可恢复-,todo(控件未定位),0.5,删除,2106,,notifications.png
+T08361,/config/price,系统配置,价格策略,放弃未保存修改,fn:config-price:button:放弃本页未保存的修改并重置,todo(控件未定位),0.5,保存,801,,config_price.png
+T08362,/config/price,系统配置,价格策略,重新加载配置,fn:config-price:button:重新加载配置,todo(控件未定位),0.17,客服配置,801,,config_price.png
+T08363,/config/price,系统配置,价格策略,恢复最高价,fn:config-price:button:恢复最高价原始值,todo(控件未定位),0.0,,801,,config_price.png
+T08364,/config/price,系统配置,价格策略,恢复最低价,fn:config-price:button:恢复最低价原始值,todo(控件未定位),0.212,启用同类低价 TopN 策略,801,,config_price.png
+T08365,/config/price,系统配置,价格策略,恢复市场价比例,fn:config-price:button:恢复市场价比例原始值,todo(控件未定位),0.142,启用市场参考价策略,801,,config_price.png
+T08366,/config/price,系统配置,价格策略,恢复TopN值,fn:config-price:button:恢复-topn-原始值,todo(控件未定位),0.425,启用同类低价 TopN 策略,801,,config_price.png
+T08367,/config/price,系统配置,价格策略,重新请求分布,fn:config-price:button:重新请求价格分布,todo(控件未定位),0.17,刷新价格分布与估算,801,,config_price.png
+T08368,/config/price,系统配置,价格策略,重新估算分布,fn:config-price:button:重新请求价格分布-并按当前硬性上下限重新估算-不会保存配置,todo(控件未定位),0.34,刷新价格分布与估算,801,,config_price.png
+T08369,/config/price,系统配置,价格策略,重新加载配置,fn:config-price:button:重新加载配置-2,todo(控件未定位),0.17,客服配置,801,,config_price.png
+T08370,/config/eval,系统配置,评估规则,放弃未保存修改,fn:config-eval:button:放弃本页未保存的修改并重置,todo(控件未定位),0.5,保存,1400,,config_eval.png
+T08371,/config/eval,系统配置,评估规则,重新加载配置,fn:config-eval:button:重新加载配置,todo(控件未定位),0.17,客服配置,1400,,config_eval.png
+T08372,/config/eval,系统配置,评估规则,恢复PassScore,fn:config-eval:button:恢复-pass-score-原始值,todo(控件未定位),0.189,Increase Value,1400,,config_eval.png
+T08373,/config/eval,系统配置,评估规则,恢复AutoBuyScore,fn:config-eval:button:恢复-auto-buy-score-原始值,todo(控件未定位),0.065,Increase Value,1400,,config_eval.png
+T08374,/config/eval,系统配置,评估规则,获取近7天分布,fn:config-eval:button:重新获取近-7-天评估分布,todo(控件未定位),0.0,,1400,,config_eval.png
+T08375,/config/eval,系统配置,评估规则,获取采集统计,fn:config-eval:button:重新获取采集统计,todo(控件未定位),0.17,批量采集,1400,,config_eval.png
+T08376,/config/notifier,系统配置,通知渠道配置,放弃修改并重置,fn:config-notifier:button:放弃本页未保存的修改并重置,todo(控件未定位),0.5,重置,1172,,config_notifier.png
+T08377,/config/notifier,系统配置,通知渠道配置,重新加载配置,fn:config-notifier:button:重新加载通知渠道配置,todo(控件未定位),0.17,客服配置,1172,,config_notifier.png
+T08378,/config/pairing,系统配置,设备配对管理,撤销设备配对,fn:config-pairing:button:撤销,done(入口已定位),0.85,设备配对,306,,config_pairing.png
+T08379,/config/version,系统配置,版本与备份管理,刷新版本备份信息,fn:config-version:button:重新加载版本与备份信息,todo(控件未定位),0.5,刷新,301,,config_version.png
+T08380,/config/version,系统配置,版本与备份管理,导出配置为JSON,fn:config-version:button:导出当前配置为-json-文件,done(入口已定位),0.85,导出配置,301,,config_version.png
+T08381,/config/version,系统配置,版本与备份管理,生成脱敏配置,fn:config-version:button:生成脱敏配置用于分享,todo(控件未定位),0.17,配置版本,301,,config_version.png
+T08382,/config/version,系统配置,版本与备份管理,导入JSON配置,fn:config-version:button:从-json-文件导入配置,todo(控件未定位),0.25,导入配置,301,,config_version.png
+T08383,/config/version,系统配置,版本与备份管理,回滚至上版本,fn:config-version:button:回滚到上一版本备份,todo(控件未定位),0.17,查看关于与版本信息,301,,config_version.png
+T08384,/config/version,系统配置,版本与备份管理,查看备份详情,fn:config-version:button:查看该备份的详细信息,todo(控件未定位),0.17,未读通知 12 条，点击查看,301,,config_version.png
+T08385,/config/version,系统配置,版本与备份管理,从备份恢复配置,fn:config-version:button:从该备份恢复配置,todo(控件未定位),0.142,配置版本,301,,config_version.png
+T08386,/config/version,系统配置,版本与备份管理,关闭备份详情,fn:config-version:button:关闭备份详情弹窗,todo(控件未定位),0.17,关闭此 sheet,301,,config_version.png
+T08387,/config/version,系统配置,版本与备份管理,覆盖现有配置,fn:config-version:button:用当前备份覆盖现有配置,todo(控件未定位),0.17,配置版本,301,,config_version.png
+T08388,/config/version,系统配置,版本与备份管理,关闭分享配置弹窗,fn:config-version:button:关闭分享配置弹窗,done(入口已定位),0.85,分享配置,301,,config_version.png
+T08389,/config/version,系统配置,版本与备份管理,复制配置到剪贴板,fn:config-version:button:复制配置文本到剪贴板,todo(控件未定位),0.121,配置版本,301,,config_version.png
+T08390,/config/search,系统配置,搜索行为配置,放弃修改并重置,fn:config-search:button:放弃本页未保存的修改并重置,todo(控件未定位),0.5,重置,1056,,config_search.png
+T08391,/config/search,系统配置,搜索行为配置,重新加载搜索配置,fn:config-search:button:重新加载配置,todo(控件未定位),0.121,搜索参数,1056,,config_search.png
+T08392,/config/search,系统配置,搜索行为配置,填写搜索标签,fn:config-search:button:填写label,todo(控件未定位),0.17,搜索参数,1056,,config_search.png
+T08393,/config/search,系统配置,搜索行为配置,设置每页结果数,fn:config-search:button:填写每页结果数量,done(入口已定位),0.571,每页结果数量,1056,,config_search.png
+T08394,/config/search,系统配置,搜索行为配置,设置排序方式,fn:config-search:button:填写排序方式,done(入口已定位),0.85,排序方式,1056,,config_search.png
+T08395,/config/search,系统配置,搜索行为配置,设置地区过滤,fn:config-search:button:填写地区过滤,done(入口已定位),0.85,地区过滤,1056,,config_search.png
+T08396,/config/buyer,系统配置,买家策略配置,放弃修改并重置,fn:config-buyer:button:放弃本页未保存的修改并重置,todo(控件未定位),0.5,重置,1103,,config_buyer.png
+T08397,/config/buyer,系统配置,买家策略配置,重新加载买家配置,fn:config-buyer:button:重新加载配置,todo(控件未定位),0.0,,1103,,config_buyer.png
+T08398,/config/buyer,系统配置,买家策略配置,填写买家标签,fn:config-buyer:button:填写label,todo(控件未定位),0.0,,1103,,config_buyer.png
+T08399,/config/chatbot,系统配置,智能客服配置,恢复默认欢迎语,fn:config-chatbot:button:清空欢迎语-恢复默认文案,done(入口已定位),0.85,恢复默认,363,,config_chatbot.png
+T08400,/config/chatbot,系统配置,智能客服配置,回滚知识库版本,fn:config-chatbot:button:回滚知识库至该版本,done(入口已定位),0.85,回滚,363,,config_chatbot.png
+T08401,/config/chatbot,系统配置,智能客服配置,新增FAQ条目,fn:config-chatbot:button:新增一条-faq,done(入口已定位),0.85,新增 FAQ,363,,config_chatbot.png
+T08402,/config/chatbot,系统配置,智能客服配置,编辑FAQ条目,fn:config-chatbot:button:编辑该条-faq,todo(控件未定位),0.5,编 辑,363,,config_chatbot.png
+T08403,/config/chatbot,系统配置,智能客服配置,删除FAQ条目,fn:config-chatbot:button:删除该条-faq,todo(控件未定位),0.425,删除该条 FAQ,363,,config_chatbot.png
+T08404,/config/chatbot,系统配置,智能客服配置,刷新审计日志,fn:config-chatbot:button:刷新审计日志列表,done(入口已定位),0.85,审计日志,363,,config_chatbot.png
+T08405,/config/chatbot,系统配置,智能客服配置,设置历史轮数,fn:config-chatbot:button:填写历史轮数,done(入口已定位),0.85,历史轮数（1-20）,363,,config_chatbot.png
+T08406,/config/chatbot,系统配置,智能客服配置,设置会话超时,fn:config-chatbot:button:填写会话超时分钟,done(入口已定位),0.85,会话超时（分钟，5-1440）,363,,config_chatbot.png
+T08407,/config/chatbot,系统配置,智能客服配置,填写欢迎语,fn:config-chatbot:button:填写欢迎语,done(入口已定位),0.85,欢迎语（留空使用默认文案）,363,,config_chatbot.png
+T08408,/config/chatbot,系统配置,智能客服配置,设置RAG Top-K,fn:config-chatbot:button:填写rag-top-k,todo(控件未定位),0.212,RAG 检索,363,,config_chatbot.png
+T08409,/config/chatbot,系统配置,智能客服配置,设置RAG上下文限制,fn:config-chatbot:button:填写rag-上下文最大字符,todo(控件未定位),0.189,RAG 检索,363,,config_chatbot.png
+T08410,/config/chatbot,系统配置,智能客服配置,填写LLM模型名,fn:config-chatbot:button:填写llm-模型名,done(入口已定位),0.85,LLM 模型,363,,config_chatbot.png
+T08411,/config/chatbot,系统配置,智能客服配置,设置最大Token,fn:config-chatbot:button:填写单次回复最大-token,done(入口已定位),0.637,单次回复最大 token（1-4096）,363,,config_chatbot.png
+T08412,/config/chatbot,系统配置,智能客服配置,设置LLM总超时,fn:config-chatbot:button:填写llm-http-总超时秒,todo(控件未定位),0.243,LLM 模型,363,,config_chatbot.png
+T08413,/config/chatbot,系统配置,智能客服配置,设置首Token超时,fn:config-chatbot:button:填写llm-首-token-超时秒,done(入口已定位),0.85,首 token 超时（3-60 秒）,363,,config_chatbot.png
+T08414,/config/chatbot,系统配置,智能客服配置,填写视觉模型,fn:config-chatbot:button:填写llm-视觉模型,done(入口已定位),0.85,视觉模型（留空则用主模型处理图片）,363,,config_chatbot.png
+T08415,/config/chatbot,系统配置,智能客服配置,设置Agent最大轮数,fn:config-chatbot:button:填写agent-最大轮数,done(入口已定位),0.85,最大轮数（1-10）,363,,config_chatbot.png
+T08416,/config/chatbot,系统配置,智能客服配置,设置知识库更新间隔,fn:config-chatbot:button:填写知识库更新间隔小时,done(入口已定位),0.85,更新间隔（小时，1-168）,363,,config_chatbot.png
+T08417,/config/chatbot,系统配置,智能客服配置,设置转人工点踩阈值,fn:config-chatbot:button:填写转人工点踩阈值,done(入口已定位),0.85,转人工,363,,config_chatbot.png
+T08418,/config/chatbot,系统配置,智能客服配置,设置转人工统计窗口,fn:config-chatbot:button:填写转人工统计窗口分钟,done(入口已定位),0.85,转人工,363,,config_chatbot.png
+T08419,/config/chatbot,系统配置,智能客服配置,填写转人工联系方式,fn:config-chatbot:button:填写转人工联系方式,done(入口已定位),0.85,转人工,363,,config_chatbot.png
+T08420,/config/chatbot,系统配置,智能客服配置,填写FAQ问题,fn:config-chatbot:button:填写问题,done(入口已定位),0.85,问题,363,,config_chatbot.png
+T08421,/config/chatbot,系统配置,智能客服配置,填写FAQ答案,fn:config-chatbot:button:填写答案,done(入口已定位),0.85,答案,363,,config_chatbot.png
+T08422,/config/chatbot,系统配置,智能客服配置,填写FAQ分类,fn:config-chatbot:button:填写分类,done(入口已定位),0.85,分类,363,,config_chatbot.png
+T08423,/logs,运维治理,系统日志中心,清空实时日志流,fn:logs:button:清空当前显示的实时流日志,done(入口已定位),0.85,实时日志,35420,,logs.png
+T08424,/logs,运维治理,系统日志中心,多条件搜索日志,fn:logs:button:按关键词-级别-任务-时间范围搜索日志,todo(控件未定位),0.5,搜索,35420,,logs.png
+T08425,/logs,运维治理,系统日志中心,导出筛选日志CSV,fn:logs:button:按当前筛选条件-关键词-级别-任务id-时间范围-导出-csv-最多-1000-条,todo(控件未定位),0.333,导出CSV,35420,,logs.png
+T08426,/logs,运维治理,系统日志中心,导出原始日志文件,fn:logs:button:导出全部原始日志文件-run-stdout-stderr-不受筛选条件影响-,todo(控件未定位),0.121,实时日志,35420,,logs.png
+T08427,/logs,运维治理,系统日志中心,重新加载原始日志,fn:logs:button:重新加载原始日志,todo(控件未定位),0.121,实时日志,35420,,logs.png
+T08428,/logs,运维治理,系统日志中心,重连实时日志流,fn:logs:button:重新建立实时日志流-已收到的日志会保留,done(入口已定位),0.85,实时日志,35420,,logs.png
+T08429,/logs,运维治理,系统日志中心,填写搜索关键词,fn:logs:button:填写搜索关键词,done(入口已定位),0.85,搜索关键词,35420,,logs.png
+T08430,/logs,运维治理,系统日志中心,填写日志级别,fn:logs:button:填写日志级别,done(入口已定位),0.85,日志级别,35420,,logs.png
+T08431,/logs,运维治理,系统日志中心,填写任务ID,fn:logs:button:填写任务id,done(入口已定位),0.85,任务ID,35420,,logs.png
+T08432,/logs/errors,运维治理,错误日志管理,重试失败操作,fn:logs-errors:button:重试,todo(控件未定位),0.0,,2072,,logs_errors.png
+T08433,/logs/errors,运维治理,错误日志管理,清除错误筛选,fn:logs-errors:button:清除筛选,todo(控件未定位),0.17,错误日志,2072,,logs_errors.png
+T08434,/logs/errors,运维治理,错误日志管理,复制AI上下文,fn:logs-errors:button:复制-ai-上下文到剪贴板,todo(控件未定位),0.142,AI 副驾,2072,,logs_errors.png
+T08435,/logs/errors,运维治理,错误日志管理,刷新错误日志,fn:logs-errors:button:重新加载错误日志列表,done(入口已定位),0.85,错误日志,2072,,logs_errors.png
+T08436,/logs/errors,运维治理,错误日志管理,清理陈旧错误日志,fn:logs-errors:button:清理-30-天前已解决-已忽略的日志,done(入口已定位),0.85,错误日志,2072,,logs_errors.png
+T08437,/logs/errors,运维治理,错误日志管理,翻页至上一页,fn:logs-errors:button:上一页,done(入口已定位),0.85,上一页,2072,,logs_errors.png
+T08438,/logs/errors,运维治理,错误日志管理,翻页至下一页,fn:logs-errors:button:下一页,done(入口已定位),0.85,下一页,2072,,logs_errors.png
+T08439,/logs/errors,运维治理,错误日志管理,按状态类型搜索,fn:logs-errors:button:按状态与错误类型搜索日志,todo(控件未定位),0.5,状态,2072,,logs_errors.png
+T08440,/logs/errors,运维治理,错误日志管理,清空搜索历史,fn:logs-errors:button:清空搜索历史关键词,todo(控件未定位),0.5,搜索,2072,,logs_errors.png
+T08441,/logs/errors,运维治理,错误日志管理,标记为已解决,fn:logs-errors:button:将选中项标记为已解决,todo(控件未定位),0.0,,2072,,logs_errors.png
+T08442,/logs/errors,运维治理,错误日志管理,标记为已忽略,fn:logs-errors:button:将选中项标记为已忽略,todo(控件未定位),0.0,,2072,,logs_errors.png
+T08443,/logs/errors,运维治理,错误日志管理,批量删除错误日志,fn:logs-errors:button:批量删除选中的错误日志,done(入口已定位),0.85,错误日志,2072,,logs_errors.png
+T08444,/logs/errors,运维治理,错误日志管理,清除勾选状态,fn:logs-errors:button:清除当前勾选,todo(控件未定位),0.5,状态,2072,,logs_errors.png
+T08445,/logs/errors,运维治理,错误日志管理,删除单条错误日志,fn:logs-errors:button:删除该条错误日志,done(入口已定位),0.85,错误日志,2072,,logs_errors.png
+T08446,/logs/errors,运维治理,错误日志管理,填写筛选状态,fn:logs-errors:button:填写状态,todo(控件未定位),0.5,状态,2072,,logs_errors.png
+T08447,/logs/errors,运维治理,错误日志管理,填写筛选错误类型,fn:logs-errors:button:填写错误类型,done(入口已定位),0.85,错误类型,2072,,logs_errors.png
+T08448,/maintenance,运维治理,系统维护中心,设置清理时间范围,fn:maintenance:button:天,todo(控件未定位),0.25,清理范围,639,,maintenance.png
+T08449,/maintenance,运维治理,系统维护中心,刷新存储概览,fn:maintenance:button:刷新存储状态概览,todo(控件未定位),0.17,刷新状态,639,,maintenance.png
+T08450,/maintenance,运维治理,系统维护中心,执行缓存清理,fn:maintenance:button:清理所选范围的缓存-预览或真实执行-,todo(控件未定位),0.51,缓存清理 · 数据库清理 · 日志清理,639,,maintenance.png
+T08451,/maintenance,运维治理,系统维护中心,清理数据库冗余,fn:maintenance:button:清理数据库冗余数据-预览或真实执行-,done(入口已定位),0.85,清理数据库,639,,maintenance.png
+T08452,/maintenance,运维治理,系统维护中心,清理旧日志文件,fn:maintenance:button:清理旧日志文件释放磁盘空间,done(入口已定位),0.92,清理旧日志文件释放磁盘空间,639,,maintenance.png
+T08453,/maintenance/db,运维治理,数据库维护工具,查看维护审计日志,fn:maintenance-db:button:查看数据库维护审计日志,done(入口已定位),0.85,审计日志,12548,,maintenance_db.png
+T08454,/maintenance/db,运维治理,数据库维护工具,刷新表数据,fn:maintenance-db:button:刷新表列表与数据,todo(控件未定位),0.5,刷新,12548,,maintenance_db.png
+T08455,/maintenance/db,运维治理,数据库维护工具,新增数据记录,fn:maintenance-db:button:新增一行记录,todo(控件未定位),0.5,新增,12548,,maintenance_db.png
+T08456,/maintenance/db,运维治理,数据库维护工具,批量删除选中行,fn:maintenance-db:button:批量删除选中行-需确认-,done(入口已定位),0.85,批量删除,12548,,maintenance_db.png
+T08457,/maintenance/db,运维治理,数据库维护工具,打开数据导入,fn:maintenance-db:button:打开数据导入弹窗,todo(控件未定位),0.5,导入,12548,,maintenance_db.png
+T08458,/maintenance/db,运维治理,数据库维护工具,查看字段结构,fn:maintenance-db:button:查看当前表字段结构,todo(控件未定位),0.34,查看表结构,12548,,maintenance_db.png
+T08459,/maintenance/db,运维治理,数据库维护工具,关键词查询数据,fn:maintenance-db:button:按关键词查询表数据,done(入口已定位),0.85,查 询,12548,,maintenance_db.png
+T08460,/maintenance/db,运维治理,数据库维护工具,清空搜索历史,fn:maintenance-db:button:清空搜索历史关键词,todo(控件未定位),0.17,搜索文本列,12548,,maintenance_db.png
+T08461,/maintenance/db,运维治理,数据库维护工具,编辑数据记录,fn:maintenance-db:button:编辑该行记录,todo(控件未定位),0.5,编辑,12548,,maintenance_db.png
+T08462,/maintenance/db,运维治理,数据库维护工具,删除单行记录,fn:maintenance-db:button:删除该行-需输入确认码-,todo(控件未定位),0.5,删除,12548,,maintenance_db.png
+T08463,/maintenance/db,运维治理,数据库维护工具,上传CSV文件,fn:maintenance-db:button:选择本地-csv-文件上传,todo(控件未定位),0.283,导出全表 CSV（394 行）,12548,,maintenance_db.png
+T08464,/maintenance/db,运维治理,数据库维护工具,上传JSON文件,fn:maintenance-db:button:选择本地-json-文件上传,done(入口已定位),0.85,on,12548,,maintenance_db.png
+T08465,/maintenance/db,运维治理,数据库维护工具,填写确认令牌,fn:maintenance-db:button:填写confirm-token,todo(控件未定位),0.0,,12548,,maintenance_db.png
+T08466,/maintenance/db,运维治理,数据库维护工具,填写搜索文本列,fn:maintenance-db:button:填写搜索文本列,done(入口已定位),0.85,搜索文本列,12548,,maintenance_db.png
+T08467,/maintenance/tunnel,运维治理,内网穿透管理,Cloudflare授权,fn:maintenance-tunnel:button:执行-cloudflare-授权登录,todo(控件未定位),0.077,Increase Value,780,,maintenance_tunnel.png
+T08468,/maintenance/tunnel,运维治理,内网穿透管理,刷新隧道状态,fn:maintenance-tunnel:button:重新加载隧道状态与配置,todo(控件未定位),0.17,全局暂停状态：全局运行正常,780,,maintenance_tunnel.png
+T08469,/maintenance/tunnel,运维治理,内网穿透管理,停止内网隧道,fn:maintenance-tunnel:button:停止当前隧道,done(入口已定位),0.85,停止,780,,maintenance_tunnel.png
+T08470,/maintenance/tunnel,运维治理,内网穿透管理,打开公网地址,fn:maintenance-tunnel:button:在新窗口打开公网地址,todo(控件未定位),0.68,4. 复制公网地址，在手机浏览器打开即可远程访问,780,,maintenance_tunnel.png
+T08471,/maintenance/tunnel,运维治理,内网穿透管理,下载Cloudflared,fn:maintenance-tunnel:button:下载-cloudflared-二进制文件,todo(控件未定位),0.071,下载 Tailscale for Windows,780,,maintenance_tunnel.png
+T08472,/maintenance/tunnel,运维治理,内网穿透管理,Tailscale授权,fn:maintenance-tunnel:button:打开-tailscale-funnel-授权页面,done(入口已定位),0.765,Tailscale Funnel：首次授权后获得固定 ts.net 地址，无需购买域名。,780,,maintenance_tunnel.png
+T08473,/maintenance/tunnel,运维治理,内网穿透管理,填写隧道名称,fn:maintenance-tunnel:button:填写隧道名称,todo(控件未定位),0.17,启动隧道,780,,maintenance_tunnel.png
+T08474,/maintenance/tunnel,运维治理,内网穿透管理,填写固定域名,fn:maintenance-tunnel:button:填写固定域名,todo(控件未定位),0.34,Tailscale Funnel：首次授权后获得固定 ts.net 地址，无需购买域名。,780,,maintenance_tunnel.png
+T08475,/maintenance/tunnel,运维治理,内网穿透管理,选择穿透服务,fn:maintenance-tunnel:button:填写穿透服务,done(入口已定位),0.85,穿透服务,780,,maintenance_tunnel.png
+T08476,/maintenance/tunnel,运维治理,内网穿透管理,填写cpolar令牌,fn:maintenance-tunnel:button:填写cpolar-authtoken,todo(控件未定位),0.0,,780,,maintenance_tunnel.png
+T08477,/maintenance/tunnel,运维治理,内网穿透管理,填写本地端口,fn:maintenance-tunnel:button:填写本地端口,done(入口已定位),0.85,本地端口,780,,maintenance_tunnel.png
+T08478,/maintenance/tunnel,运维治理,内网穿透管理,填写二进制路径,fn:maintenance-tunnel:button:填写二进制路径-可选-,done(入口已定位),0.85,二进制路径（可选）,780,,maintenance_tunnel.png
+T08479,/batch-refresh,运维治理,批量任务调度,重试批量任务,fn:batch-refresh:button:重试,todo(控件未定位),0.17,任务编排,775,,batch_refresh.png
+T08480,/batch-refresh,运维治理,批量任务调度,刷新执行状态,fn:batch-refresh:button:刷新当前批次执行状态,todo(控件未定位),0.51,定时刷新在售商品详情 · 检测已售状态 · 补全字段变更 · 完整执行历史可追溯,775,,batch_refresh.png
+T08481,/batch-refresh,运维治理,批量任务调度,保存并热更新,fn:batch-refresh:button:保存并热更新配置,todo(控件未定位),0.5,保存,775,,batch_refresh.png
+T08482,/batch-refresh,运维治理,批量任务调度,暂停调度任务,fn:batch-refresh:button:tips-pause,done(入口已定位),0.85,暂停,775,,batch_refresh.png
+T08483,/batch-refresh,运维治理,批量任务调度,恢复调度任务,fn:batch-refresh:button:tips-resume,todo(控件未定位),0.17,任务编排,775,,batch_refresh.png
+T08484,/batch-refresh,运维治理,批量任务调度,停止调度任务,fn:batch-refresh:button:tips-stop,done(入口已定位),0.85,停止（持久化进度，可续传）,775,,batch_refresh.png
+T08485,/batch-refresh,运维治理,批量任务调度,查看执行详情,fn:batch-refresh:button:查看该条执行历史详情,todo(控件未定位),0.5,详情,775,,batch_refresh.png
+T08486,/batch-refresh,运维治理,批量任务调度,删除单条历史,fn:batch-refresh:button:删除该条历史记录-操作不可恢复,todo(控件未定位),0.5,删除,775,,batch_refresh.png
+T08487,/batch-refresh,运维治理,批量任务调度,查询执行历史,fn:batch-refresh:button:按筛选条件查询执行历史,done(入口已定位),0.85,执行历史,775,,batch_refresh.png
+T08488,/batch-refresh,运维治理,批量任务调度,重置筛选条件,fn:batch-refresh:button:重置所有筛选条件,todo(控件未定位),0.5,重 置,775,,batch_refresh.png
+T08489,/batch-refresh,运维治理,批量任务调度,清理过期历史,fn:batch-refresh:button:清理-30-天前的执行历史,todo(控件未定位),0.17,执行历史,775,,batch_refresh.png
+T08490,/batch-refresh,运维治理,批量任务调度,清空全部历史,fn:batch-refresh:button:清空全部执行历史-不可恢复,done(入口已定位),0.85,清空全部,775,,batch_refresh.png
+T08491,/batch-refresh,运维治理,批量任务调度,刷新执行历史,fn:batch-refresh:button:重新加载执行历史列表,done(入口已定位),0.85,执行历史,775,,batch_refresh.png
+T08492,/batch-refresh,运维治理,批量任务调度,填写触发间隔,fn:batch-refresh:button:填写触发间隔-分钟-,done(入口已定位),0.85,触发间隔,775,,batch_refresh.png
+T08493,/batch-refresh,运维治理,批量任务调度,填写批次大小,fn:batch-refresh:button:填写批次大小,done(入口已定位),0.85,批次大小,775,,batch_refresh.png
+T08494,/batch-refresh,运维治理,批量任务调度,填写单次运行上限,fn:batch-refresh:button:填写单次运行上限,done(入口已定位),0.85,单次运行上限,775,,batch_refresh.png
+T08495,/batch-refresh,运维治理,批量任务调度,填写历史保留天数,fn:batch-refresh:button:填写历史保留天数,done(入口已定位),0.85,历史保留天数,775,,batch_refresh.png
+T08496,/batch-refresh,运维治理,批量任务调度,填写数值参数,fn:batch-refresh:button:填写如-500,todo(控件未定位),0.0,,775,,batch_refresh.png
+T08497,/batch-refresh,运维治理,批量任务调度,填写状态筛选,fn:batch-refresh:button:填写全部状态,done(入口已定位),0.85,状态筛选,775,,batch_refresh.png
+T08498,/batch-refresh,运维治理,批量任务调度,填写来源筛选,fn:batch-refresh:button:填写全部来源,done(入口已定位),0.85,来源筛选,775,,batch_refresh.png
+T08499,/login,登录与引导,闲鱼账户登录,启动浏览器登录,fn:login:button:启动浏览器窗口并手动登录闲鱼,done(入口已定位),0.708,启动浏览器窗口登录,145,,login.png
+T08500,/login,登录与引导,闲鱼账户登录,取消登录过程,fn:login:button:取消当前登录过程,todo(控件未定位),0.17,浏览器登录推荐,145,,login.png
+T08501,/login,登录与引导,闲鱼账户登录,重启浏览器登录,fn:login:button:重新启动浏览器窗口登录,todo(控件未定位),0.567,浏览器登录推荐,145,,login.png
+T08502,/login,登录与引导,闲鱼账户登录,读取系统Cookie,fn:login:button:从系统浏览器读取-cookie-并填充,todo(控件未定位),0.472,Cookie 注入,145,,login.png
+T08503,/login,登录与引导,闲鱼账户登录,清空Cookie字段,fn:login:button:清空已填写的-cookie-字段,todo(控件未定位),0.472,Cookie 注入,145,,login.png
+T08504,/login,登录与引导,闲鱼账户登录,切换浏览器登录,fn:login:button:切换到-浏览器登录-用弹出的-playwright-窗口扫码-登录态会自动写入,todo(控件未定位),0.567,浏览器登录推荐,145,,login.png
+T08505,/login,登录与引导,闲鱼账户登录,注入Cookie登录,fn:login:button:注入-cookie-完成登录,todo(控件未定位),0.6,Cookie 注入,145,,login.png
+T08506,/login,登录与引导,闲鱼账户登录,文件导入Cookie,fn:login:button:从文件导入-cookie,todo(控件未定位),0.472,Cookie 注入,145,,login.png
+T08507,/login,登录与引导,闲鱼账户登录,打开系统浏览器,fn:login:button:在系统浏览器打开闲鱼登录页,todo(控件未定位),0.283,浏览器登录推荐,145,,login.png
+T08508,/login,登录与引导,闲鱼账户登录,Edge自动导入,fn:login:button:自动关闭-edge-后导入-cookie,todo(控件未定位),0.486,从 Edge 导入,145,,login.png
+T08509,/login,登录与引导,闲鱼账户登录,Chrome自动导入,fn:login:button:自动关闭-chrome-后导入-cookie,done(入口已定位),0.567,从 Chrome 导入,145,,login.png
+T08510,/login,登录与引导,闲鱼账户登录,检测浏览器状态,fn:login:button:重新检测浏览器状态,todo(控件未定位),0.283,浏览器登录推荐,145,,login.png
+T08511,/login,登录与引导,闲鱼账户登录,导入Cookie JSON,fn:login:button:校验并导入-cookie-json-写入档案并注入-worker-,todo(控件未定位),0.386,Cookie 注入,145,,login.png
+T08512,/login,登录与引导,闲鱼账户登录,清空输入回执,fn:login:button:清空输入与回执,todo(控件未定位),0.0,,145,,login.png
+T08513,/login,登录与引导,闲鱼账户登录,导入JSON文件,fn:login:button:从-json-文件导入,todo(控件未定位),0.243,导入失败 / 提示「文件被锁定」？,145,,login.png
+T08514,/login,登录与引导,闲鱼账户登录,查看Cookie教程,fn:login:button:查看获取-cookie-的图文教程,todo(控件未定位),0.472,Cookie 注入,145,,login.png
+T08515,/login,登录与引导,闲鱼账户登录,关闭教程弹窗,fn:login:button:关闭教程弹窗,todo(控件未定位),0.0,,145,,login.png
+T08516,/onboarding,登录与引导,新手引导向导,复制登录命令,fn:onboarding:button:复制扫码登录命令,done(入口已定位),0.85,复制,52,,onboarding.png
+T08517,/onboarding,登录与引导,新手引导向导,检测登录状态,fn:onboarding:button:刷新并检测当前登录状态,todo(控件未定位),0.0,,52,,onboarding.png
+T08518,/onboarding,登录与引导,新手引导向导,创建监控任务,fn:onboarding:button:创建监控任务,todo(控件未定位),0.34,创建任务,52,,onboarding.png
+T08519,/onboarding,登录与引导,新手引导向导,进入通知配置,fn:onboarding:button:进入下一步配置通知,todo(控件未定位),0.34,前往 通知渠道 页面配置钉钉、企业微信、邮件等通知方式。,52,,onboarding.png
+T08520,/onboarding,登录与引导,新手引导向导,复制启动命令,fn:onboarding:button:复制启动调度器命令,done(入口已定位),0.85,复制,52,,onboarding.png
+T08521,/onboarding,登录与引导,新手引导向导,完成初始化,fn:onboarding:button:完成初始化设置,todo(控件未定位),0.212,完成设置,52,,onboarding.png
+T08522,/onboarding,登录与引导,新手引导向导,进入仪表盘,fn:onboarding:button:进入系统仪表盘,done(入口已定位),1.0,进入仪表盘,52,,onboarding.png
+T08523,/onboarding,登录与引导,新手引导向导,返回上一步,fn:onboarding:button:返回上一步,done(入口已定位),0.85,上一步,52,,onboarding.png
+T08524,/onboarding,登录与引导,新手引导向导,跳过本步骤,fn:onboarding:button:跳过本步骤,done(入口已定位),0.85,跳过,52,,onboarding.png
+T08525,/onboarding,登录与引导,新手引导向导,填写示例标签,fn:onboarding:button:填写例如-iphone-15-pro,todo(控件未定位),0.0,,52,,onboarding.png
+T08526,/onboarding,登录与引导,新手引导向导,填写最低价格,fn:onboarding:button:填写最低价,done(入口已定位),0.85,最低价,52,,onboarding.png
+T08527,/onboarding,登录与引导,新手引导向导,填写最高价格,fn:onboarding:button:填写最高价,done(入口已定位),0.85,最高价,52,,onboarding.png
+T08528,/help,帮助与关于,帮助与支持,打开API文档,fn:help:button:在新标签页打开-api-文档,done(入口已定位),0.85,API 文档,15296,,help.png
+T08529,/help,帮助与关于,帮助与支持,搜索帮助章节,fn:help:button:填写搜索章节-,todo(控件未定位),0.34,搜索章节...,15296,,help.png

@@ -112,6 +112,8 @@ scripts/.screenshots/
 # 第十轮清理新增（2026-10-31）：README 首屏引用的社交预览图，被上面的 *.png 连坐忽略，
 # 导致 GitHub 仓库首页显示破图。放行后该文件变为 untracked（可见），需人工 git add 入库。
 !assets/*.png
+# UI 地图用例审计（2026-12-06）的路由截图是报告证据，需随报告入库。
+!deliverables/ui-audit-20261206/shots/*.png
 
 # ---------- 临时文件 ----------
 *.tmp
