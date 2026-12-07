@@ -306,6 +306,8 @@ Thumbs.db
 # ---------- 第七轮清理新增（2026-08-08）----------
 # 根目录 PID 文件（SonarQube 扫描残留）
 /scan.pid
+# 发布脚本生成的 PID 文件（publish-release-YYYYMMDD.pid）
+/publish-release-*.pid
 # 根目录测试结果 XML（pytest 生成）
 /pytest-results.xml
 # PyInstaller 构建 spec（xianyu-hunter.spec 是手工维护的源码文件，必须随仓库提交）
