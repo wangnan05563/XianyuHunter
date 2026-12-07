@@ -6,9 +6,11 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
   authLoginPath,
+  desktopLoginRedirect,
   isAuthLoginPath,
   isMobileAppPath,
   mobileLoginRedirect,
+  stripSpaPrefix,
 } from '../authRedirect'
 
 const ORIGIN = 'http://localhost:3000'
@@ -47,10 +49,35 @@ describe('401 登录落点（T02717）', () => {
     }
   })
 
+  it('桌面登录回跳先剥掉 /xianyu 前缀，避免 basename 二次拼接', () => {
+    expect(stripSpaPrefix('/xianyu')).toBe('/')
+    expect(stripSpaPrefix('/xianyu/')).toBe('/')
+    expect(stripSpaPrefix('/xianyu/items')).toBe('/items')
+    expect(stripSpaPrefix('/xianyu/market')).toBe('/market')
+    expect(stripSpaPrefix('/xianyu/xianyu')).toBe('/') // 旧 redirect 的重复前缀
+    expect(stripSpaPrefix('/xianyu/xianyu/items')).toBe('/items')
+    expect(stripSpaPrefix('/orders')).toBe('/orders')
+
+    expect(desktopLoginRedirect('/xianyu', ORIGIN)).toBe('/')
+    expect(desktopLoginRedirect('/xianyu/', ORIGIN)).toBe('/')
+    expect(desktopLoginRedirect('/xianyu/xianyu', ORIGIN)).toBe('/')
+    expect(desktopLoginRedirect('/xianyu/xianyu/items?status=on_sale', ORIGIN)).toBe('/items?status=on_sale')
+    expect(desktopLoginRedirect('/orders?page=2', ORIGIN)).toBe('/orders?page=2')
+    expect(desktopLoginRedirect('http://localhost:3000/xianyu/tasks', ORIGIN)).toBe('/tasks')
+    // 剥离前缀后剩下协议相对地址（//evil.com）时不能放行
+    expect(desktopLoginRedirect('/xianyu//evil.example/x', ORIGIN)).toBe('/')
+    // 登录页自身 / 外站 / 非法协议一律回首页，避免回环与开放重定向
+    for (const raw of ['/xianyu/login', '/login', 'https://evil.example/xianyu/items',
+      'javascript:alert(1)', '', null]) {
+      expect(desktopLoginRedirect(raw, ORIGIN), String(raw)).toBe('/')
+    }
+  })
+
   it('client.ts 的 401 目标由 authLoginPath 计算，不写死桌面登录页', () => {
     const src = readFileSync(resolve(__dirname, '../../api/client.ts'), 'utf-8')
     expect(src).toContain('authLoginPath(pathname)')
     expect(src).toContain('isAuthLoginPath(pathname)')
+    expect(src).toContain('stripSpaPrefix(pathname)')
     expect(src).not.toContain('/xianyu/login?redirect=')
   })
 })

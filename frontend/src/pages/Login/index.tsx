@@ -42,6 +42,7 @@ import type { LoginStatus, SavedCookieInfo, CookieImportReceipt } from '../../ap
 import TidalForagers from '../../components/TidalForagers'
 import { useTheme } from '../../contexts/ThemeContext'
 import { API_BASE } from '../../utils/apiBase'
+import { desktopLoginRedirect } from '../../utils/authRedirect'
 
 const { TextArea } = Input
 const { Text, Title } = Typography
@@ -879,7 +880,7 @@ function JsonImportTab({
 export default function Login() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const redirect = searchParams.get('redirect') || '/'
+  const redirect = desktopLoginRedirect(searchParams.get('redirect'), globalThis.location.origin)
   // 主题适配：玻璃态卡片颜色、Cookie 字段标签背景等都需要跟随主题
   const { isDark } = useTheme()
   const { token: themeToken } = theme.useToken()

@@ -1,6 +1,6 @@
 import axios, { AxiosInstance } from 'axios'
 import { API_BASE } from '../utils/apiBase'
-import { authLoginPath, isAuthLoginPath } from '../utils/authRedirect'
+import { authLoginPath, isAuthLoginPath, stripSpaPrefix } from '../utils/authRedirect'
 
 // Axios 实例：自动携带认证凭证
 // baseURL 必须带上 SPA 部署子路径（/xianyu/），否则域名模式下 /api/* 落到根路径被代理拦截
@@ -38,7 +38,9 @@ client.interceptors.response.use(
       // 避免在登录页本身触发跳转（防止死循环）
       // 路径匹配必须带 /xianyu 前缀：SPA 挂载在 /xianyu/ 下（vite base + BrowserRouter basename）
       const { pathname } = globalThis.location
-      const currentPath = pathname + globalThis.location.search
+      // redirect 交给 react-router 的 navigate() 使用，必须先剥掉 basename=/xianyu，
+      // 否则登录后 navigate('/xianyu') 会被再次拼接成 /xianyu/xianyu（页面不存在）。
+      const currentPath = stripSpaPrefix(pathname) + globalThis.location.search
       // T02717：移动端（/xianyu/m/*）401 回移动端登录页，不再甩到桌面版
       const isLoginPage = isAuthLoginPath(pathname)
       if (!isLoginPage && !isRedirecting) {

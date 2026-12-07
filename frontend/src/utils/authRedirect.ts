@@ -22,6 +22,44 @@ export function isAuthLoginPath(pathname: string): boolean {
 }
 
 /**
+ * 把浏览器地址栏里的 SPA 前缀去掉，得到 react-router 可用的站内路径。
+ * BrowserRouter 已配置 basename="/xianyu"，navigate() 会再补一次前缀；
+ * 若把 location.pathname 原样作为 redirect 回传，登录后就会跳到 /xianyu/xianyu。
+ */
+export function stripSpaPrefix(pathname: string): string {
+  let path = pathname
+  // 循环处理历史脏数据 /xianyu/xianyu（旧 401 redirect 未剥前缀导致），
+  // 单次 replace 只能去掉一层，仍会落到不存在的 /xianyu 路由。
+  while (path === SPA_PREFIX || path === `${SPA_PREFIX}/` || path.startsWith(`${SPA_PREFIX}/`)) {
+    path = path === SPA_PREFIX || path === `${SPA_PREFIX}/` ? '/' : path.slice(SPA_PREFIX.length)
+    if (path === '/') break
+  }
+  return path
+}
+
+/**
+ * 桌面登录成功后的回跳地址：必须是同源站内路径，且已去掉 /xianyu 前缀。
+ * 兼容历史 redirect=/xianyu/...、绝对 URL、登录页自身与外部 URL。
+ */
+export function desktopLoginRedirect(raw: string | null, origin: string): string {
+  const fallback = '/'
+  if (!raw) return fallback
+  let target: URL
+  try {
+    target = new URL(raw, origin)
+  } catch {
+    return fallback
+  }
+  if (target.origin !== origin) return fallback
+  if (!target.pathname.startsWith('/') || target.pathname.startsWith('//')) return fallback
+  const path = stripSpaPrefix(target.pathname)
+  // 剥离前缀后仍可能是 //host（如 /xianyu//evil.com），不能让 navigate 当成站外地址
+  if (!path.startsWith('/') || path.startsWith('//')) return fallback
+  if (path === '/login' || path === '/m/login') return fallback
+  return path + target.search
+}
+
+/**
  * 移动端登录成功后的回跳地址：只接受同源的 /xianyu/m 路径。
  * 桌面路径会把手机用户带走，登录页自身会形成回环，外部 URL 则等于开放重定向——
  * 三类都退回移动端首页。
