@@ -51,9 +51,11 @@ dev = [
 #   运行期仅需 onnxruntime（由 chromadb 间接带入），切勿把 onnx 列入主依赖。
 build = [
     "onnx>=1.16",
+    # T08594：桌面版 windowed 入口依赖托盘作为唯一可见入口，构建环境必须预装
+    "pystray>=0.19.5",
+    "pillow>=10.0.0",
 ]
-# 系统托盘（EXE 安装包可选启用）
-# 启用方式：pip install -e .[tray] 或 build-exe.ps1 中安装
+# 系统托盘（打包版内置；开发态可单独 pip install -e .[tray]）
 tray = [
     "pystray>=0.19.5",
     "pillow>=10.0.0",

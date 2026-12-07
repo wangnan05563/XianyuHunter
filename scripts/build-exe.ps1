@@ -368,12 +368,11 @@ if (-not $SkipDeps) {
 
     Invoke-BuildPip -PipArgs @("install", "pyinstaller", "--quiet") -FailureMessage "PyInstaller 安装失败"
 
-    # 系统托盘可选依赖：pystray + pillow
-    # launcher.py 中 try/except 导入，未安装时控制台模式仍可用
-    & $buildPython -m pip install pystray pillow --quiet @pipRetryArgs
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "  [WARN] pystray/pillow 安装失败，托盘功能将不可用" -ForegroundColor Red
-    }
+    # 系统托盘：T08594 起桌面版默认 console=False，托盘是唯一可见入口，属于必需依赖。
+    # 安装失败必须中止构建，否则会产出“双击无窗口、也无法退出”的坏包。
+    Write-Host "  安装系统托盘依赖（pystray/pillow，必需）..."
+    Invoke-BuildPip -PipArgs @("install", "pystray", "pillow", "--quiet") `
+        -FailureMessage "系统托盘依赖 pystray/pillow 安装失败，桌面版无法提供托盘入口"
     Set-Content -Path $buildVenvReadyMarker -Value (Get-Date -Format o) -Encoding UTF8
 } else {
     Write-Host "  -SkipDeps 已指定，跳过依赖安装" -ForegroundColor DarkGray
@@ -394,6 +393,13 @@ Write-Host "  校验构建 venv 依赖可导入性..." -ForegroundColor DarkGray
 & $buildPython -c "import dotenv, yaml, chromadb, chromadb.api.rust, onnxruntime, tokenizers" 2>&1 | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
 if ($LASTEXITCODE -ne 0) {
     throw "构建 venv 依赖残缺（上方 import 失败）。修复命令：`n  .venv-build\Scripts\python -m pip install --force-reinstall --no-deps python-dotenv protobuf python-dateutil pyyaml`n或整体重建：删除 .venv-build 后重跑本脚本"
+}
+# 托盘依赖是窗口化桌面版的硬前置：缺 pystray/Pillow 时 launcher 会拒绝启动，
+# 不能让构建期一片绿灯、用户双击后只看到“没反应”。
+Write-Host "  校验系统托盘依赖可导入性..." -ForegroundColor DarkGray
+& $buildPython -c "import pystray; from PIL import Image, ImageDraw; print('[tray] deps ok')" 2>&1 | ForEach-Object { Write-Host "    $_" -ForegroundColor DarkGray }
+if ($LASTEXITCODE -ne 0) {
+    throw "系统托盘依赖缺失（pystray/Pillow）。请去掉 -SkipDeps 重跑，或执行：`n  .venv-build\Scripts\python -m pip install pystray pillow"
 }
 # 冻结包真实入口自检（T04179）：依赖「装没装」不等于入口「起不起得来」。
 # fastapi 这类 Web 层大版本漂移（0.137+ 移除 FastAPI.__init__ 的 **kwargs）只在导入

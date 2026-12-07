@@ -39,6 +39,11 @@ class TestParseArgs:
         assert args.host == "127.0.0.1"
         assert args.port == 8001
         assert args.with_scheduler is True
+        assert args.open_browser is False  # T08594：默认只驻留托盘
+
+    def test_open_browser_opt_in(self):
+        args = launcher._parse_args(["--open-browser"])
+        assert args.open_browser is True
 
     def test_web_port_no_scheduler(self):
         """T01676 验收命令：web --port 8124 --no-with-scheduler"""
@@ -69,6 +74,20 @@ class TestParseArgs:
     def test_unknown_subcommand_rejected(self):
         with pytest.raises(SystemExit):
             launcher._parse_args(["serve"])
+
+
+# ---------------------------------------------------------------------------
+# 桌面托盘 URL
+# ---------------------------------------------------------------------------
+
+
+class TestDesktopUrl:
+    def test_wildcard_host_maps_to_loopback(self):
+        assert launcher._build_url("0.0.0.0", 8001) == "http://127.0.0.1:8001/xianyu/"
+        assert launcher._build_url("::", 8001) == "http://127.0.0.1:8001/xianyu/"
+
+    def test_normal_host_kept(self):
+        assert launcher._build_url("192.168.1.5", 8124) == "http://192.168.1.5:8124/xianyu/"
 
 
 # ---------------------------------------------------------------------------

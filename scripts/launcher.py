@@ -39,6 +39,101 @@ _SCRIPT_DISPATCH: dict[str, str] = {
 # 其余进程（用户的其他服务）只告警不杀，避免误杀
 _KILLABLE_IMAGE_NAMES = {"xianyu-hunter.exe", "python.exe", "pythonw.exe"}
 
+# 窗口化（console=False）运行时 stdout/stderr 为 None，uvicorn 和 print 都需要一个
+# 可写目标；同时保留启动器日志，便于排查“双击没反应”的问题。
+_LOG_HANDLE = None
+
+
+def _launcher_log_path() -> Path:
+    appdata = os.environ.get("APPDATA") or str(Path.home())
+    return Path(appdata) / "XianyuHunter" / "logs" / "launcher.log"
+
+
+def _ensure_stdio() -> None:
+    """为 windowed 模式补上 stdout/stderr（写入 %APPDATA%/XianyuHunter/logs）。"""
+    global _LOG_HANDLE
+    if getattr(sys.stdout, "write", None) and getattr(sys.stderr, "write", None):
+        return
+    log_path = _launcher_log_path()
+    log_dir = log_path.parent
+    try:
+        log_dir.mkdir(parents=True, exist_ok=True)
+        # 单文件上限 5MB；超出后滚动一份 launcher.1.log，避免日志无限增长
+        if log_path.is_file() and log_path.stat().st_size > 5 * 1024 * 1024:
+            backup = log_dir / "launcher.1.log"
+            try:
+                backup.unlink(missing_ok=True)
+                log_path.replace(backup)
+            except OSError:
+                pass
+        handle = open(log_path, "a", encoding="utf-8", buffering=1)
+    except OSError:
+        handle = open(os.devnull, "w", encoding="utf-8")
+    _LOG_HANDLE = handle
+    if not getattr(sys.stdout, "write", None):
+        sys.stdout = handle  # type: ignore[assignment]
+    if not getattr(sys.stderr, "write", None):
+        sys.stderr = handle  # type: ignore[assignment]
+
+
+def _show_message(message: str, *, error: bool = False) -> None:
+    """窗口化模式下没有控制台，用系统消息框反馈启动失败/重复启动。"""
+    try:
+        flags = 0x10 if error else 0x40  # MB_ICONERROR / MB_ICONINFORMATION
+        ctypes.windll.user32.MessageBoxW(None, message, "闲鱼猎人", flags)
+    except Exception:
+        print(f"[闲鱼猎人] {message}")
+
+
+def _tray_icon_path() -> Path | None:
+    """查找托盘图标：优先 PyInstaller 的 _MEIPASS，其次源码仓库 assets/。"""
+    roots: list[Path] = []
+    if _is_frozen():
+        bundle_root = getattr(sys, "_MEIPASS", None)
+        if bundle_root:
+            roots.append(Path(bundle_root))
+        roots.append(Path(sys.executable).resolve().parent)
+    roots.append(Path(__file__).resolve().parent.parent)
+    for root in roots:
+        candidate = root / "assets" / "xianyu-hunter.ico"
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def _display_host(host: str) -> str:
+    """监听地址 0.0.0.0/:: 不能直接给浏览器访问，统一换成回环地址。"""
+    return "127.0.0.1" if host in ("0.0.0.0", "::", "[::]") else host
+
+
+def _build_url(host: str, port: int) -> str:
+    return f"http://{_display_host(host)}:{port}/xianyu/"
+
+
+def _open_main_window(host: str, port: int) -> bool:
+    """打开 Web 主界面；返回是否成功调起浏览器。"""
+    url = _build_url(host, port)
+    try:
+        if webbrowser.open(url, new=0, autoraise=True):
+            return True
+    except Exception as exc:
+        print(f"  [WARN] webbrowser.open 失败: {exc}")
+    try:
+        os.startfile(url)  # type: ignore[attr-defined]
+        return True
+    except Exception as exc:
+        print(f"  [WARN] os.startfile 失败: {exc}")
+    try:
+        # CREATE_NO_WINDOW 避免弹黑色控制台
+        subprocess.Popen(
+            ["cmd", "/c", "start", "", url],
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08001000),
+        )
+        return True
+    except Exception as exc:
+        print(f"  [WARN] cmd /c start 失败: {exc}")
+    return False
+
 
 def _build_arg_parser() -> argparse.ArgumentParser:
     """CLI 参数定义：与开发模式 xianyu_hunter.__main__.py 的 web 命令对齐
@@ -66,6 +161,10 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no-with-scheduler", dest="with_scheduler", action="store_false",
         help="纯 Web 模式：不启动调度器与浏览器实例",
+    )
+    parser.add_argument(
+        "--open-browser", action="store_true",
+        help="启动完成后自动打开主界面（默认仅驻留托盘，由托盘菜单打开）",
     )
     return parser
 
@@ -276,44 +375,15 @@ def _wait_for_port(host: str, port: int, timeout: int = 30) -> bool:
     return False
 
 
-def _try_start_tray(host: str, port: int, on_quit) -> threading.Thread | None:
-    """可选启动系统托盘（pystray 未安装时返回 None）
+def _create_tray(host: str, port: int, on_quit):
+    """创建系统托盘控制器；调用方必须在主线程执行 tray.run()。"""
+    from xianyu_hunter.desktop.tray import DesktopTray
 
-    为什么是可选依赖：项目核心是 Web 应用，控制台 + Ctrl+C 已满足基本需求。
-    pystray + pillow 仅在需要托盘图标时才安装，避免增加打包体积和复杂度。
-
-    启用方式：build-exe.ps1 中 `pip install pystray pillow` 后重打包。
-    """
-    try:
-        import pystray
-        from PIL import Image, ImageDraw
-    except ImportError:
-        return None
-
-    # 生成简单图标（不依赖外部图片文件）
-    # 32x32 圆形，米其林红 + 金色三星
-    img = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-    draw.ellipse((2, 2, 30, 30), fill=(226, 6, 19, 255))  # 米其林红
-    # 简化的三星（白色小圆点代替）
-    for x, y in [(16, 9), (10, 20), (22, 20)]:
-        draw.ellipse((x - 2, y - 2, x + 2, y + 2), fill=(201, 169, 97, 255))
-
-    def on_open(icon, item):
-        webbrowser.open(f"http://{host}:{port}/xianyu/")
-
-    def on_quit_item(icon, item):
-        icon.stop()
-        on_quit()
-
-    menu = pystray.Menu(
-        pystray.MenuItem("打开浏览器", on_open, default=True),
-        pystray.MenuItem("退出", on_quit_item),
+    return DesktopTray(
+        on_open=lambda: _open_main_window(host, port),
+        on_quit=on_quit,
+        icon_path=_tray_icon_path(),
     )
-    icon = pystray.Icon("XianyuHunter", img, "闲鱼猎人", menu)
-    thread = threading.Thread(target=icon.run, daemon=True)
-    thread.start()
-    return thread
 
 
 def _print_banner(host: str, port: int, with_scheduler: bool = True) -> None:
@@ -332,14 +402,17 @@ def _print_banner(host: str, port: int, with_scheduler: bool = True) -> None:
     print("=" * 40)
     print("  闲鱼猎人 启动中...")
     print("=" * 40)
-    print(f"  Web:  http://{host}:{port}/xianyu/")
+    print(f"  Web:  {_build_url(host, port)}")
     print(f"  Mode: {mode}")
-    print(f"  提示: 按 Ctrl+C 停止")
+    print("  提示: 托盘菜单可打开界面/退出；开发态Ctrl+C 也可停止")
     print("=" * 40)
 
 
 def main() -> int:
     """启动器主入口"""
+    # 必须在任何 print/uvicorn 日志之前接管 stdout/stderr：console=False 打包后二者为 None
+    _ensure_stdio()
+
     dispatched = _dispatch_helper_script()
     if dispatched is not None:
         return dispatched
@@ -363,6 +436,8 @@ def main() -> int:
     # 允许与默认实例共存（多实例冒烟/验证场景）
     if not _acquire_single_instance(_mutex_name_for_port(port)):
         print("已在运行，请勿重复启动")
+        _show_message("闲鱼猎人已在后台运行，正在打开主界面。")
+        _open_main_window(host, port)
         return 1
 
     _print_banner(host, port, args.with_scheduler)
@@ -371,8 +446,7 @@ def main() -> int:
     print("[1/3] Cleaning up old processes...")
     _cleanup_port(port)
 
-    # 启动 uvicorn（子线程运行，主线程等待端口就绪后开浏览器）
-    # 主线程不能直接 server.run()，否则无法执行 webbrowser.open
+    # 启动 uvicorn（子线程运行，主线程负责托盘与退出等待）
     print("[2/3] Starting Web server...")
     import uvicorn
     from xianyu_hunter.web.app import app
@@ -383,61 +457,59 @@ def main() -> int:
 
     # 等待端口就绪
     print("[3/3] Waiting for Web server...")
-    if _wait_for_port(host, port, timeout=30):
-        print(f"  Web server started on port {port}.")
-        # 为什么需要 try/except + fallback：PyInstaller 打包后 webbrowser.open() 依赖
-        # os.startfile() -> ShellExecuteW 调起系统默认浏览器，在以下场景会静默失败：
-        # 1) 默认浏览器未在 Windows 注册表中设置
-        # 2) Windows Server / 无 GUI 环境下没有关联浏览器
-        # 3) PyInstaller 打包的 webbrowser 模块未能正确读取注册表
-        # fallback 1：os.startfile 走 ShellExecuteW
-        # fallback 2：cmd /c start 走 cmd.exe 解析，能在更多边缘场景成功
-        url = f"http://{host}:{port}/xianyu/"
-        opened = False
-        try:
-            opened = webbrowser.open(url)
-        except Exception as e:
-            print(f"  [WARN] webbrowser.open 失败: {e}")
-        if not opened:
-            try:
-                os.startfile(url)  # type: ignore[attr-defined]
-                opened = True
-                print("  使用 os.startfile 成功打开浏览器")
-            except Exception as e:
-                print(f"  [WARN] os.startfile 失败: {e}")
-        if not opened:
-            try:
-                # CREATE_NO_WINDOW 避免弹黑色控制台
-                subprocess.Popen(
-                    ["cmd", "/c", "start", "", url],
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08001000),
-                )
-                opened = True
-                print("  使用 cmd /c start 成功打开浏览器")
-            except Exception as e:
-                print(f"  [WARN] cmd /c start 失败: {e}")
-        if not opened:
-            print(f"  [ERROR] 未能自动打开浏览器，请手动访问 {url}")
-    else:
-        print(f"[ERROR] Web server failed to start within 30 seconds!")
+    if not _wait_for_port(host, port, timeout=30):
+        print("[ERROR] Web server failed to start within 30 seconds!")
+        _show_message(
+            "Web 服务 30 秒内未能启动。\n\n"
+            f"请查看日志：{_launcher_log_path()}",
+            error=True,
+        )
+        server.should_exit = True
+        thread.join(timeout=5)
         return 1
 
-    # 可选启动系统托盘（pystray 未安装时返回 None，控制台模式继续）
-    # 托盘提供"打开浏览器"和"退出"菜单，用户可通过托盘退出而无需 Ctrl+C
-    def _on_tray_quit():
+    print(f"  Web server started on port {port}.")
+    # 默认不弹浏览器：打包版双击后只驻留托盘，由「显示主界面」打开
+    if args.open_browser:
+        _open_main_window(host, port)
+
+    def _on_tray_quit() -> None:
+        print("收到托盘退出请求，正在停止 Web 服务...")
         server.should_exit = True
 
-    tray_thread = _try_start_tray(host, port, _on_tray_quit)
-    if tray_thread is not None:
-        print("  System tray enabled (pystray).")
-
-    # 阻塞主线程：uvicorn 在子线程运行，主线程 join 等待
-    # Ctrl+C 时 daemon 线程自动退出
+    # pystray 的 Icon.run 必须由主线程执行；uvicorn 已在子线程运行，这里让主线程
+    # 进入托盘消息循环，用户选“退出”后才返回。
+    tray = None
+    print("  正在启动系统托盘（右键：显示主界面 / 退出）")
     try:
-        thread.join()
+        tray = _create_tray(host, port, _on_tray_quit)
+        tray.run()
     except KeyboardInterrupt:
         print("\n收到退出信号，正在停止...")
         server.should_exit = True
+    except Exception as exc:
+        print(f"[ERROR] 系统托盘启动失败: {exc}")
+        _show_message(
+            "系统托盘启动失败，应用将退出。\n\n"
+            f"{exc}\n\n日志：{_launcher_log_path()}",
+            error=True,
+        )
+        server.should_exit = True
+        thread.join(timeout=5)
+        return 1
+    finally:
+        if tray is not None:
+            try:
+                tray.stop()
+            except Exception:
+                pass
+
+    # 托盘循环已结束（用户退出）：等待 uvicorn 正常收口
+    server.should_exit = True
+    thread.join(timeout=10)
+    if thread.is_alive():
+        print("[WARN] Web 服务未在预期时间内停止，强制退出")
+        server.force_exit = True
         thread.join(timeout=5)
     return 0
 

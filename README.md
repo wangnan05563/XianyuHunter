@@ -402,7 +402,10 @@ scripts\构建打包.bat
 ```
 
 产物为 Windows 单目录 EXE（`release/xianyu-hunter/`）与 Inno Setup 安装包。
-安装包可选启用系统托盘（依赖 `pystray` + `pillow`）。
+桌面版默认静默运行（无 CMD 窗口），启动后驻留系统托盘：
+- 右键「显示主界面」打开 Web 控制台；
+- 右键「退出」停止后台服务并完全退出；
+- 日志写入 `%APPDATA%\XianyuHunter\logs\launcher.log`。
 
 ## 常见问题
 

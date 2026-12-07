@@ -120,6 +120,8 @@ hiddenimports += [
     'uvicorn.protocols.http.auto',
     'uvicorn.protocols.websockets.auto',
     'uvicorn.lifespan.on',
+    # pystray 在 Windows 按平台动态选择后端，静态分析不一定能捕获
+    'pystray._win32',
 ]
 
 # (a) Repository 动态 Mixin（importlib.import_module 字符串加载，必须显式声明）
@@ -165,7 +167,8 @@ a = Analysis(
     [os.path.join(repo_root, 'scripts', 'launcher.py')],
     pathex=[os.path.join(repo_root, 'scripts'), os.path.join(repo_root, 'backend')],
     binaries=[],
-    datas=[],
+    # 托盘图标是窗口化运行的唯一常驻入口，必须随包分发；运行时通过 _MEIPASS/assets 定位
+    datas=[(os.path.join(repo_root, 'assets', 'xianyu-hunter.ico'), 'assets')],
     hiddenimports=hiddenimports,
     hookspath=[],
     hooksconfig={},
@@ -194,7 +197,8 @@ exe = EXE(
     upx=False,
     upx_exclude=[],
     runtime_tmpdir=None,
-    console=True,
+    # T08594：桌面版必须静默运行，console=True 会留下 CMD 窗口
+    console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
     target_arch=None,
