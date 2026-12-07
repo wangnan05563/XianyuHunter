@@ -211,6 +211,9 @@ config_resp.jsonclear
 /verify_*.py
 /verify_*.txt
 
+# MTask 临时回传文档（结果已写入 MTask，仓库内不应留档）
+/T*-result.md
+
 # 根目录 skill 集成 / git 提交调试产物
 /commit_msg.txt
 /compare_*.ps1
