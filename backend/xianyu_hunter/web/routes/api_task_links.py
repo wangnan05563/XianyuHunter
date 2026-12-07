@@ -196,15 +196,22 @@ def _load_pw_cookies_from_json(user_id: str = "default") -> tuple[list[dict], di
     - pw_cookies 用于 add_cookies 注入浏览器
     - identity_values 用于后续 stale 检测（JSON 与浏览器内存值对比）
 
+    T08591：读取链与右上角 /api/auth/cookie/health 对齐，依次尝试
+    cookies_{user_id}.json → last_login_cookies.json → cookies_default.json。
+    此前只读第一段，登录子进程把 Cookie 写进 last_login_cookies.json 时，
+    导航栏显示正常而实时搜索报"登录态不可用"。
+
     为什么拆分：原函数单循环内含 5 个条件分支（空值跳过、测试 cookie、
     expires 解析、expires>0、identity 收集），认知复杂度 19。
     提取 _parse_cookie_expires 和 _build_pw_cookie_item 后，主循环只保留
     3 个早返回 continue，复杂度降至 10 以下。
     """
+    from xianyu_hunter.web.services.cookie_status import load_cookie_data_with_fallback
     from xianyu_hunter.web.services.cookie_store import get_cookie_store, is_test_cookie
+
     store = get_cookie_store()
     store.invalidate_cache(user_id)
-    json_data = store._read_json(user_id)
+    json_data, _ = load_cookie_data_with_fallback(store, user_id)
     if not json_data or not json_data.get("cookies"):
         return [], {}
 
@@ -1591,7 +1598,8 @@ async def live_links(
     使用高优先级浏览器锁，优先于 Worker 后台搜索。
     同步 DB 调用通过 run_in_executor 异步化，避免阻塞事件循环。
     """
-    # 多用户隔离：live 主用途为查询（返回搜索结果），用 None
+    # 多用户隔离：live 主用途为查询（返回搜索结果），任务查询仍允许 None 兜底；
+    # Cookie 检查/事件归属必须用真实会话 user_id，否则多用户下会误读 default 档案（T08591）
     user_id = getattr(request.state, "user_id", None)
     # 前置检查：404/400 是请求本身的问题，保留真实 HTTP 语义；
     # 依赖不可用（调度器/浏览器）改为 200 + 流内 error 事件，见 _live_unavailable_response
@@ -1626,7 +1634,7 @@ async def live_links(
     # SSE 事件流逻辑提取为模块级 async generator，避免内嵌闭包拉高 live_links 认知复杂度（S3776）
     return StreamingResponse(
         _live_event_stream(
-            container, background_tasks, task_id, keyword, user_id,
+            container, background_tasks, task_id, keyword, user_id or "default",
             min_price, max_price, max_publish_days, exclude_words,
             task_search_filters, search_sort_type, search_regions,
         ),

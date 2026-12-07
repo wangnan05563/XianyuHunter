@@ -17,9 +17,99 @@ from xianyu_hunter.web.routes.api_task_links import (
     _ensure_live_search_cookies,
     _get_browser_cookies_by_name,
     _inject_cookies_from_json,
+    _load_pw_cookies_from_json,
     _missing_live_search_cookie_names,
     _raise_live_cookie_errors,
 )
+
+
+def _login_cookie_list(values: dict[str, str] | None = None) -> list[dict]:
+    """构造一份可被 CookieStore 解析的真实登录 Cookie 列表"""
+    values = values or {
+        "cookie2": "a" * 32,
+        "sgcookie": "s" * 24,
+        "unb": "1234567890",
+        "_m_h5_tk": "b" * 32 + "_1700000000000",
+    }
+    return [
+        {
+            "name": name,
+            "value": value,
+            "domain": ".goofish.com",
+            "path": "/",
+            "expires": 4102444800,
+        }
+        for name, value in values.items()
+    ]
+
+
+class TestLoadPwCookiesFallback:
+    """T08591：实时搜索与右上角健康检查共用三段 Cookie 回退链"""
+
+    def test_falls_back_to_last_login_when_user_file_missing(self, tmp_path, monkeypatch):
+        """用户专属文件为空时，应读取 last_login_cookies.json，而不是直接判未登录"""
+        store = MagicMock()
+        store._read_json.return_value = None
+        (tmp_path / "last_login_cookies.json").write_text(
+            json.dumps(_login_cookie_list()), encoding="utf-8",
+        )
+        monkeypatch.setattr(
+            "xianyu_hunter.web.services.cookie_store.get_cookie_store", lambda: store,
+        )
+        monkeypatch.setattr(
+            "xianyu_hunter.web.services.cookie_status.get_data_dir", lambda: tmp_path,
+        )
+
+        pw_cookies, identity_values = _load_pw_cookies_from_json("user-a")
+
+        assert {c["name"] for c in pw_cookies} >= {"cookie2", "sgcookie", "unb"}
+        # _m_h5_tk 属于 MTOP 运行时令牌，按设计不注入浏览器
+        assert "_m_h5_tk" not in {c["name"] for c in pw_cookies}
+        assert identity_values["unb"] == "1234567890"
+
+    def test_user_file_wins_over_last_login(self, tmp_path, monkeypatch):
+        """用户专属文件存在时必须优先，避免被公共遗留文件覆盖"""
+        own = _login_cookie_list({
+            "cookie2": "b" * 32,
+            "sgcookie": "o" * 24,
+            "unb": "9876543210",
+        })
+        store = MagicMock()
+        store._read_json.side_effect = lambda user_id="default": (
+            {"cookies": own} if user_id == "user-a" else None
+        )
+        (tmp_path / "last_login_cookies.json").write_text(
+            json.dumps(_login_cookie_list()), encoding="utf-8",
+        )
+        monkeypatch.setattr(
+            "xianyu_hunter.web.services.cookie_store.get_cookie_store", lambda: store,
+        )
+        monkeypatch.setattr(
+            "xianyu_hunter.web.services.cookie_status.get_data_dir", lambda: tmp_path,
+        )
+
+        _, identity_values = _load_pw_cookies_from_json("user-a")
+
+        assert identity_values["unb"] == "9876543210"
+        assert identity_values["cookie2"] == "b" * 32
+
+    def test_falls_back_to_default_file(self, tmp_path, monkeypatch):
+        """单用户迁移场景：用户文件与 last_login 都没有时，仍可读 cookies_default.json"""
+        default = _login_cookie_list()
+        store = MagicMock()
+        store._read_json.side_effect = lambda user_id="default": (
+            {"cookies": default} if user_id == "default" else None
+        )
+        monkeypatch.setattr(
+            "xianyu_hunter.web.services.cookie_store.get_cookie_store", lambda: store,
+        )
+        monkeypatch.setattr(
+            "xianyu_hunter.web.services.cookie_status.get_data_dir", lambda: tmp_path,
+        )
+
+        _, identity_values = _load_pw_cookies_from_json("user-a")
+
+        assert identity_values["unb"] == "1234567890"
 
 
 def test_live_search_cookie_check_passes_with_required_identity_cookies() -> None:

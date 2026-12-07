@@ -149,6 +149,17 @@ def _load_cookie_data_for_health(store, user_id: str) -> tuple[dict | None, list
     return None, None
 
 
+def load_cookie_data_with_fallback(store, user_id: str) -> tuple[dict | None, list[dict] | None]:
+    """公开的 Cookie 三段回退读取入口（T08591）
+
+    实时搜索此前只读 cookies_{user_id}.json，不认 last_login_cookies.json /
+    cookies_default.json；而右上角 /cookie/health 有三段回退。同一份登录态在
+    两处得出结论不一致：导航栏正常，商品中心却报登录态不可用。
+    收敛到本函数后，所有需要"与导航栏一致"的调用方共用同一条读取链。
+    """
+    return _load_cookie_data_for_health(store, user_id)
+
+
 def _has_valid_m5tk_in_list(cookies_list: list[dict]) -> bool:
     """检查 cookie 列表中是否存在未过期的 _m_h5_tk（统一判定，避免规则漂移）"""
     from xianyu_hunter.modules.cookie_rotator import is_m5tk_expired
