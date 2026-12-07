@@ -1,6 +1,7 @@
 @echo off
-set "MGPy=C:\Users\hspcadmin\.workbuddy\binaries\python\versions\3.13.12"
-if exist "%MGPy%\python.exe" set "PATH=%MGPy%;%PATH%"
+REM Python 走系统环境变量 PYTHON_HOME（公共工具链只装一份，多工程共用），缺失时回退 PATH 中的 python
+set "MGPy=%PYTHON_HOME%"
+if exist "%MGPy%\python.exe" set "PATH=%MGPy%;%MGPy%\Scripts;%PATH%"
 cd /d "%~dp0.."
 
 echo ============================================

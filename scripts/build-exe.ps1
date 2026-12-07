@@ -997,7 +997,7 @@ os.environ.setdefault('HF_ENDPOINT', 'https://hf-mirror.com')
 from sentence_transformers import SentenceTransformer
 m = SentenceTransformer('BAAI/bge-small-zh-v1.5')
 m.save(r'$modelCacheDir')
-print('Model saved to $modelCacheDir')
+print('Model saved to', r'$modelCacheDir')
 "@
         if ($LASTEXITCODE -ne 0) {
             Write-Host "  [WARN] 模型预置失败（首次运行将联网下载）" -ForegroundColor Red

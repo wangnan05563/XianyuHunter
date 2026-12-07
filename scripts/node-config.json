@@ -6,7 +6,7 @@
     "min_version": [18, 0, 0],
     "search_paths": [
       "D:\\tools\\nodejs24\\node.exe",
-      "D:\\tools\\nodejs14\\node.exe",
+      "%NODE_HOME%\\node.exe",
       "%ProgramFiles%\\nodejs\\node.exe",
       "%LOCALAPPDATA%\\Programs\\nodejs\\node.exe"
     ],
