@@ -1,0 +1,57 @@
+{
+  "round": 3,
+  "date": "2026-12-07",
+  "scope": "第二轮仍未定位的 4 条 UI 地图用例",
+  "project": "XianyuHunter四期",
+  "projectId": "057c78db-fb75-41de-a2ad-2f35d184d771",
+  "result": {
+    "resolved": 3,
+    "invalidNode": 1,
+    "remainingTodo": 0,
+    "uiCasesDone": 338,
+    "uiCasesTotal": 338,
+    "verified": false
+  },
+  "items": [
+    {
+      "taskNo": "T08194",
+      "route": "/",
+      "label": "全局导航入口说明",
+      "nodeCode": "fn:dashboard:button:其余入口仍可从这里-侧栏或命令面板到达",
+      "verdict": "resolved",
+      "control": "快捷入口 Card 右上角「更多」Dropdown 触发器",
+      "source": "frontend/src/pages/Dashboard/index.tsx:426-436",
+      "evidence": "TipButton tip 文案与节点逐字对应；首轮未采集 tooltip 属性导致漏判"
+    },
+    {
+      "taskNo": "T08332",
+      "route": "/copilot",
+      "label": "编辑消息",
+      "nodeCode": "fn:copilot:button:把这条消息放回输入框-修改后再发送",
+      "verdict": "resolved",
+      "control": "失败消息气泡下方「发送失败 · 重新编辑」按钮",
+      "source": "frontend/src/pages/Chatbot/index.tsx:1645-1656",
+      "evidence": "仅 msg.status === 'failed' 渲染；tip 与节点逐字一致"
+    },
+    {
+      "taskNo": "T08398",
+      "route": "/config/buyer",
+      "label": "填写买家标签",
+      "nodeCode": "fn:config-buyer:button:填写label",
+      "verdict": "invalid_node",
+      "control": null,
+      "source": "frontend/src/pages/Config/SearchConfig.tsx:610",
+      "evidence": "买家策略页与 BuyerRuntimeConfig 均无标签字段；同 code 真实控件属于 T08392 的搜索标签输入，判定为 UI 地图跨路由复制"
+    },
+    {
+      "taskNo": "T08525",
+      "route": "/onboarding",
+      "label": "填写示例标签",
+      "nodeCode": "fn:onboarding:button:填写例如-iphone-15-pro",
+      "verdict": "resolved",
+      "control": "第 2 步「添加任务」的关键词 Input",
+      "source": "frontend/src/pages/Onboarding/index.tsx:134-147",
+      "evidence": "placeholder=\"例如：iPhone 15 Pro\" 与节点逐字对应；地图把「关键词」误命名为「标签」"
+    }
+  ]
+}
