@@ -254,13 +254,14 @@ def _approval_items(repo: Repository, user_id: str) -> list[dict[str, Any]]:
     return out
 
 
-def _execution_item(repo: Repository, user_id: str) -> dict[str, Any] | None:
+def _execution_item(repo: Repository, user_id: str, now: datetime | None = None) -> dict[str, Any] | None:
     """最近 7 天里最需要用户注意的一条执行记录。
 
     一条就够：收件箱是「现在要处理的事」，不是订单流水；同一时刻用户只需要知道
     当前卡住的单、最近失败或刚完成的演练。更早的历史仍在抢单记录页。
     """
-    since = _naive_utc_now() - timedelta(days=7)
+    now_naive = _as_utc(now).replace(tzinfo=None) if now else _naive_utc_now()
+    since = now_naive - timedelta(days=7)
     with repo.engine.connect() as conn:
         rows = conn.execute(
             select(OrderRow)
@@ -421,7 +422,7 @@ def build_inbox_items(repo: Repository, user_id: str, now: datetime | None = Non
             items.append(mapped)
 
     items.extend(_approval_items(repo, user_id))
-    execution = _execution_item(repo, user_id)
+    execution = _execution_item(repo, user_id, now_naive)
     if execution:
         items.append(execution)
     items.append(_weekly_item(repo, user_id, now_naive))

@@ -125,7 +125,8 @@ def test_action_matrix_and_task_disable(tmp_repo: Repository) -> None:
     assert account["actions"][0]["action"] == "self_heal"
 
     price, price_actions = _item_by_type(tmp_repo, "price")
-    assert set(price_actions) == {"view"}
+    assert set(price_actions) == {"adjust_alert", "view"}
+    assert price_actions["adjust_alert"]["enabled"] is True
 
     weekly, weekly_actions = _item_by_type(tmp_repo, "weekly")
     assert set(weekly_actions) == {"view"}
