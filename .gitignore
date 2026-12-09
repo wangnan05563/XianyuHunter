@@ -404,3 +404,6 @@ installer-lite.iss
 /.tmp-s3.txt
 /hotspots.json
 /tree-new.json
+# MTask 执行期临时产物（日志/回传草稿/验证脚本，任务闭环后即清理）
+/.mtask-*
+
