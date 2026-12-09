@@ -1,4 +1,5 @@
 import client from './client'
+import type { DiagStepStatus } from '../constants/diagnostics'
 
 // ===== FR-16 统一诊断与自愈类型（与后端 modules/diagnostics.py 输出对齐）=====
 
@@ -30,16 +31,10 @@ export type DiagProfiles = {
 }
 
 /** 自愈步骤执行状态（T08694）：属于诊断域，与订单/任务状态同词不同义 */
-export const DIAG_STEP_STATUS = {
-  PASSED: 'passed',
-  FAILED: 'failed',
-  SKIPPED: 'skipped',
-} as const
-
 export type DiagStep = {
   step: string
   label: string
-  status: (typeof DIAG_STEP_STATUS)[keyof typeof DIAG_STEP_STATUS]
+  status: DiagStepStatus
   detail: string
   duration_ms: number
 }

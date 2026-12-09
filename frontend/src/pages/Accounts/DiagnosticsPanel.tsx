@@ -13,7 +13,6 @@ import {
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import {
-  DIAG_STEP_STATUS,
   diagnosticsApi,
   type DiagHistoryRun,
   type DiagIssue,
@@ -21,6 +20,7 @@ import {
   type DiagRunResult,
   type DiagStep,
 } from '../../api/diagnostics'
+import { DIAG_STEP_STATUS } from '../../constants/diagnostics'
 
 const { Text } = Typography
 
