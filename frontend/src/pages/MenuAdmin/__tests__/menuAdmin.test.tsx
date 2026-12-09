@@ -186,6 +186,8 @@ describe('菜单管理页回归', () => {
     await act(async () => {
       await navPromise
     })
-    await waitFor(() => expect(router.state.location.pathname).toBe('/other'))
+    // T08696：全量并发时本机 jsdom 主线程常被阻塞数秒，默认 5s 的 waitFor 会先超时；
+    // 放宽到 15s，只影响等待上限，不改变断言内容。
+    await waitFor(() => expect(router.state.location.pathname).toBe('/other'), { timeout: 15000 })
   })
 })

@@ -96,11 +96,14 @@ describe('评估规则页首屏', () => {
 
   it('配置加载失败时展示错误说明与重试入口', async () => {
     useConfigStore.setState({ config: null, original: null, loading: false, error: '网络超时' })
-    vi.spyOn(configApi, 'get').mockRejectedValueOnce(new Error('网络超时'))
+    // T08696：Once 只挡一次，全量并发下二次 load 会落到真实请求（axios 'Network Error'），
+    // 断言随环境漂移；此用例要锁的是失败态展示，改为持续拒绝。
+    const spy = vi.spyOn(configApi, 'get').mockRejectedValue(new Error('网络超时'))
     render(<AntApp><EvalRules /></AntApp>)
     await waitFor(() => expect(screen.getByTestId('eval-config-error')).toBeInTheDocument())
     expect(screen.getByText(/网络超时/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /重\s*试/ })).toBeInTheDocument()
+    spy.mockRestore()
   })
 
   it('配置缺少评估段时提示不完整', async () => {
