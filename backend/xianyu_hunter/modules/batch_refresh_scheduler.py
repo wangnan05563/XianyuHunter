@@ -583,8 +583,9 @@ class BatchRefreshScheduler:
             return
 
         # 预检：注入后检查 cookie 有效性，提前发现问题避免批次内连续失败
+        # 用模块级 ItemCollectionService 引用（函数内重复 import 会绕过测试 monkeypatch，
+        # 导致单测跑真实服务并在 MagicMock 容器上挂死，见 T08697）
         try:
-            from xianyu_hunter.modules.collection_service import ItemCollectionService
             service = ItemCollectionService(self._container)
             await service.ensure_official_cookies()
             logger.info(f"[BatchRefresh#{task_id}] 批次前 Cookie 预检通过")

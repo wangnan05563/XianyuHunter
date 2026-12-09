@@ -56,6 +56,9 @@ def _make_container(
     container = MagicMock()
     container.repo = MagicMock()
     container.collector = MagicMock()
+    # FR-05 全局采集暂停：显式声明“无风险守卫”，避免 MagicMock 属性
+    # 被 bool() 判为真导致主循环在 await asyncio.sleep 上无限等待（T08697）
+    container.risk_guard = None
 
     container.repo.list_unsold_items.return_value = items or []
     # sync_item_display_from_detail 会调用 list_link_displays_by_keys，
@@ -90,6 +93,10 @@ def _mock_collection_service(monkeypatch):
     class FakeCollectionService:
         def __init__(self, container):
             self.container = container
+
+        async def ensure_official_cookies(self):
+            """批次前 Cookie 预检：单测内不触达真实 cookie store（T08697）"""
+            return None
 
         async def collect(self, item_id, **kwargs):
             detail_map = getattr(self.container, "_detail_map", {})

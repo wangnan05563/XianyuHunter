@@ -146,12 +146,20 @@ def _load_reference_backend(model_name: str):
 
 # 工件缺失则整体 skip（CI 无工件时保持绿灯）
 # 只要有 fp32 或 int8 任一 ONNX + tokenizer 即可运行可用用例
-pytestmark = pytest.mark.skipif(
-    (not os.path.isfile(_ONNX_PATH) and not os.path.isfile(_INT8_PATH))
-    or not os.path.isfile(_TOK_PATH),
-    reason="缺少 ONNX embedding 工件（backend/xianyu_hunter/resources/embedding/），"
-           "请先运行 scripts/export_embedding_onnx.py 与 scripts/quantize_embedding_onnx.py",
-)
+#
+# T08697：参考后端探测是「子进程冷导入 torch/transformers/sentence_transformers」，
+# 本机实测 222s（脚本内预算 300s）。全量回归的默认 --timeout=180 会先把 fixture 掐断，
+# 表现为「全量跑不完」的第二个挂点；这里给本文件单独放宽到 400s（仍高于脚本预算，
+# 探测超时仍会明确 skip 并记录原因，不会静默通过）。
+pytestmark = [
+    pytest.mark.skipif(
+        (not os.path.isfile(_ONNX_PATH) and not os.path.isfile(_INT8_PATH))
+        or not os.path.isfile(_TOK_PATH),
+        reason="缺少 ONNX embedding 工件（backend/xianyu_hunter/resources/embedding/），"
+               "请先运行 scripts/export_embedding_onnx.py 与 scripts/quantize_embedding_onnx.py",
+    ),
+    pytest.mark.timeout(400),
+]
 
 
 @pytest.fixture(scope="module")
