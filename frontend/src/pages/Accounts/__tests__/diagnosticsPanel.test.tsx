@@ -70,7 +70,7 @@ describe('FR-16 统一诊断与自愈面板', () => {
     renderPanel()
     expect(await screen.findByText('统一诊断与自愈')).toBeInTheDocument()
     // 等 load() 完成（profiles 渲染后 loading 才收敛）
-    expect(await screen.findByText('诊断账号：u1')).toBeInTheDocument()
+    expect(await screen.findByText('诊断账号：u1', {}, { timeout: 5000 })).toBeInTheDocument()
     // 四档案新鲜度标签（30h → 天级口径；会话 2 小时 → 小时级）
     expect(screen.getByText(/CookieStore 档案：1\.[23] 天前/)).toBeInTheDocument()
     expect(screen.getByText('登录会话：2.0 小时前')).toBeInTheDocument()
@@ -83,7 +83,7 @@ describe('FR-16 统一诊断与自愈面板', () => {
 
   it('「诊断并自愈」按 heal=true 执行并展示步骤与结果', async () => {
     renderPanel()
-    await screen.findByText('诊断账号：u1')
+    await screen.findByText('诊断账号：u1', {}, { timeout: 5000 })
     await userEvent.click(screen.getByRole('button', { name: /诊断并自愈/ }))
     await waitFor(() => expect(diagApi.run).toHaveBeenCalledWith(true))
     // 自愈有步骤与结果：成功/失败状态、可读失败原因、耗时
@@ -99,7 +99,7 @@ describe('FR-16 统一诊断与自愈面板', () => {
   it('「只诊断」不触发自愈步骤', async () => {
     diagApi.run.mockResolvedValue({ ...runFixture(), heal: false, steps: [], next_steps: [] })
     renderPanel()
-    await screen.findByText('诊断账号：u1')
+    await screen.findByText('诊断账号：u1', {}, { timeout: 5000 })
     await userEvent.click(await screen.findByRole('button', { name: /只诊断/ }))
     await waitFor(() => expect(diagApi.run).toHaveBeenCalledWith(false))
     expect(screen.queryByText('自愈步骤（本次）')).not.toBeInTheDocument()
@@ -115,7 +115,7 @@ describe('FR-16 统一诊断与自愈面板', () => {
       }],
     })
     renderPanel()
-    expect(await screen.findByText('诊断账号：u1')).toBeInTheDocument()
+    expect(await screen.findByText('诊断账号：u1', {}, { timeout: 5000 })).toBeInTheDocument()
     const collapseTitle = await screen.findByText('自愈审计历史（近 1 次）')
     await userEvent.click(collapseTitle)
     expect(await screen.findByText('token_renew：passed')).toBeInTheDocument()

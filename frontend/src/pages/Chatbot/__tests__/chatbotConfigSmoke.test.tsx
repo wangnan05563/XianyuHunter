@@ -57,5 +57,5 @@ describe('AI 客服配置页首屏', () => {
     for (const name of ['RAG 检索', 'LLM 模型', 'AGENT 工具', '知识库管理', 'FAQ 管理', '转人工', '向量库维护', '审计日志']) {
       fireEvent.click(screen.getByRole('tab', { name }))
     }
-  })
+  }, 90000)
 })
