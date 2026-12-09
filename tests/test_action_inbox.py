@@ -266,3 +266,27 @@ def test_execute_adjust_alert_appends_flag(tmp_repo: Repository) -> None:
     assert res["outcome"] == "navigate"
     assert res["closes_item"] is False
     assert res["deep_link"] == "/items?task=t1&focus=item-1&days=30&alert=1"
+
+
+def test_rejected_approval_keeps_card_for_retry(tmp_repo: Repository) -> None:
+    """T08700：批准被服务端检查拒绝后卡片必须保留并提示可重试（失败不丢通知）
+
+    真实链路：/inbox 批准执行 → batch_decide 检查未通过 → opportunity_actions 落
+    action=approve/status=rejected。若投影只认 applied，失败回执刚弹完卡片就消失，
+    用户没有入口复核或重试。
+    """
+    _seed_item(tmp_repo)
+    with tmp_repo.engine.begin() as conn:
+        conn.execute(insert(OpportunityActionRow).values(
+            id="action-rejected",
+            batch_id="batch-1",
+            user_id="default",
+            item_id="item-1",
+            action="approve",
+            status="rejected",
+            created_at=_NOW.replace(tzinfo=None),
+        ))
+    items = build_inbox_items(tmp_repo, "default", now=_NOW)
+    approval = next(item for item in items if item["type"] == "approval")
+    assert approval["item_key"] == "approval:item-1"
+    assert "上次批准未通过" in approval["body"]

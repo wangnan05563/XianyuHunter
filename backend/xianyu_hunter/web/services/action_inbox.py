@@ -201,10 +201,13 @@ def _approval_items(repo: Repository, user_id: str) -> list[dict[str, Any]]:
     for row in rows:
         latest.setdefault(row.item_id, row)
 
+    # T08700 实测：服务端检查未通过时 batch_decide 会把本次 approve 落成 rejected，
+    # 若只认 applied，卡片会在失败回执后立刻从收件箱消失（违反「失败不丢通知」）。
+    # rejected 只可能来自检查失败（用户放弃审批写的是 ignore），保留卡片供修复后重试。
     approved_ids = [
         item_id
         for item_id, row in latest.items()
-        if row.action == "approve" and row.status == "applied"
+        if row.action == "approve" and row.status in ("applied", "rejected")
     ]
     if not approved_ids:
         return []
@@ -237,12 +240,17 @@ def _approval_items(repo: Repository, user_id: str) -> list[dict[str, Any]]:
             continue
         action = latest[item_id]
         price = float(item.price or 0.0)
+        rejected = action.status == "rejected"
         out.append({
             "item_key": f"approval:{item_id}",
             "type": "approval",
             "priority": "attention",
             "title": f"{item.title or item_id} 等待批准执行",
-            "body": f"当前价格 ¥{price:,.2f}；执行前会再次复核登录态、价格与卖家。",
+            "body": (
+                f"上次批准未通过服务端检查，详见审计记录；复核后可重试。当前价格 ¥{price:,.2f}。"
+                if rejected else
+                f"当前价格 ¥{price:,.2f}；执行前会再次复核登录态、价格与卖家。"
+            ),
             "source": "opportunity_actions",
             "source_label": "机会审批",
             "ref_type": "opportunity",
