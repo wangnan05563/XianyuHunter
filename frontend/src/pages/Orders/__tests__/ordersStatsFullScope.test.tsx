@@ -75,7 +75,8 @@ describe('抢单记录状态卡', () => {
       </MemoryRouter>,
     )
 
-    await waitFor(() => expect(screen.getAllByText('已成功').length).toBeGreaterThan(0))
+    // 等「值」到位再断言：只等标签出现会在重负载下抢跑（stats 响应还没落到卡片）
+    await waitFor(() => expect(statText('已成功')).toContain('7'), { timeout: 15000 })
     expect(statText('已成功')).toContain('7')
     expect(statText('已失败')).toContain('1')
     expect(statText('人工接管')).toContain('2')
@@ -98,7 +99,7 @@ describe('抢单记录状态卡', () => {
       </MemoryRouter>,
     )
 
-    await waitFor(() => expect(screen.getAllByText('待处理').length).toBeGreaterThan(0))
+    await waitFor(() => expect(statText('待处理')).toContain('3'), { timeout: 15000 })
     expect(statText('待处理')).toContain('3')
   })
 

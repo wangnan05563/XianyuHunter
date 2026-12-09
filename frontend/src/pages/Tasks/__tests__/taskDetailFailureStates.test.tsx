@@ -137,10 +137,16 @@ describe('任务详情页失败态（T02700）', () => {
 
   it('刷新失败时保留上一次数据但标签转为未知，不给「一切正常」的假象', async () => {
     renderPage()
-    await waitFor(() => expect(screen.getByRole('tab', { name: /运行历史 \(1\)/ })).toBeInTheDocument())
+    await waitFor(
+      () => expect(screen.getByRole('tab', { name: /运行历史 \(1\)/ })).toBeInTheDocument(),
+      { timeout: 15000 },
+    )
     apiMocks.runs.mockRejectedValue(ERR)
     fireEvent.click(screen.getByText('刷新'))
-    await waitFor(() => expect(screen.getByRole('tab', { name: /运行历史 \(数量未知\)/ })).toBeInTheDocument())
+    await waitFor(
+      () => expect(screen.getByRole('tab', { name: /运行历史 \(数量未知\)/ })).toBeInTheDocument(),
+      { timeout: 15000 },
+    )
     // 数据留着，但标签与区块都声明了这次没取到
     expect(screen.getByRole('tab', { name: /评估记录 \(1\)/ })).toBeInTheDocument()
   })
