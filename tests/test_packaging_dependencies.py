@@ -6,6 +6,8 @@ import sys
 import tomllib
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 SPEC = ROOT / "xianyu-hunter.spec"
 
@@ -125,6 +127,10 @@ print("PROBE_OK", chromadb.__version__, onnxruntime.__version__, len(app.routes)
 """
 
 
+# 冷导入 chromadb + onnxruntime + web.app 在本机实测 ~45s，并发跑前端全量时会被拖到
+# 3 分钟以上；默认 --timeout=180 先于子进程自身 timeout=300 触发，pytest-timeout 的
+# thread 方式在 Windows 上只能 dump 后退出，整条全量回归就此中断。给这一条单独放大预算。
+@pytest.mark.timeout(600)
 def test_excluded_modules_are_not_needed_at_runtime() -> None:
     """冻结语义探针：把排除项设为不可导入，后端主链路仍必须起得来。
 
