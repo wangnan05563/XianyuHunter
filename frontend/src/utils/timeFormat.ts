@@ -123,6 +123,16 @@ export function formatDuration(
   return s > 0 ? `${s} 秒` : '不足 1 秒'
 }
 
+/**
+ * 毫秒级耗时（T08695）：任务执行阶段的单步耗时需要保留亚秒精度，
+ * 与按秒展示的 formatDuration 分开；空值/非法值给「—」，避免页面里再写副本。
+ */
+export function formatMilliDuration(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return '—'
+  if (ms < 1000) return `${ms}ms`
+  return `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)}s`
+}
+
 // 紧凑单位同样「最多两级」：不带秒时省略零头，与中文分支保持同一个取舍
 function compactParts(h: number, m: number, s: number, withSeconds: boolean): string {
   if (h > 0) {

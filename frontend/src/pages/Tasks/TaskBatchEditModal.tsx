@@ -3,6 +3,7 @@ import { Alert, Button, Collapse, Empty, Form, Input, InputNumber, Modal, Select
 import { ArrowLeftOutlined, CheckOutlined, EyeOutlined } from '@ant-design/icons'
 import { taskApi } from '../../api'
 import type { BatchEditPreview, BatchFieldChange, TaskBatchUpdate } from '../../api/task'
+import { TASK_MODE, TASK_MODE_LABELS } from '../../constants/taskStatus'
 
 interface Props {
   taskIds: string[]
@@ -144,10 +145,10 @@ export default function TaskBatchEditModal({ taskIds, onApplied, onCancel }: Pro
                   <Form.Item label="关键词" name="keyword"><Input placeholder="留空则不修改" /></Form.Item>
                   <Form.Item label="任务模式" name="mode">
                     <Select allowClear placeholder="留空则不修改" options={[
-                      { value: 'notify', label: '仅通知' },
-                      { value: 'confirm', label: '通知确认' },
-                      { value: 'semi_auto', label: '半自动' },
-                      { value: 'auto', label: '全自动' },
+                      { value: TASK_MODE.NOTIFY, label: TASK_MODE_LABELS[TASK_MODE.NOTIFY] },
+                      { value: TASK_MODE.CONFIRM, label: TASK_MODE_LABELS[TASK_MODE.CONFIRM] },
+                      { value: TASK_MODE.SEMI_AUTO, label: TASK_MODE_LABELS[TASK_MODE.SEMI_AUTO] },
+                      { value: TASK_MODE.AUTO, label: TASK_MODE_LABELS[TASK_MODE.AUTO] },
                     ]} />
                   </Form.Item>
                   <Space size="large" wrap>

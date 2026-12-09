@@ -59,6 +59,16 @@ export const PROPOSAL_COPY = {
 
 export type ProposalCopyKey = keyof typeof PROPOSAL_COPY
 
+/** 提案状态字面值（T08694）：筛选、标签、详情分支统一引用，避免裸写导致静默漂移 */
+export const PROPOSAL_STATUS = {
+  PENDING: 'pending',
+  EXPIRED: 'expired',
+  EXECUTED: 'executed',
+  CONFIRMED: 'confirmed',
+  FAILED: 'failed',
+  REJECTED: 'rejected',
+} as const
+
 export const PROPOSAL_STATUS_LABEL: Record<string, string> = {
   pending: '待确认',
   expired: '已过期',

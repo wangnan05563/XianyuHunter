@@ -291,8 +291,9 @@ describe('缩写档位只有一份表（T02905）', () => {
 
   /** 每个位点期望的档位与次数（逐个调用点核对，不用「文件里出现过一次就算过」） */
   const EXPECTED: Record<string, Record<string, number>> = {
-    // 图数据与 tooltip coord 必须同形，否则 markPoint 落不到点上
-    'components/PriceTrendChart.tsx': { 'month-day-time': 2 },
+    // T08695：轴标签与 markPoint coord 共用 labels（同一处格式化），落点仍同形；
+    // tooltip 用整时间戳 formatDateTime，不计入缩写档位
+    'components/PriceTrendChart.tsx': { 'month-day-time': 1 },
     'pages/Tasks/TaskDetail.tsx': { 'month-day-time': 1, time: 1 },
     'pages/Timeline/components/TimelineList.tsx': { 'month-day-time': 1 },
     'pages/Timeline/utils.ts': { 'month-day-time': 1 },
@@ -418,8 +419,8 @@ describe('dayjs 的字面量格式串不许出现在展示位（T02911）', () =
       tokens: { 'YYYY-MM-DDTHH:mm:ss': 2 },
     },
     'pages/Config/NotifierChannels/index.tsx': {
-      why: '免打扰时段的配置值，落库给后端读',
-      tokens: { 'HH:mm': 2 },
+      why: '免打扰时段（开始/结束）与每日摘要时间的配置值，落库给后端读（T08695 补齐 digest_time）',
+      tokens: { 'HH:mm': 3 },
     },
   }
 

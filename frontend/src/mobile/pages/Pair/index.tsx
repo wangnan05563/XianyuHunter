@@ -11,6 +11,15 @@ import { useSearchParams, useNavigate } from 'react-router-dom'
 import { Alert, Button, Card, Input, Space, Typography } from 'antd'
 import { pairingApi } from '@/api/pairing'
 
+/** 配对请求的本地展示状态（T08694）：与任务/订单状态无关，集中定义避免裸写漂移 */
+const PAIR_STATUS = {
+  IDLE: 'idle',
+  SUBMITTING: 'submitting',
+  DONE: 'done',
+  ERROR: 'error',
+} as const
+type PairStatus = (typeof PAIR_STATUS)[keyof typeof PAIR_STATUS]
+
 function deviceNameHint(): string {
   const ua = navigator.userAgent
   const brand = /iPhone|iPad|iPod/i.test(ua) ? 'iPhone'
@@ -24,14 +33,14 @@ export default function MobilePair() {
   const navigate = useNavigate()
   const codeFromUrl = params.get('code') || ''
   const [code, setCode] = useState(codeFromUrl)
-  const [status, setStatus] = useState<'idle' | 'submitting' | 'done' | 'error'>('idle')
+  const [status, setStatus] = useState<PairStatus>(PAIR_STATUS.IDLE)
   const [error, setError] = useState('')
   const autoTried = useRef(false)
 
   const submit = useCallback(async (rawCode: string) => {
     const c = rawCode.trim().toUpperCase()
     if (!c) return
-    setStatus('submitting')
+    setStatus(PAIR_STATUS.SUBMITTING)
     setError('')
     try {
       // 同源部署：走相对路径；扫码打开的 URL host 即设备可达的后端地址
@@ -40,10 +49,10 @@ export default function MobilePair() {
       })
       if (!res?.token) throw new Error(res ? '服务端未返回令牌' : '配对请求失败')
       localStorage.setItem('xh_token', res.token)
-      setStatus('done')
+      setStatus(PAIR_STATUS.DONE)
       setTimeout(() => navigate('/m/', { replace: true }), 800)
     } catch (e) {
-      setStatus('error')
+      setStatus(PAIR_STATUS.ERROR)
       const detail = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail
       setError(detail || String((e as Error)?.message || e))
     }
@@ -73,15 +82,15 @@ export default function MobilePair() {
             data-testid="m-pair-code"
             autoComplete="off"
           />
-          <Button type="primary" size="large" block loading={status === 'submitting'}
+          <Button type="primary" size="large" block loading={status === PAIR_STATUS.SUBMITTING}
             disabled={!code.trim()} data-testid="m-pair-submit"
             onClick={() => void submit(code)}>
             配对连接
           </Button>
-          {status === 'done' && (
+          {status === PAIR_STATUS.DONE && (
             <Alert type="success" showIcon message="配对成功，正在进入仪表盘…" />
           )}
-          {status === 'error' && (
+          {status === PAIR_STATUS.ERROR && (
             <Alert type="error" showIcon message="配对失败" description={error} />
           )}
         </Space>
@@ -89,3 +98,4 @@ export default function MobilePair() {
     </div>
   )
 }
+

@@ -16,11 +16,13 @@ import {
   type Proposal,
   type ProposalDiffItem,
 } from '@/api/proposals'
+import { formatDateTime as formatDateTimeValue } from '@/utils/timeFormat'
 import {
   pc,
   PROPOSAL_ERROR_FALLBACK,
   PROPOSAL_KIND_LABEL,
   PROPOSAL_OP_LABEL,
+  PROPOSAL_STATUS,
   PROPOSAL_STATUS_LABEL,
 } from './copy'
 
@@ -50,7 +52,7 @@ function utcDate(value: string | null): Date | null {
 function formatDateTime(value: string | null): string {
   const date = utcDate(value)
   if (!date) return '—'
-  return date.toLocaleString('zh-CN', { hour12: false })
+  return formatDateTimeValue(date)
 }
 
 function statusLabel(status: string): string {
@@ -226,7 +228,7 @@ export default function ProposalsPage() {
 
   // 只在待确认详情上跑倒计时；过期后禁用执行/拒绝，避免把服务端 410 当成功前置
   useEffect(() => {
-    if (!detail || detail.status !== 'pending') return undefined
+    if (!detail || detail.status !== PROPOSAL_STATUS.PENDING) return undefined
     setNow(Date.now())
     const timer = globalThis.setInterval(() => setNow(Date.now()), 1000)
     return () => globalThis.clearInterval(timer)
@@ -239,9 +241,9 @@ export default function ProposalsPage() {
     return Math.max(0, Math.floor((expires.getTime() - now) / 1000))
   }, [detail, now])
 
-  const effectiveExpired = detail?.status === 'expired'
-    || (detail?.status === 'pending' && secondsLeft !== null && secondsLeft <= 0)
-  const canAct = detail?.status === 'pending' && !effectiveExpired
+  const effectiveExpired = detail?.status === PROPOSAL_STATUS.EXPIRED
+    || (detail?.status === PROPOSAL_STATUS.PENDING && secondsLeft !== null && secondsLeft <= 0)
+  const canAct = detail?.status === PROPOSAL_STATUS.PENDING && !effectiveExpired
 
   const openDetail = async (id: string) => {
     setDetailOpen(true)
@@ -326,9 +328,9 @@ export default function ProposalsPage() {
     {
       title: pc('statusLabel'), dataIndex: 'status', key: 'status', width: 110,
       render: (value, record) => {
-        const expired = record.status === 'pending' && record.expires_at
+        const expired = record.status === PROPOSAL_STATUS.PENDING && record.expires_at
           && (utcDate(record.expires_at)?.getTime() ?? Infinity) <= Date.now()
-        const shown = expired ? 'expired' : String(value || '')
+        const shown = expired ? PROPOSAL_STATUS.EXPIRED : String(value || '')
         return (
           <Tag color={STATUS_COLOR[shown] || 'default'} data-testid={`proposal-status-${shown}`}>
             {statusLabel(shown)}
@@ -360,8 +362,8 @@ export default function ProposalsPage() {
     {
       key: 'status', label: pc('statusLabel'),
       children: (
-        <Tag color={STATUS_COLOR[effectiveExpired ? 'expired' : detail.status] || 'default'}>
-          {statusLabel(effectiveExpired ? 'expired' : detail.status)}
+        <Tag color={STATUS_COLOR[effectiveExpired ? PROPOSAL_STATUS.EXPIRED : detail.status] || 'default'}>
+          {statusLabel(effectiveExpired ? PROPOSAL_STATUS.EXPIRED : detail.status)}
         </Tag>
       ),
     },
@@ -389,11 +391,11 @@ export default function ProposalsPage() {
               onChange={(value) => setStatusFilter(value)}
               options={[
                 { value: '', label: pc('all') },
-                { value: 'pending', label: statusLabel('pending') },
-                { value: 'expired', label: statusLabel('expired') },
-                { value: 'executed', label: statusLabel('executed') },
-                { value: 'rejected', label: statusLabel('rejected') },
-                { value: 'failed', label: statusLabel('failed') },
+                { value: PROPOSAL_STATUS.PENDING, label: statusLabel(PROPOSAL_STATUS.PENDING) },
+                { value: PROPOSAL_STATUS.EXPIRED, label: statusLabel(PROPOSAL_STATUS.EXPIRED) },
+                { value: PROPOSAL_STATUS.EXECUTED, label: statusLabel(PROPOSAL_STATUS.EXECUTED) },
+                { value: PROPOSAL_STATUS.REJECTED, label: statusLabel(PROPOSAL_STATUS.REJECTED) },
+                { value: PROPOSAL_STATUS.FAILED, label: statusLabel(PROPOSAL_STATUS.FAILED) },
               ]}
             />
             <Button icon={<ReloadOutlined />} loading={listLoading} onClick={() => void loadList()}>
@@ -448,13 +450,13 @@ export default function ProposalsPage() {
             <Typography.Title level={5} style={{ margin: 0 }}>{detail.title}</Typography.Title>
             <Descriptions size="small" column={2} items={detailRows} />
 
-            {detail.status === 'pending' && effectiveExpired && (
+            {detail.status === PROPOSAL_STATUS.PENDING && effectiveExpired && (
               <Alert type="warning" showIcon message={pc('expiredHint')} />
             )}
-            {detail.status === 'expired' && (
+            {detail.status === PROPOSAL_STATUS.EXPIRED && (
               <Alert type="warning" showIcon message={pc('expiredHint')} />
             )}
-            {detail.status === 'failed' && detail.error_message && (
+            {detail.status === PROPOSAL_STATUS.FAILED && detail.error_message && (
               <Alert
                 type="error"
                 showIcon
@@ -462,11 +464,11 @@ export default function ProposalsPage() {
                 description={detail.error_message}
               />
             )}
-            {detail.status === 'rejected' && (
-              <Alert type="info" showIcon message={statusLabel('rejected')} />
+            {detail.status === PROPOSAL_STATUS.REJECTED && (
+              <Alert type="info" showIcon message={statusLabel(PROPOSAL_STATUS.REJECTED)} />
             )}
-            {detail.status === 'confirmed' && (
-              <Alert type="info" showIcon message={statusLabel('confirmed')} />
+            {detail.status === PROPOSAL_STATUS.CONFIRMED && (
+              <Alert type="info" showIcon message={statusLabel(PROPOSAL_STATUS.CONFIRMED)} />
             )}
 
             <div>
@@ -491,14 +493,14 @@ export default function ProposalsPage() {
               <UndoBlock undo={detail.undo} />
             </div>
 
-            {(detail.status === 'executed' || detail.status === 'failed') && (
+            {(detail.status === PROPOSAL_STATUS.EXECUTED || detail.status === PROPOSAL_STATUS.FAILED) && (
               <div>
                 <Typography.Title level={5}>{pc('result')}</Typography.Title>
                 <JsonBlock value={detail.result || {}} />
               </div>
             )}
 
-            {detail.status === 'pending' && (
+            {detail.status === PROPOSAL_STATUS.PENDING && (
               <>
                 <div>
                   <Typography.Title level={5}>{pc('tokenLabel')}</Typography.Title>
@@ -553,3 +555,4 @@ export default function ProposalsPage() {
     </div>
   )
 }
+

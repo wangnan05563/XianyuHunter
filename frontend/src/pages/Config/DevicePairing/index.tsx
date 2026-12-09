@@ -10,7 +10,7 @@ import {
 } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { pairingApi, type PairedDevice, type PairingCodeResult } from '@/api/pairing'
-import dayjs from 'dayjs'
+import { formatShortDateTime } from '@/utils/timeFormat'
 
 export default function DevicePairing() {
   const [pairing, setPairing] = useState<PairingCodeResult | null>(null)
@@ -120,8 +120,8 @@ export default function DevicePairing() {
           columns={[
             { title: '设备', dataIndex: 'device_name' },
             { title: '平台', dataIndex: 'platform', width: 110, render: (p: string) => <Tag>{p || '—'}</Tag> },
-            { title: '配对时间', dataIndex: 'issued_at', width: 170, render: (v: string | null) => (v ? dayjs(v).format('YYYY-MM-DD HH:mm') : '—') },
-            { title: '最近活跃', dataIndex: 'last_seen_at', width: 170, render: (v: string | null) => (v ? dayjs(v).format('MM-DD HH:mm') : '—') },
+            { title: '配对时间', dataIndex: 'issued_at', width: 170, render: (v: string | null) => formatShortDateTime(v, 'date-time') },
+            { title: '最近活跃', dataIndex: 'last_seen_at', width: 170, render: (v: string | null) => formatShortDateTime(v, 'month-day-time') },
             {
               title: '状态', dataIndex: 'active', width: 90,
               render: (a: boolean) => (a ? <Tag color="green">活跃</Tag> : <Tag>已撤销</Tag>),

@@ -218,7 +218,16 @@ export interface TaskOption {
 }
 
 export type TaskExecutionStageKey = 'collect' | 'dedup' | 'evaluate' | 'decide' | 'execute' | 'review'
-export type TaskExecutionStageStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped'
+/** 任务执行阶段状态（T08694：展示位引用常量，不再裸写字面值） */
+export const TASK_EXECUTION_STAGE_STATUS = {
+  PENDING: 'pending',
+  RUNNING: 'running',
+  DONE: 'done',
+  FAILED: 'failed',
+  SKIPPED: 'skipped',
+} as const
+export type TaskExecutionStageStatus =
+  (typeof TASK_EXECUTION_STAGE_STATUS)[keyof typeof TASK_EXECUTION_STAGE_STATUS]
 export type TaskExecutionStatus = 'running' | 'paused' | 'completed' | 'error'
 
 export interface TaskExecutionStage {

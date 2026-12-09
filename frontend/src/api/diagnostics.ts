@@ -29,10 +29,17 @@ export type DiagProfiles = {
   layers: { name?: string; valid?: boolean; error?: string }[] | null
 }
 
+/** 自愈步骤执行状态（T08694）：属于诊断域，与订单/任务状态同词不同义 */
+export const DIAG_STEP_STATUS = {
+  PASSED: 'passed',
+  FAILED: 'failed',
+  SKIPPED: 'skipped',
+} as const
+
 export type DiagStep = {
   step: string
   label: string
-  status: 'passed' | 'failed' | 'skipped'
+  status: (typeof DIAG_STEP_STATUS)[keyof typeof DIAG_STEP_STATUS]
   detail: string
   duration_ms: number
 }

@@ -9,6 +9,7 @@ import {
 import { DsButton, DsChart, DsEmptyState, DsStatus } from '../../design-system'
 import RehearsalPanel from '../../components/rehearsal/RehearsalPanel'
 import DecisionExplainPanel from './DecisionExplainPanel'
+import { formatShortDateTime } from '../../utils/timeFormat'
 
 const STATUS_TONE: Record<OpportunityStatus, 'neutral' | 'success' | 'warning' | 'danger' | 'info'> = {
   pending: 'warning',
@@ -43,9 +44,7 @@ function pct(value: number | null | undefined): string {
 
 function time(value: string | null | undefined): string {
   if (!value) return '—'
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return parsed.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+  return formatShortDateTime(value, 'month-day-time')
 }
 
 function DimensionBlock({ dimension }: { readonly dimension: OpportunityDimension }) {

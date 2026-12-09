@@ -13,6 +13,7 @@ import {
 } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import {
+  DIAG_STEP_STATUS,
   diagnosticsApi,
   type DiagHistoryRun,
   type DiagIssue,
@@ -216,7 +217,7 @@ export default function DiagnosticsPanel() {
                     <Tag color={h.heal ? 'blue' : 'default'}>{h.heal ? '自愈' : '只读'}</Tag>
                     <Text>{h.summary?.issue_count ?? 0} 项问题</Text>
                     {(h.steps ?? []).map((s) => (
-                      <Tag key={s.step} color={s.status === 'passed' ? 'success' : s.status === 'failed' ? 'error' : 'default'}>
+                      <Tag key={s.step} color={s.status === DIAG_STEP_STATUS.PASSED ? 'success' : s.status === DIAG_STEP_STATUS.FAILED ? 'error' : 'default'}>
                         {s.step}：{s.status}
                       </Tag>
                     ))}

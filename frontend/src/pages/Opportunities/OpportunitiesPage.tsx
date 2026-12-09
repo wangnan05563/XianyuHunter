@@ -15,6 +15,7 @@ import {
 import { taskApi } from '../../api/task'
 import type { TaskOption } from '../../api/types'
 import { DsButton, DsCard, DsEmptyState, DsStatus, DsTable } from '../../design-system'
+import { formatShortDateTime } from '../../utils/timeFormat'
 import OpportunityDetailDrawer from './OpportunityDetailDrawer'
 import './OpportunitiesPage.css'
 
@@ -578,7 +579,7 @@ export default function OpportunitiesPage() {
                 </dl>
                 <p className="opp-reason">{item.status_reason}</p>
                 <footer className="opp-card__footer">
-                  <span>首见 {item.first_seen ? new Date(item.first_seen).toLocaleDateString('zh-CN') : '—'}</span>
+                  <span>首见 {item.first_seen ? formatShortDateTime(item.first_seen, 'date') : '—'}</span>
                   <OpportunityActions
                     item={item}
                     onChange={handleStatusChange}
