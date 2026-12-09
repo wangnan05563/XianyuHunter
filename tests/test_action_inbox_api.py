@@ -69,7 +69,8 @@ def _seed(repo: Repository) -> None:
         conn.execute(insert(OrderRow).values(
             id="order-1", item_id="item-1", order_no="NO-1", price=5200.0,
             status="dry_run", type="dry_run", user_id="default",
-            created_at=_NOW.replace(tzinfo=None),
+            # 执行卡只投影最近 7 天的订单，接口不接收 now，种子必须跟随真实当前时间
+            created_at=datetime.now(timezone.utc).replace(tzinfo=None),
         ))
     repo.add_notification(
         level="warn", category="price", title="ThinkPad X1 降价了",

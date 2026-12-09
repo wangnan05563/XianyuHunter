@@ -72,7 +72,7 @@ def test_inbox_actions_contract_and_view_audit(client: TestClient, tmp_repo: Rep
     assert {a["action"] for a in approval["actions"]} >= {"approve", "dry_run", "view"}
 
     price = next(item for item in body["items"] if item["type"] == "price")
-    assert {a["action"] for a in price["actions"]} == {"view"}
+    assert {a["action"] for a in price["actions"]} == {"adjust_alert", "view"}
 
     r_view = client.post(
         f"/api/v3/inbox/{price['id']}/act",
