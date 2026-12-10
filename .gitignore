@@ -411,4 +411,5 @@ installer-lite.iss
 # ---------- 复验证据（2026-12-10）----------
 # 隔离实例目录含真实库副本，禁止入库；复验截图/JSON 保留在本机 deliverables 下。
 /.tmp-verify/
+/.tmp-b*/
 /deliverables/
