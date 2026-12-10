@@ -6,7 +6,7 @@
 import json
 from pathlib import Path
 
-RESULTS = Path(r"d:\code\otherProjects\XianyuHunter\perf\2026-10-31-full-api\results")
+RESULTS = Path(r"d:\code\XianyuHunter\perf\2026-10-31-full-api\results")
 RERUN = json.loads((RESULTS / "rerun_agg_phases.json").read_text(encoding="utf-8"))
 
 IN_LANE = {

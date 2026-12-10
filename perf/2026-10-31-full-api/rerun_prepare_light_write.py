@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 
 PERF = Path(r"D:\tmp\xh-perf")
-SRC = Path(r"d:\code\otherProjects\XianyuHunter\perf\2026-10-31-full-api\jmeter-config-v2.yml")
+SRC = Path(r"d:\code\XianyuHunter\perf\2026-10-31-full-api\jmeter-config-v2.yml")
 
 KEEP = [
     "baseline_light",       # 单发基线：单接口成本（A2/A2′/C5/D4）

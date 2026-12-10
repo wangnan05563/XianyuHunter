@@ -15,7 +15,7 @@ from pathlib import Path
 import yaml
 
 PERF = Path(r"D:\tmp\xh-perf")
-REPO = Path(r"d:\code\otherProjects\XianyuHunter\perf\2026-10-31-full-api")
+REPO = Path(r"d:\code\XianyuHunter\perf\2026-10-31-full-api")
 SRC = REPO / "jmeter-config-v2.yml"
 SSE_SAMPLER = "GET /api/tasks/t0134ee45/links/live"
 DURATION = int(sys.argv[1]) if len(sys.argv) > 1 else 1800

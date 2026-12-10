@@ -9,7 +9,7 @@ import shutil
 from pathlib import Path
 
 SRC = Path(r"D:\tmp\xh-perf\output")
-DST = Path(r"d:\code\otherProjects\XianyuHunter\perf\2026-10-31-full-api\results")
+DST = Path(r"d:\code\XianyuHunter\perf\2026-10-31-full-api\results")
 
 PHASES = ["baseline_heavy", "stress_heavy_t16", "stress_heavy_t64",
           "baseline_light", "stress_light_t16", "stress_light_t48",

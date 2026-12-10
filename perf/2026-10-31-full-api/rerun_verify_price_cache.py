@@ -9,8 +9,8 @@ from pathlib import Path
 import yaml
 
 PERF = Path(r"D:\tmp\xh-perf")
-SRC = Path(r"d:\code\otherProjects\XianyuHunter\perf\2026-10-31-full-api\jmeter-config-v2.yml")
-V1 = Path(r"d:\code\otherProjects\XianyuHunter\perf\2026-10-31-full-api\jmeter-config.yml")
+SRC = Path(r"d:\code\XianyuHunter\perf\2026-10-31-full-api\jmeter-config-v2.yml")
+V1 = Path(r"d:\code\XianyuHunter\perf\2026-10-31-full-api\jmeter-config.yml")
 KEEP = ["stress_heavy_t16", "stress_heavy_t64"]
 
 cfg = yaml.safe_load(SRC.read_text(encoding="utf-8"))
