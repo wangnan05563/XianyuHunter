@@ -407,3 +407,8 @@ installer-lite.iss
 # MTask 执行期临时产物（日志/回传草稿/验证脚本，任务闭环后即清理）
 /.mtask-*
 
+
+# ---------- 复验证据（2026-12-10）----------
+# 隔离实例目录含真实库副本，禁止入库；复验截图/JSON 保留在本机 deliverables 下。
+/.tmp-verify/
+/deliverables/
