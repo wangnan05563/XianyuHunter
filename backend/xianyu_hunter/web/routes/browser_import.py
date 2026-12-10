@@ -810,6 +810,9 @@ def import_status() -> dict:
     ]:
         db_path = Path(local_app_data) / rel_path
         info = {"exists": db_path.exists(), "path": str(db_path), "has_goofish_cookie": False}
+        # 先登记再探测：即使 Cookies 库存在但缺少 cookies 表，也必须返回该浏览器键，
+        # 否则前端 BrowserImportTab 按 edge/chrome 固定键渲染时会读 undefined.has_goofish_cookie 崩溃。
+        browsers[name] = info
         if db_path.exists():
             try:
                 with sqlite3.connect(f"file:{db_path}?mode=ro", uri=True) as conn:
@@ -827,7 +830,6 @@ def import_status() -> dict:
                     info["_m_h5_tk_count"] = count
             except Exception:
                 pass
-        browsers[name] = info
     return browsers
 
 

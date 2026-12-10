@@ -77,3 +77,27 @@ def test_copy_file_with_share_locked(tmp_path: Path):
     assert result is True
     assert dst.exists()
     assert dst.read_bytes() == b"test content"
+
+
+def test_import_status_always_returns_edge_and_chrome(tmp_path: Path, monkeypatch):
+    """Cookies 库存在但缺 cookies 表时也必须返回该浏览器键。
+
+    前端 BrowserImportTab 对 edge/chrome 固定键无条件取 browserStatus[b]
+    并读取 status.has_goofish_cookie；后端漏键会直接触发 TypeError 白屏。
+    """
+    from xianyu_hunter.web.routes.browser_import import import_status
+
+    for browser in ("Microsoft/Edge", "Google/Chrome"):
+        db_path = tmp_path / browser / "User Data" / "Default" / "Network" / "Cookies"
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        # 空 SQLite 库：文件存在但没有 cookies 表（模拟新建/损坏的浏览器配置）
+        sqlite3.connect(db_path).close()
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+
+    status = import_status()
+
+    assert set(status) == {"edge", "chrome"}
+    assert status["edge"]["exists"] is True
+    assert status["edge"]["has_goofish_cookie"] is False
+    assert status["chrome"]["exists"] is True
+    assert status["chrome"]["has_goofish_cookie"] is False
