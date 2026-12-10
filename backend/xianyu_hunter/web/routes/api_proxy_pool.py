@@ -34,16 +34,17 @@ def _resolve_pool(request: Request) -> ProxyPool:
         raise HTTPException(status_code=503, detail="container 未初始化")
     pool = getattr(container, "proxy_pool", None)
     if pool is None:
-        # 兜底：从 engine 现场构造，不阻断
+        # 兜底：从 engine 现场构造，不阻断（真实容器用 repo.engine，测试桩可能直接给 engine）
         try:
-            pool = ProxyPool(container.engine)  # type: ignore[attr-defined]
+            engine = getattr(container, "engine", None) or container.repo.engine  # type: ignore[attr-defined]
+            pool = ProxyPool(engine)
             container.proxy_pool = pool  # type: ignore[attr-defined]
         except Exception as e:  # noqa: BLE001
             raise HTTPException(status_code=500, detail=f"proxy_pool 未就绪: {e}") from e
     return pool
 
 
-def _resolve_limiter(request: Request) -> DomainRateLimiter:  # noqa: ARG001
+def _resolve_limiter() -> DomainRateLimiter:
     return get_default_limiter()
 
 
@@ -123,7 +124,7 @@ def health(request: Request, body: HealthRequest) -> dict[str, Any]:
 
 @router.get("/limits")
 def limits(request: Request) -> dict[str, Any]:  # noqa: ARG001
-    limiter = _resolve_limiter(request)
+    limiter = _resolve_limiter()
     return {
         "ok": True,
         "rules": limiter.list_rules(),
@@ -140,8 +141,8 @@ class UpdateLimitRequest(BaseModel):
 
 
 @router.post("/limits")
-def update_limit(request: Request, body: UpdateLimitRequest) -> dict[str, Any]:
-    limiter = _resolve_limiter(request)
+def update_limit(body: UpdateLimitRequest) -> dict[str, Any]:
+    limiter = _resolve_limiter()
     limiter.set_rule(body.host, DomainRule(
         qps=body.qps,
         jitter_ratio=body.jitter_ratio,

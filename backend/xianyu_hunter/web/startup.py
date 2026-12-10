@@ -904,6 +904,9 @@ def setup_startup_hooks(app: FastAPI) -> None:
 
         # container 必须先初始化，避免迁移失败时后续调度器启动引用未绑定变量
         container = get_container()
+        # 供依赖 app.state.container 的路由（熔断/代理池/副驾驶）在真实进程内复用同一容器，
+        # 避免这些入口只靠测试注入才可用。
+        app.state.container = container
         _restore_session_on_startup()
         try:
             run_migrations(container)

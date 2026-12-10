@@ -107,10 +107,13 @@ def _read_file_cookies(user_id: str, cookie_dir: str | Path | None) -> tuple[dic
     if not path.exists():
         return {"exists": False, "path": str(path)}, []
     try:
+        # 必须在读取前取 mtime：load_cookie_payload 会把旧明文档案迁移为密文，
+        # 迁移重写文件会刷新 mtime，若读取后再取会把「档案陈旧」误判为「刚刚更新」，
+        # 导致层漂移（layers_desync）永远检测不到。
+        mtime = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).replace(tzinfo=None)
         data = load_cookie_payload(path)
         if data is None:
             return {"exists": True, "path": str(path), "mtime": None, "error": "cookie archive decrypt failed"}, []
-        mtime = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).replace(tzinfo=None)
         cookies = data.get("cookies") if isinstance(data, dict) else data
         return {"exists": True, "path": str(path), "mtime": mtime}, list(cookies or [])
     except (OSError, ValueError) as exc:

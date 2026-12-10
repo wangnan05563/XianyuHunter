@@ -92,7 +92,7 @@ export const sheetRegistry: SheetMeta[] = [
   // 工作区模式下 openSheet 返回 not_found、URL 回退到仪表盘（维护约定见上方注释）
   { path: '/opportunities', title: t('sheets.opportunities'), icon: <AimOutlined />, component: lazyRetry(() => import('../../pages/Opportunities/OpportunitiesPage')) },
   { path: '/price', title: t('sheets.price'), icon: <DollarOutlined />, component: lazyRetry(() => import('../../pages/PriceDashboard')) },
-  { path: '/accounts', title: t('sheets.accounts'), icon: <SafetyCertificateOutlined />, component: lazyRetry(() => import('../../pages/AntiCrawl')) },
+  { path: '/accounts', title: t('sheets.accounts'), icon: <SafetyCertificateOutlined />, component: lazyRetry(() => import('../../pages/Accounts/AccountMatrix')) },
   { path: '/inbox', title: t('sheets.inbox'), icon: <NotificationOutlined />, component: lazyRetry(() => import('../../pages/Inbox')) },
   { path: '/copilot', title: t('sheets.copilot'), icon: <RobotOutlined />, component: lazyRetry(() => import('../../pages/Chatbot')) },
   // T06801 设备配对页（FR-33）：menu_registry 已有入口，本表补注册

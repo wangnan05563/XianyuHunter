@@ -44,9 +44,8 @@ def _resolve_copilot(request: Request) -> ProposalCopilot:
     if isinstance(copilot, ProposalCopilot):
         return copilot
     try:
-        readonly = copilot if isinstance(copilot, ReadOnlyCopilot) else ReadOnlyCopilot(
-            container.engine  # type: ignore[attr-defined]
-        )
+        engine = getattr(container, "engine", None) or container.repo.engine  # type: ignore[attr-defined]
+        readonly = copilot if isinstance(copilot, ReadOnlyCopilot) else ReadOnlyCopilot(engine)
         copilot = ProposalCopilot(readonly, _resolve_proposal_engine(container))
         container.copilot = copilot  # type: ignore[attr-defined]
     except Exception as e:  # noqa: BLE001
