@@ -31,8 +31,9 @@ import { TipButton } from '@/components/TipButton'
 import { AI_GATE_OFF_TIP, useAIEnabled } from '@/hooks/useAIEnabled'
 import FetchFailedHint from '../../components/FetchFailedHint'
 import { useFailedSources } from '../../hooks/useFailedSources'
+import { storage } from '../../utils/storage'
 
-import { useEvalFilters, type ResultCategory } from './hooks/useEvalFilters'
+import { useEvalFilters, type ResultCategory, EVAL_ITEM_ID_KEY, EVAL_SCORE_RANGE_KEY } from './hooks/useEvalFilters'
 import { useEvalList } from './hooks/useEvalList'
 import { useEvalDist } from './hooks/useEvalDist'
 import { useEvalAI } from './hooks/useEvalAI'
@@ -500,16 +501,25 @@ export default function Evaluations() { // NOSONAR S3776：页面级容器组件
     list.load()
   }, [reloadToken])
 
-  // 清除深链：去掉 URL 里的 item_id/score_max，并把筛选复位后重新加载
+  // 清除深链：先复位筛选 state（确保卸载/重挂载时持久化的是空值），再清 URL 参数并重新加载
   const clearDeepLink = () => {
-    const next = new URLSearchParams(searchParams)
-    next.delete('item_id')
-    next.delete('score_max')
-    setSearchParams(next, { replace: true })
+    // 同步写回清空值：路由参数变化可能立刻重挂载页面，等到 setState 渲染再落盘已经太晚，
+    // 新实例会从 localStorage 读到旧 item_id 并把输入框/列表重新锁回单条（T08743）。
+    storage.set(EVAL_ITEM_ID_KEY, '')
+    storage.set(EVAL_SCORE_RANGE_KEY, [0, 100])
     filters.setItemId('')
     filters.setScoreRange([0, 100])
     deepLinkApplied.current = true
-    setReloadToken((t) => t + 1)
+    const next = new URLSearchParams(searchParams)
+    next.delete('item_id')
+    next.delete('score_max')
+    // 先让筛选 state 完成一次渲染（stateRef 追平），再改 URL。
+    // 同一事件里直接 setSearchParams 会先触发路由重挂载，卸载落盘拿到的仍是旧 state，
+    // localStorage 的旧 item_id 会在新实例初始化时把刚清空的筛选覆盖回去（T08743 实测）。
+    setTimeout(() => {
+      setSearchParams(next, { replace: true })
+      setReloadToken((t) => t + 1)
+    }, 0)
   }
 
   // 深链参数是否仍然是当前筛选的真实描述（T02831），判定在 utils/alertDeepLink 里，

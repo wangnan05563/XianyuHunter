@@ -136,6 +136,24 @@ describe('usePersistentState', () => {
     expect(written.data).toBe(3)
   })
 
+  it('卸载时立即落盘最后一次状态（不被防抖清理丢掉）', () => {
+    const { result, unmount } = renderHook(() =>
+      usePersistentState('xh.test.unmount', 'initial', { debounce: 300 }),
+    )
+
+    act(() => {
+      result.current[1]('latest')
+    })
+    expect(localStorageMock.setItem).not.toHaveBeenCalled()
+
+    unmount()
+
+    expect(localStorageMock.setItem).toHaveBeenCalledWith(
+      'xh.test.unmount',
+      expect.stringContaining('"data":"latest"'),
+    )
+  })
+
   it('对象类型数据正确序列化和反序列化', () => {
     const defaultValue = { name: '', count: 0 }
     store.set(

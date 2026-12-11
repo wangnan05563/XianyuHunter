@@ -40,6 +40,11 @@ export function usePersistentState<T>(
 
   // 防抖写入：用 ref 保存定时器，避免每次渲染重建
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const stateRef = useRef(state)
+  stateRef.current = state
+  // 记录初始值：卸载落盘只写「本次会话真正改过」的状态，避免路由重挂载时
+  // 用尚未提交的旧 state 覆盖调用方刚同步写入的清空值（T08743）。
+  const initialRef = useRef(state)
 
   useEffect(() => {
     // 防抖写入：快速交互（如连续切换视图模式）时只写最后一次
@@ -54,6 +59,14 @@ export function usePersistentState<T>(
       if (timerRef.current) clearTimeout(timerRef.current)
     }
   }, [key, state, debounceMs, isPersistent])
+
+  // 卸载时把最后一次状态同步落盘：页面因路由参数变化重建时，防抖定时器会被清理，
+  // 若不补写，刚复位的筛选会被 localStorage 里的旧值覆盖（T08743 清除定位复现）。
+  useEffect(() => () => {
+    if (stateRef.current !== initialRef.current) {
+      storage.set(key, stateRef.current)
+    }
+  }, [key])
 
   // 清除存储并重置为默认值
   const remove = useCallback(() => {

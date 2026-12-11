@@ -20,6 +20,10 @@ export type ResultCategory = 'auto' | 'pass' | 'fail' | 'insufficient' | null
 // S4323：将内联联合类型提取为类型别名，便于复用与维护
 export type SoldFilter = 'all' | 'onsale' | 'sold'
 
+// 持久化键集中导出：页面在改 URL 触发重挂载前需要同步写回清空值（T08743）
+export const EVAL_ITEM_ID_KEY = 'xh.evals.itemId'
+export const EVAL_SCORE_RANGE_KEY = 'xh.evals.scoreRange'
+
 // S4323：ISO 日期范围 [start, end] 或 null（未选），在 interface 与持久化校验中复用
 type IsoDateRange = [string, string] | null
 
@@ -49,11 +53,11 @@ export interface EvalFilters {
 }
 
 export function useEvalFilters(): EvalFilters {
-  const [itemId, setItemId] = usePersistentState<string>('xh.evals.itemId', '')
+  const [itemId, setItemId] = usePersistentState<string>(EVAL_ITEM_ID_KEY, '')
   const [taskId, setTaskId] = usePersistentState<string>('xh.evals.taskId', '')
   const [tasks, setTasks] = useState<Task[]>([])
   const [scoreRange, setScoreRange] = usePersistentState<[number, number]>(
-    'xh.evals.scoreRange', [0, 100],
+    EVAL_SCORE_RANGE_KEY, [0, 100],
     {
       validator: (v): v is [number, number] =>
         Array.isArray(v) && v.length === 2 && v.every(n => typeof n === 'number' && Number.isFinite(n)),
