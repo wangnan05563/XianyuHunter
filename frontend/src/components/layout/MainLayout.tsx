@@ -722,7 +722,7 @@ function LayoutContent({
                     fontSize: 12,
                     height: 22,
                     padding: '0 4px',
-                    color: notif.bell.isAlert ? '#ff4d4f' : '#1677ff',
+                    color: notif.bell.isAlert ? '#cf1322' : '#0958d9',
                   }}
                   onClick={() => setDrawerOpen(true)}
                 >

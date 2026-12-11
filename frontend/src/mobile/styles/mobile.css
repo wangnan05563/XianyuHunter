@@ -46,6 +46,12 @@
   font-family: 'Cormorant Garamond', Georgia, serif;
 }
 
+.m-brand-logo::before {
+  /* 品牌字用生成内容呈现，避免按钮可见文本多出一个「闲」字，
+     与 aria-label="闲鱼猎人" 不一致（axe label-content-name-mismatch，T08713） */
+  content: '闲';
+}
+
 .m-brand-name {
   font-family: 'Cormorant Garamond', 'Noto Serif SC', serif;
   font-size: 18px;
@@ -253,5 +259,11 @@
 
 .m-md a:active {
   opacity: 0.7;
+}
+
+/* T08713 axe：Ant 预设彩色 Tag 的前景色在白底/浅色底上不足 4.5:1。
+   保留 Tag 的背景与描边表达状态，文字统一改为 #1f1f1f 以满足 WCAG AA。 */
+.m-opp-tags .ant-tag {
+  color: #1f1f1f;
 }
 

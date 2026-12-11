@@ -674,3 +674,10 @@ body .ant-notification .ant-btn-primary:hover {
 .xh-btn-brand.ant-btn-primary:not(:disabled):active {
   filter: brightness(0.96);
 }
+
+/* T08713 axe color-contrast：Ant 预设彩色 Tag 的 12px 前景色在白底/浅色底上
+   不足 4.5:1（orange 3.33、green 3.37、volcano 4.37、error 4.44 等）。
+   状态语义仍由背景色/描边表达，文字统一用主题正文色，亮暗主题都满足 AA。 */
+.ant-tag {
+  color: var(--xh-text-primary) !important;
+}

@@ -198,7 +198,7 @@ export default function MobileAccountSwitcher() {
     >
       <button
         type="button"
-        aria-label="账号切换"
+        aria-label={`账号切换：${triggerLabel}`}
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -216,9 +216,9 @@ export default function MobileAccountSwitcher() {
           <Spin size="small" />
         ) : (
           <>
-            <Avatar size="small" src={current?.avatar_url} style={current?.avatar_url ? {} : { background: DEFAULT_AVATAR_BG }}>
-              {triggerLabel.charAt(0)}
-            </Avatar>
+            <span aria-hidden="true">
+              <Avatar size="small" src={current?.avatar_url} style={current?.avatar_url ? {} : { background: DEFAULT_AVATAR_BG }} />
+            </span>
             <span style={{ fontSize: 13, maxWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {triggerLabel}
             </span>

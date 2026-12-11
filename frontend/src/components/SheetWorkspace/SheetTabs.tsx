@@ -103,8 +103,7 @@ function ThumbnailTab({
   handleClick,
 }: ThumbnailTabProps) {
   const tabContent = (
-    <button
-      type="button"
+    <div
       className={`sheet-tab${active ? ' sheet-tab-active' : ''}${sheet.minimized ? ' sheet-tab-minimized' : ''}`}
       onClick={handleClick}
       style={{
@@ -125,7 +124,19 @@ function ThumbnailTab({
         transition: 'background 200ms, opacity 200ms',
       }}
     >
-      <span style={{ fontSize: 18, lineHeight: 1 }}>{sheet.icon}</span>
+      {/* 键盘入口独立成按钮；关闭按钮必须是它的兄弟节点，避免 button 套 button 的 nested-interactive */}
+      <button
+        type="button"
+        className="sheet-tab-hit"
+        aria-label={`${sheet.title}${active ? '（当前）' : ''}`}
+        aria-pressed={active}
+        onClick={(e) => { e.stopPropagation(); handleClick(e) }}
+        style={{
+          position: 'absolute', inset: 0, width: '100%', height: '100%',
+          background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
+        }}
+      />
+      <span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>{sheet.icon}</span>
       {/* 缩略图模式激活态显示微型关闭按钮：
           双击关闭禁用时缩略图模式原本无任何关闭途径，属于可用性阻塞 */}
       {active && !sheet.minimized && (
@@ -141,6 +152,7 @@ function ThumbnailTab({
             position: 'absolute',
             top: -2,
             right: -2,
+            zIndex: 2,
             padding: 0,
             width: 14,
             height: 14,
@@ -155,9 +167,9 @@ function ThumbnailTab({
         />
       )}
       {sheet.minimized && (
-        <span style={{ position: 'absolute', top: 2, right: 2, fontSize: 8, color: activeColor }}>●</span>
+        <span aria-hidden="true" style={{ position: 'absolute', top: 2, right: 2, fontSize: 8, color: activeColor }}>●</span>
       )}
-    </button>
+    </div>
   )
 
   if (!thumbnailTooltipEnabled) {
@@ -198,8 +210,7 @@ function StandardTab({
   handleClick,
 }: StandardTabProps) {
   return (
-    <button
-      type="button"
+    <div
       className={`sheet-tab${active ? ' sheet-tab-active' : ''}${sheet.minimized ? ' sheet-tab-minimized' : ''}`}
       onClick={handleClick}
       style={{
@@ -221,8 +232,20 @@ function StandardTab({
       }}
       title={sheet.title}
     >
+      {/* 键盘入口独立成按钮；操作按钮是兄弟节点，避免 button 套 button */}
+      <button
+        type="button"
+        className="sheet-tab-hit"
+        aria-label={`${sheet.title}${active ? '（当前）' : ''}`}
+        aria-pressed={active}
+        onClick={(e) => { e.stopPropagation(); handleClick(e) }}
+        style={{
+          position: 'absolute', inset: 0, width: '100%', height: '100%',
+          background: 'transparent', border: 'none', padding: 0, cursor: 'pointer',
+        }}
+      />
       {/* 图标 */}
-      <span style={{ fontSize: 18, lineHeight: 1 }}>{sheet.icon}</span>
+      <span aria-hidden="true" style={{ fontSize: 18, lineHeight: 1 }}>{sheet.icon}</span>
       {/* 标题：纵向截断
           maxHeight 原为 80，七个字（「向量数据库维护」）就被裁掉尾巴；
           放宽到能容九字，更长的仍走省略号，完整标题由外层 title/Tooltip 兜住（评审 2.7 维度2） */}
@@ -239,11 +262,11 @@ function StandardTab({
       </span>
       {/* 最小化标识 */}
       {sheet.minimized && (
-        <span style={{ position: 'absolute', top: 2, right: 2, fontSize: 8, color: borderColor }}>●</span>
+        <span aria-hidden="true" style={{ position: 'absolute', top: 2, right: 2, fontSize: 8, color: borderColor }}>●</span>
       )}
       {/* 操作按钮：激活态显示 */}
       {active && !sheet.minimized && (
-        <span style={{ display: 'flex', gap: 2, marginTop: 2 }}>
+        <span style={{ display: 'flex', gap: 2, marginTop: 2, position: 'relative', zIndex: 2 }}>
           <TipButton
             tip="最小化此 sheet"
             type="text"
@@ -269,7 +292,7 @@ function StandardTab({
           <span style={{ fontSize: 9, color: activeColor, fontWeight: 500 }}>恢复</span>
         </Tooltip>
       )}
-    </button>
+    </div>
   )
 }
 
@@ -291,7 +314,7 @@ export function SheetTabs({
   const summary = useMemo(() => `共 ${sheets.length} 个 sheet`, [sheets.length])
 
   return (
-    <div className="sheet-tabs" style={{
+    <div className="sheet-tabs" role="navigation" aria-label="已打开的 Sheet 标签列表" tabIndex={0} style={{
       display: 'flex',
       flexDirection: 'column',
       gap: 4,

@@ -111,6 +111,7 @@ export default function AccountMatrix() {
       render: (_, row) => (
         <Tooltip title="展开行查看各维度扣分原因">
           <Progress
+            aria-label={`${row.nickname || row.user_id} 健康分`}
             type="dashboard"
             size={64}
             percent={row.health.score}

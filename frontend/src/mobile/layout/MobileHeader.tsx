@@ -110,9 +110,10 @@ export default function MobileHeader() {
         type="button"
         className="m-brand"
         onClick={() => navigate('/m/')}
-        aria-label="回到仪表盘"
+        title="回到仪表盘"
+        aria-label="闲鱼猎人"
       >
-        <span className="m-brand-logo" aria-hidden="true">闲</span>
+        <span className="m-brand-logo" aria-hidden="true" />
         <span className="m-brand-name">闲鱼猎人</span>
       </button>
       <div className="m-header-actions">

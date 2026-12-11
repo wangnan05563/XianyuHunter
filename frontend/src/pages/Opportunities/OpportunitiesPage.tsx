@@ -429,6 +429,7 @@ export default function OpportunitiesPage() {
             <Select
               size="small"
               allowClear
+              aria-label="套用保存视图"
               placeholder="套用保存视图"
               value={selectedView || undefined}
               options={(data?.views ?? []).map((v: OpportunityView) => ({ value: v.id, label: v.name }))}
@@ -448,6 +449,7 @@ export default function OpportunitiesPage() {
           />
           <Input.Search
             allowClear
+            aria-label="搜索商品标题"
             placeholder="搜索商品标题"
             value={qInput}
             onChange={(e) => setQInput(e.target.value)}
@@ -455,6 +457,7 @@ export default function OpportunitiesPage() {
           />
           <Select
             allowClear
+            aria-label="按任务筛选机会"
             placeholder="全部任务"
             value={taskId || undefined}
             options={tasks.map((task) => ({ value: task.id, label: task.name }))}
@@ -462,6 +465,7 @@ export default function OpportunitiesPage() {
             style={{ width: 180 }}
           />
           <Select
+            aria-label="机会排序方式"
             value={sort}
             options={SORT_OPTIONS}
             onChange={(value) => { setSelectedView(''); setSort(value) }}
@@ -635,6 +639,7 @@ export default function OpportunitiesPage() {
       >
         <p>保存当前的筛选与排序，下次可直接套用。</p>
         <Input
+          aria-label="保存视图名称"
           value={saveName}
           onChange={(e) => setSaveName(e.target.value)}
           placeholder="例如：只看待决策高可省"

@@ -587,6 +587,11 @@ export default function UserMenu({ userInfo, onRefreshUserInfo }: UserMenuProps)
         {displayName.charAt(0)}
       </Avatar>
     )
+  // 顶栏按钮只放无文字的视觉头像：带首字会让可见文本变成「已已登录」，
+  // 与 aria-label 的「已登录」不一致（axe label-content-name-mismatch，T08713）。
+  const avatarTriggerContent = avatarUrl
+    ? avatarContent
+    : <Avatar size={32} aria-hidden="true" style={{ background: DEFAULT_AVATAR_BG }} />
 
   // 健康状态面板内容：详情渲染提取为模块级 renderHealthDetail，主组件只剩 loading 三元
   const retryHealth = () => { fetchHealth().catch(() => undefined) }
@@ -705,8 +710,9 @@ export default function UserMenu({ userInfo, onRefreshUserInfo }: UserMenuProps)
       {/* S6819：原生 button 替代 div[role="button"]，键盘 Enter/Space 由浏览器原生触发 onClick */}
       <button
         type="button"
-        // T06806 axe[label-content-name-mismatch]：可见文本（头像字符+昵称）须被名称包含
-        aria-label={`悬浮查看 Cookie 状态，当前用户 ${displayName}`}
+        // 可见文本 = 昵称；头像首字是装饰性视觉元素，aria-hidden 后不参与名称计算。
+        // aria-label 只用可见昵称，避免 flex gap 造成的「ddefault」与「d default」不一致（T08713）。
+        aria-label={displayName}
         onClick={() => setOpen((prev) => !prev)}
         style={{
           display: 'flex', alignItems: 'center', gap: 8,
@@ -728,7 +734,7 @@ export default function UserMenu({ userInfo, onRefreshUserInfo }: UserMenuProps)
         }}
         title="悬浮查看 Cookie 状态"
       >
-        {avatarContent}
+        {avatarTriggerContent}
         <Text
           style={{
             fontSize: 13, fontWeight: 500, maxWidth: 100,

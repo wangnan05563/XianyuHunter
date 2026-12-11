@@ -1128,6 +1128,12 @@ export default function TaskList() {
           rowSelection={{
             selectedRowKeys,
             onChange: setSelectedRowKeys,
+            // T08713 axe label（critical）：Ant Table 默认不给行选择框可访问名，
+            // 每行补「选择任务 <名称>」，屏幕阅读器才能分辨勾的是哪条。
+            getCheckboxProps: (record) => ({
+              'aria-label': `选择任务 ${record.name || record.keyword || record.id}`,
+              title: `选择任务 ${record.name || record.keyword || record.id}`,
+            } as Record<string, unknown>),
           }}
           locale={{
             emptyText: loadError

@@ -47,18 +47,19 @@ export default function EventStreamSection({ events, streamStatus, overview, onN
           {error && <FetchFailedHint source="事件流" onRetry={onRetry} />}
           {!error && events.length === 0 && <Empty description="暂无事件" />}
           {!error && events.length > 0 && (
-            <List size="small" dataSource={events.slice(0, 50)}
-              style={{ maxHeight: 360, overflow: 'auto' }}
-              renderItem={(e) => (
-                <List.Item style={{ padding: '4px 0' }}>
-                  <List.Item.Meta
-                    avatar={<Tag color={eventTypeColor(e.type)} style={{ fontSize: 10 }}>{evTypeLabel(e.type)}</Tag>}
-                    title={<span style={{ fontSize: 11, color: 'var(--xh-text-tertiary)' }}>{formatDateTime(e.created_at)}</span>}
-                    description={<span style={{ fontSize: 12 }}>{evMsg(e)}</span>}
-                  />
-                </List.Item>
-              )}
-            />
+            <div aria-label="事件流列表" tabIndex={0} style={{ maxHeight: 360, overflow: 'auto' }}>
+              <List size="small" dataSource={events.slice(0, 50)}
+                renderItem={(e) => (
+                  <List.Item style={{ padding: '4px 0' }}>
+                    <List.Item.Meta
+                      avatar={<Tag color={eventTypeColor(e.type)} style={{ fontSize: 10 }}>{evTypeLabel(e.type)}</Tag>}
+                      title={<span style={{ fontSize: 11, color: 'var(--xh-text-tertiary)' }}>{formatDateTime(e.created_at)}</span>}
+                      description={<span style={{ fontSize: 12 }}>{evMsg(e)}</span>}
+                    />
+                  </List.Item>
+                )}
+              />
+            </div>
           )}
         </Card>
       </Col>
