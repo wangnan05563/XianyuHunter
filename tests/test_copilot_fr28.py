@@ -17,7 +17,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
 from xianyu_hunter.infra.db_models import (
-    Base, AccountRow, EventRow, OpportunityViewRow, PriceHistoryRow, TaskRow,
+    Base, AccountRow, EventRow, EvaluationRow, ItemRow, OpportunityStateRow,
+    OpportunityViewRow, PriceHistoryRow, TaskRow,
 )
 from xianyu_hunter.modules.copilot import (
     ReadOnlyCopilot, WHITELIST, route_by_keywords, LLM_BUDGET_SEC,
@@ -146,6 +147,41 @@ def test_empty_db_no_fabrication(engine) -> None:
     assert "0" in r["answer"]
     assert r["degraded"] is True
     assert all(s["rows"] == 0 for s in r["sources"])
+
+
+def test_opportunity_queue_projection_covers_pending_and_observing(engine) -> None:
+    """T08712：待决策机会必须来自队列本体，而不是已保存视图。"""
+    now = datetime.utcnow()
+    with engine.begin() as conn:
+        conn.execute(TaskRow.__table__.insert().values(
+            id="task-opp", name="机会任务", keyword="相机", max_price=1000,
+        ))
+        for idx, (item_id, price, state) in enumerate((
+            ("item-pending-1", 700, None),
+            ("item-pending-2", 800, None),
+            ("item-observing", 900, "observing"),
+        )):
+            conn.execute(ItemRow.__table__.insert().values(
+                id=item_id, task_id="task-opp", title=f"测试相机 {idx + 1}",
+                price=price, first_seen=now - timedelta(days=1),
+            ))
+            conn.execute(EvaluationRow.__table__.insert().values(
+                item_id=item_id, score=90, risk_level="low", created_at=now,
+            ))
+            if state:
+                conn.execute(OpportunityStateRow.__table__.insert().values(
+                    item_id=item_id, user_id="default", status=state,
+                ))
+    copilot = ReadOnlyCopilot(engine, llm=_failing_llm)
+    r = copilot.ask("现在有哪些待决策机会？预计可省多少？")
+    assert "机会队列共 3 个" in r["answer"]
+    assert "待决策 2" in r["answer"]
+    assert "观察 1" in r["answer"]
+    assert any(s["table"] == "opportunity_states" and s["rows"] == 3 for s in r["sources"])
+    assert all(s["rows"] == 0 for s in r["sources"] if s["table"] == "opportunity_views")
+    queue = r["details"]["query_opportunities"]
+    assert len(queue) == 3
+    assert sum(1 for row in queue if row["status"] == "pending") == 2
 
 
 # ---------------- LLM 通道 ----------------

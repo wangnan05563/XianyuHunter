@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 import httpx
-from sqlalchemy import select, func
+from sqlalchemy import select, func, text
 
 from xianyu_hunter.infra.db_models import (
     Base,
@@ -60,25 +60,176 @@ def _table(name: str):
 
 # ---------------- 只读工具（白名单） ----------------
 
+_OPPORTUNITY_STATUSES = ("pending", "observing", "needs_review", "executed", "missed")
+_OPPORTUNITY_STATUS_LABELS = {
+    "pending": "待决策",
+    "observing": "观察",
+    "needs_review": "需核验",
+    "executed": "已执行",
+    "missed": "已错过",
+}
+
+
+def _opportunity_queue_sql(top_n: int) -> str:
+    """机会队列投影（与 /api/opportunities 状态口径一致）。
+
+    T08712：只查 opportunity_views 会把「保存筛选」误当成机会本体，
+    导致有 3 条待决策时副驾仍回答 0。这里直接复用 items + 最新评估 +
+    opportunity_states 的投影口径，输出状态计数与 top N 明细。
+    """
+    return f"""
+    WITH latest AS (
+        SELECT item_id, score, risk_level, evaluated_at
+        FROM (
+            SELECT e.item_id, e.score, e.risk_level, e.created_at AS evaluated_at,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY e.item_id ORDER BY e.created_at DESC, e.id DESC
+                   ) AS _rn
+            FROM evaluations e
+            WHERE e.user_id = :uid
+        )
+        WHERE _rn = 1
+    ),
+    stats AS (
+        SELECT
+            i.id AS item_id,
+            i.title,
+            i.price,
+            i.is_sold,
+            i.first_seen,
+            t.max_price,
+            l.score,
+            s.status AS override_status,
+            MAX(
+                COALESCE(julianday(:now) - julianday(i.first_seen), 0.0),
+                0.0
+            ) AS age_days,
+            CASE
+                WHEN t.max_price IS NULL THEN 0.0
+                ELSE ROUND(MAX(t.max_price - COALESCE(i.price, 0.0), 0.0), 2)
+            END AS saving,
+            CASE WHEN EXISTS (
+                SELECT 1 FROM orders o
+                WHERE o.item_id = i.id
+                  AND o.user_id = :uid
+                  AND o.type = 'real'
+                  AND o.status IN ('pending_pay', 'takeover_pending', 'succeeded')
+            ) THEN 1 ELSE 0 END AS has_active_order
+        FROM items i
+        JOIN latest l ON l.item_id = i.id
+        LEFT JOIN tasks t ON t.id = i.task_id AND t.user_id = :uid
+        LEFT JOIN opportunity_states s ON s.item_id = i.id AND s.user_id = :uid
+        WHERE i.user_id = :uid
+          AND l.risk_level = 'low'
+    ),
+    base AS (
+        SELECT
+            stats.*,
+            CASE
+                WHEN has_active_order = 1 THEN 'executed'
+                WHEN COALESCE(is_sold, 0) <> 0 THEN 'missed'
+                WHEN age_days > 30 THEN 'missed'
+                WHEN override_status = 'ignored' THEN 'missed'
+                WHEN override_status = 'observing' THEN 'observing'
+                WHEN COALESCE(score, 0) < 70 THEN 'needs_review'
+                WHEN max_price IS NULL THEN 'needs_review'
+                WHEN price > max_price THEN 'needs_review'
+                ELSE 'pending'
+            END AS status,
+            ROUND(
+                saving * MIN(MAX(COALESCE(score, 0) / 100.0, 0.0), 1.0)
+                * MAX(0.05, ROUND(1.0 / (1.0 + age_days / 7.0), 4)),
+                4
+            ) AS rank_score
+        FROM stats
+    )
+    SELECT item_id, title, price, max_price, saving, score, status, rank_score
+    FROM base
+    ORDER BY rank_score DESC, item_id ASC
+    LIMIT :top_n
+    """
+
+
+def _opportunity_counts_sql() -> str:
+    # 与 _opportunity_queue_sql 共用同一投影，只取状态计数
+    queue_sql = _opportunity_queue_sql(0)
+    body = queue_sql.split("SELECT item_id, title", 1)[0]
+    return body + """
+    SELECT status, COUNT(*) AS cnt
+    FROM base
+    GROUP BY status
+    """
+
+
 def tool_opportunities(engine, args: dict) -> dict:
-    """查询机会视图：数量 + 最近创建的视图定义"""
-    top_n = args.get("top_n", 5)
+    """查询机会队列投影 + 已保存视图定义（只读）。
+
+    T08712：返回待决策/观察/需核验/已执行/已错过计数与 top N 明细，
+    来源同时保留 opportunity_states（队列投影）与 opportunity_views（保存视图）。
+    """
+    top_n = max(1, min(int(args.get("top_n", 10)), 50))
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
     t = _table("opportunity_views")
     cols = [c.name for c in t.columns]
     with engine.connect() as conn:
-        total = conn.execute(select(func.count()).select_from(t)).scalar() or 0
-        rows = conn.execute(
+        view_total = conn.execute(select(func.count()).select_from(t)).scalar() or 0
+        view_rows = conn.execute(
             t.select().order_by(t.c.updated_at.desc()).limit(top_n)
         ).all()
-    data, stripped = _safe_rows(rows, cols)
+        status_rows = conn.execute(
+            text(_opportunity_counts_sql()), {"uid": "default", "now": now}
+        ).all()
+        queue_rows = conn.execute(
+            text(_opportunity_queue_sql(top_n)),
+            {"uid": "default", "now": now, "top_n": top_n},
+        ).all()
+
+    counts = {s: 0 for s in _OPPORTUNITY_STATUSES}
+    for row in status_rows:
+        if row[0] in counts:
+            counts[row[0]] = int(row[1] or 0)
+    queue_total = sum(counts.values())
+    queue = [{
+        "item_id": r[0],
+        "title": r[1],
+        "price": float(r[2]) if r[2] is not None else None,
+        "target_price": float(r[3]) if r[3] is not None else None,
+        "saving": float(r[4]) if r[4] is not None else None,
+        "score": float(r[5]) if r[5] is not None else None,
+        "status": r[6],
+        "status_label": _OPPORTUNITY_STATUS_LABELS.get(r[6], r[6]),
+    } for r in queue_rows]
+
+    views, stripped = _safe_rows(view_rows, cols)
+    count_text = "、".join(
+        f"{_OPPORTUNITY_STATUS_LABELS[s]} {counts[s]}" for s in _OPPORTUNITY_STATUSES
+    )
+    if queue_total:
+        summary = f"机会队列共 {queue_total} 个：{count_text}。"
+        if queue:
+            summary += f"按预期收益排序返回前 {len(queue)} 条。"
+    else:
+        summary = "机会队列当前为 0 个（空库或尚无低风险候选）。"
+    if view_total:
+        summary += f"另有已保存机会视图 {view_total} 个。"
+
     return {
-        "summary": f"机会视图共 {total} 个，返回最近 {len(data)} 个。",
-        "data": data,
-        "sources": [{
-            "kind": "table", "table": "opportunity_views",
-            "scope": f"按 updated_at 倒序 top {top_n}",
-            "rows": total, "queried_at": _utcnow_iso(),
-        }],
+        "summary": summary,
+        "data": queue,
+        "counts": counts,
+        "views": views,
+        "sources": [
+            {
+                "kind": "table", "table": "opportunity_states",
+                "scope": "items + 最新评估 + 机会状态覆盖的队列投影",
+                "rows": queue_total, "queried_at": _utcnow_iso(),
+            },
+            {
+                "kind": "table", "table": "opportunity_views",
+                "scope": f"按 updated_at 倒序 top {top_n}",
+                "rows": view_total, "queried_at": _utcnow_iso(),
+            },
+        ],
         "stripped_columns": stripped,
     }
 
@@ -194,8 +345,8 @@ class ReadOnlyTool:
 
 TOOLS: list[ReadOnlyTool] = [
     ReadOnlyTool("query_opportunities", "opportunities",
-                 "查询已保存的机会视图与筛选条件定义",
-                 ["机会", "视图", "opportunity", "筛选方案"], tool_opportunities),
+                 "查询机会队列（待决策/观察/需核验等计数与明细）及已保存视图",
+                 ["机会", "待决策", "观察", "需核验", "视图", "opportunity", "筛选方案"], tool_opportunities),
     ReadOnlyTool("query_prices", "prices",
                  "查询商品价格历史（样本数/最低/最高/均价）",
                  ["价格", "降价", "多少钱", "price", "行情"], tool_prices),
@@ -390,10 +541,18 @@ def _template_answer(results: dict[str, dict], degraded: bool) -> str:
     for name, r in results.items():
         lines.append(f"· {r['summary']}")
         for d in r["data"][:3] if isinstance(r["data"], list) else []:
-            if isinstance(d, dict) and d.get("item_id"):
+            if not isinstance(d, dict) or not d.get("item_id"):
+                continue
+            if "samples" in d and "avg_price" in d:
                 lines.append(
                     f"    {d['item_id']}: {d['samples']} 条样本，"
                     f"均价 {d['avg_price']}（{d['min_price']} ~ {d['max_price']}）"
+                )
+            elif "status_label" in d:
+                lines.append(
+                    f"    {d['item_id']}: {d.get('title') or '未命名'}，"
+                    f"价格 {d.get('price')}，目标价 {d.get('target_price')}，"
+                    f"预计可省 {d.get('saving')}，{d['status_label']}"
                 )
     head = "（AI 摘要不可用，以下为数据库直查结果）" if degraded else ""
     return ("\n".join(lines) + (("\n" + head) if head else "")) if lines else "没有查到相关数据。"
