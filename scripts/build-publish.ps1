@@ -63,7 +63,21 @@ function Get-PyprojectVersion($root) {
 }
 
 function Get-Sha256($path) {
-    return (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+    # 不走 Get-FileHash：从 cmd/一键发布.bat 启动 Windows PowerShell 5.1 时，
+    # 继承的 PSModulePath 可能把 pwsh7 的 Microsoft.PowerShell.Utility 排在前面，
+    # 导致 Get-FileHash 无法识别。直接用 .NET 计算，避免模块自动加载差异。
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [System.IO.File]::OpenRead($path)
+        try {
+            $hashBytes = $sha.ComputeHash($stream)
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $sha.Dispose()
+    }
+    return ([System.BitConverter]::ToString($hashBytes) -replace '-', '').ToLowerInvariant()
 }
 
 function Resolve-AssetInfo($path) {
