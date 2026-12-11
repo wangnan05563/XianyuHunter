@@ -16,7 +16,7 @@ import io
 import json
 import re
 import zipfile
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any
 
 from xianyu_hunter.infra.logger import get_logger
@@ -70,7 +70,7 @@ def _mask_key(key: str) -> bool:
 
 
 def sanitize(obj: Any) -> Any:
-    """递归遮蔽敏感键值 + 手机号正则脱敏（回放与诊断包导出共用）"""
+    """递归遮蔽敏感键值 + 手机号正则脱敏 + 时间值 JSON 化（回放与诊断包导出共用）"""
     if isinstance(obj, dict):
         return {
             k: ("***" if _mask_key(k) else sanitize(v)) for k, v in obj.items()
@@ -79,6 +79,10 @@ def sanitize(obj: Any) -> Any:
         return [sanitize(v) for v in obj]
     if isinstance(obj, str):
         return _PHONE_RE.sub(lambda m: m.group(0)[:3] + "****" + m.group(0)[-4:], obj)
+    if isinstance(obj, datetime):
+        return obj.isoformat(timespec="seconds")
+    if isinstance(obj, date):
+        return obj.isoformat()
     return obj
 
 
@@ -94,7 +98,7 @@ _CHAT_OMIT_MARK = "***聊天正文未导出（NFR-07 默认脱敏）***"
 
 
 def sanitize_export(obj: Any) -> Any:
-    """导出级脱敏：键名遮蔽 + 值级 PII/凭据/地址全规则。"""
+    """导出级脱敏：键名遮蔽 + 值级 PII/凭据/地址全规则 + 时间值 JSON 化。"""
     from xianyu_hunter.modules.trust_text import sanitize_pii
     if isinstance(obj, dict):
         return {
@@ -105,6 +109,10 @@ def sanitize_export(obj: Any) -> Any:
         return [sanitize_export(v) for v in obj]
     if isinstance(obj, str):
         return sanitize_pii(obj)
+    if isinstance(obj, datetime):
+        return obj.isoformat(timespec="seconds")
+    if isinstance(obj, date):
+        return obj.isoformat()
     return obj
 
 
@@ -333,12 +341,15 @@ def build_replay(
     orders: list[dict[str, Any]] = []
     if hasattr(repo, "list_orders"):
         started = (snapshot or {}).get("started_at")
-        window_start = _parse_iso(started) if started else None
-        orders = [
-            sanitize({k: v for k, v in o.items() if k not in ("raw",)})
-            for o in repo.list_orders(task_id=task_id, user_id=user_id, limit=200)
-            if not window_start or (o.get("created_at") and o["created_at"] >= window_start)
-        ]
+        window_start = _coerce_dt(started)
+        orders = []
+        for order in repo.list_orders(task_id=task_id, user_id=user_id, limit=200):
+            created_at = _coerce_dt(order.get("created_at"))
+            if window_start and (not created_at or created_at < window_start):
+                continue
+            orders.append(
+                sanitize({k: v for k, v in order.items() if k not in ("raw",)})
+            )
 
     replay: dict[str, Any] = {
         "version": REPLAY_VERSION,
@@ -367,6 +378,21 @@ def _parse_iso(value: str | None) -> datetime | None:
         return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except ValueError:
         return None
+
+
+def _coerce_dt(value: Any) -> datetime | None:
+    """把 datetime / ISO 字符串统一成可比较的 UTC 时间（naive 视为 UTC）。"""
+    if isinstance(value, datetime):
+        dt = value
+    elif value:
+        dt = _parse_iso(str(value))
+    else:
+        return None
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 # ---------------------------------------------------------------------------

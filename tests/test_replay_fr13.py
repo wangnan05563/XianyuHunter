@@ -17,7 +17,7 @@ import io
 import json
 import tempfile
 import zipfile
-from datetime import timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -246,6 +246,19 @@ def test_sanitize_recursive():
     assert "139****5678" in out["desc"]
 
 
+def test_sanitize_converts_datetime_for_digest():
+    ts = datetime(2026, 12, 11, 9, 30, 15, tzinfo=timezone.utc)
+    payload = {
+        "evidence": {"orders": [{"created_at": ts, "delivery_date": date(2026, 12, 12)}]},
+    }
+    out = replay.sanitize(payload)
+    order = out["evidence"]["orders"][0]
+    assert order["created_at"] == "2026-12-11T09:30:15+00:00"
+    assert order["delivery_date"] == "2026-12-12"
+    # digest_of 内部会 json.dumps；此前 datetime 会在这里抛 TypeError
+    assert len(replay.digest_of(out)) == 64
+
+
 # ---------------------------------------------------------------------------
 # FR-13：落库、历史与诊断包
 # ---------------------------------------------------------------------------
@@ -304,6 +317,24 @@ def test_api_build_and_get_and_bundle(tmp_repo, client):
 
     hist = client.get("/api/replay/history/t1", headers=_headers())
     assert hist.status_code == 200 and len(hist.json()["replays"]) == 1
+
+
+def test_api_latest_with_datetime_order_returns_200(tmp_repo, client):
+    """T08738 回归：orders.created_at 是 datetime，latest 不能再 500。"""
+    _seed_task(tmp_repo, execution_state=_snapshot("r-dt"))
+    _seed_item(tmp_repo)
+    _seed_order(
+        tmp_repo,
+        created_at=datetime(2026, 12, 11, 9, 30, tzinfo=timezone.utc),
+    )
+    _emit(tmp_repo, "r-dt", etype="order.failed", stage="execute", message="抢单失败")
+    built = client.post(
+        "/api/replay/build", json={"task_id": "t1", "trace_id": "r-dt"}, headers=_headers(),
+    )
+    assert built.status_code == 200, built.text
+    latest = client.get("/api/replay/latest", params={"task_id": "t1"}, headers=_headers())
+    assert latest.status_code == 200, latest.text
+    assert latest.json()["source"] == "stored"
 
 
 def test_api_build_validation_errors(client):
