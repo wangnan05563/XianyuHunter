@@ -124,6 +124,8 @@ export type {
   BatchRefreshHistoryStatsResult,
   BatchRefreshHistoryCleanupResult,
 } from './batchRefresh'
+export { briefingApi } from './briefing'
+export type { BriefingToday, BriefingMetrics, BriefingRecommendedItem, BriefingEmptyState, BriefingDataNotes, BriefingExport } from './briefing'
 export { tunnelApi } from './tunnel'
 export type {
   TunnelStatus,

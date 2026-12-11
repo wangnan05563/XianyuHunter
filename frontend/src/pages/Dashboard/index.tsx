@@ -16,6 +16,7 @@ import EventStreamSection from './components/EventStreamSection'
 import PriceHistogramCard from './components/PriceHistogramCard'
 import EvalFunnelCard from './components/EvalFunnelCard'
 import TrendModal from './components/TrendModal'
+import BriefingCard from './components/BriefingCard'
 import { API_BASE } from '../../utils/apiBase'
 import { TipButton } from '@/components/TipButton'
 import { CircuitStatusBadge } from '@/components/CircuitStatusBadge'
@@ -364,6 +365,9 @@ export default function Dashboard() {
             style={{ marginBottom: 16 }}
           />
         )}
+
+        {/* FR-01 今日简报：首屏先给结论，再给数字 */}
+        <BriefingCard />
 
         {/* 统计卡 + Sparkline */}
         <StatCardsSection overview={overview} sparklines={sparklines} failed={failedSources} onNavigate={navigate} />
