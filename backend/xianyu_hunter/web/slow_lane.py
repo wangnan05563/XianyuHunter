@@ -73,22 +73,22 @@ SLOW_ROUTES: frozenset[tuple[str, str]] = frozenset({
 
 # 循环 -> 专用道限流器。按循环键控而不是模块级单例：TestClient 每个用例开一个新 portal
 # （新事件循环），单例的限流器会绑在第一个循环上，之后每个用例都在错误的循环里等待。
-_lanes: weakref.WeakKeyDictionary[Any, anyio.to_thread.CapacityLimiter] = weakref.WeakKeyDictionary()
+_lanes: weakref.WeakKeyDictionary[Any, anyio.CapacityLimiter] = weakref.WeakKeyDictionary()
 
 
-def lane_limiter(capacity: int) -> anyio.to_thread.CapacityLimiter:
+def lane_limiter(capacity: int) -> anyio.CapacityLimiter:
     """取当前事件循环的专用道限流器（首用即建，容量变化时同步）。"""
     loop = asyncio.get_running_loop()
     limiter = _lanes.get(loop)
     if limiter is None:
-        limiter = anyio.to_thread.CapacityLimiter(capacity)
+        limiter = anyio.CapacityLimiter(capacity)
         _lanes[loop] = limiter
     elif limiter.total_tokens != capacity:
         limiter.total_tokens = capacity
     return limiter
 
 
-def current_lane_limiter() -> anyio.to_thread.CapacityLimiter | None:
+def current_lane_limiter() -> anyio.CapacityLimiter | None:
     """供测试/观测读取当前循环的专用道；未建立时返回 None。"""
     try:
         loop = asyncio.get_running_loop()
