@@ -4,7 +4,7 @@
 `-Jthreads` 与 `-Jtoken`），而且每档都要用同一套分位算法汇总才可比。回放引擎的
 96 并发已近客户端上限，本脚本的目的就是越过那条线看服务端在哪饱和。
 
-前提：`rerun_jmx_for_jmeter.py` 已派生 `D:/tmp/xh-perf/jmx_native/<base>_native.jmx`，
+前提：`rerun_jmx_for_jmeter.py` 已派生 `C:/pyfix_tmp/xh-perf/jmx_native/<base>_native.jmx`，
 SUT 在 8011 上跑着（本脚本不启停它）。
 
 用法：
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rerun_jmeter_summary import summarize  # noqa: E402  同口径的分位算法
 
 REPO = Path(__file__).resolve().parent
-WORK = Path(r"D:\tmp\xh-perf")
+WORK = Path(r"C:\pyfix_tmp\xh-perf")
 JMX_DIR = WORK / "jmx_native"
 OUT_DIR = WORK / "output"
 RESULTS = REPO / "results"

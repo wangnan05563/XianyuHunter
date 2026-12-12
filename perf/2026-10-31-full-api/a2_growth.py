@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SCRATCH = Path(r"D:/tmp/xh-a2-grow")
+SCRATCH = Path(r"C:/pyfix_tmp/xh-a2-grow")
 OUT_DIR = REPO / "perf" / "2026-10-31-full-api" / "results"
 MULTIPLIER = 5
 DATA_UID = ""  # main() 里由 resolve_data_owner() 填充（该 id 形如手机号，不写死进版本库）

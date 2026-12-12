@@ -18,7 +18,7 @@ RE = pathlib.Path("backend/xianyu_hunter/infra/repo_events.py")
 ER = pathlib.Path("backend/xianyu_hunter/web/routes/evaluations_recompute.py")
 PY = str(REPO_ROOT / ".venv/Scripts/python.exe")
 TESTS = ["tests/test_recompute_batch_payload.py", "tests/test_evaluations_price_filter.py"]
-BASETEMP = "D:/tmp/d3-mutation-basetemp"
+BASETEMP = "C:/pyfix_tmp/d3-mutation-basetemp"
 LOG_PATH = REPO_ROOT / "perf/2026-10-31-full-api/results/d3_mutation_run.log"
 
 LEGS = [
@@ -74,8 +74,8 @@ def to_eol(text: str, src: str) -> str:
 
 
 def run_tests() -> tuple[int, str]:
-    pathlib.Path("D:/tmp/d3-mutation-temp").mkdir(parents=True, exist_ok=True)
-    env = {**os.environ, "TEMP": "D:/tmp/d3-mutation-temp", "TMP": "D:/tmp/d3-mutation-temp"}
+    pathlib.Path("C:/pyfix_tmp/d3-mutation-temp").mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "TEMP": "C:/pyfix_tmp/d3-mutation-temp", "TMP": "C:/pyfix_tmp/d3-mutation-temp"}
     proc = subprocess.run(
         [PY, "-m", "pytest", *TESTS, "-o", "addopts=", "-p", "no:cacheprovider",
          "-q", "--no-header", "-rf", f"--basetemp={BASETEMP}"],

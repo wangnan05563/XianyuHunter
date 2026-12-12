@@ -19,7 +19,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 REPO = Path(__file__).resolve().parents[2]
-SCRATCH = Path(r"D:/tmp/d3-recompute-probe")
+SCRATCH = Path(r"C:/pyfix_tmp/d3-recompute-probe")
 ROUNDS = 3
 COUNT = 500
 

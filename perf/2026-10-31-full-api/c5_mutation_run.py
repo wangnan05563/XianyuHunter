@@ -13,7 +13,7 @@ PD = pathlib.Path("backend/xianyu_hunter/web/routes/price_dashboard.py")
 EL = pathlib.Path("backend/xianyu_hunter/web/routes/evaluations_list.py")
 PY = str(REPO_ROOT / ".venv/Scripts/python.exe")
 TESTS = ["tests/test_evaluations_market_stats_batch.py"]
-BASETEMP = "D:/tmp/c5-mutation-basetemp"
+BASETEMP = "C:/pyfix_tmp/c5-mutation-basetemp"
 
 LEGS = [
     ("L1 评估列表退回逐 task 循环（N+1 回来了）", EL,
@@ -71,7 +71,7 @@ def to_eol(text: str, src: str) -> str:
 
 
 def run_tests() -> tuple[int, str]:
-    env = {**os.environ, "TEMP": "D:/tmp/c5-mutation-temp", "TMP": "D:/tmp/c5-mutation-temp"}
+    env = {**os.environ, "TEMP": "C:/pyfix_tmp/c5-mutation-temp", "TMP": "C:/pyfix_tmp/c5-mutation-temp"}
     proc = subprocess.run(
         [PY, "-m", "pytest", *TESTS, "-o", "addopts=", "-p", "no:cacheprovider",
          "-q", "--no-header", "-rf", f"--basetemp={BASETEMP}"],

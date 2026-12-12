@@ -1,7 +1,7 @@
 mode: python_replay
 sandbox:
   enabled: true
-  cwd: D:\tmp\xh-perf\sandbox
+  cwd: C:\pyfix_tmp\xh-perf\sandbox
   startup_cmd: ''
   pkg: ''
   port: 8011
@@ -23,7 +23,7 @@ sandbox:
   min_output_lines: 20
   process_match:
     mode: pid_file
-    pid_file: D:\tmp\xh-perf\sut.pid
+    pid_file: C:\pyfix_tmp\xh-perf\sut.pid
     name: ''
     cmd_substr: ''
   lifecycle:
@@ -35,7 +35,7 @@ resource_monitor:
   enabled: true
   match:
     mode: pid_file
-    pid_file: D:\tmp\xh-perf\sut.pid
+    pid_file: C:\pyfix_tmp\xh-perf\sut.pid
     name: ''
     cmd_substr: ''
   sample_interval_sec: 2
@@ -46,7 +46,7 @@ resource_monitor:
   - cpu_percent
   - handles
   - threads
-  output_csv: D:\tmp\xh-perf\output\sut_resource.csv
+  output_csv: C:\pyfix_tmp\xh-perf\output\sut_resource.csv
   alert:
     enabled: true
     max_rss_mb: 1800
@@ -62,7 +62,7 @@ target:
     header_name: Authorization
     token_source: file
     token_env: WEB_TOKEN
-    token_file: D:\tmp\xh-perf\token.txt
+    token_file: C:\pyfix_tmp\xh-perf\token.txt
     token_literal: ''
     cookie_name: xh_token
     udv_names:
@@ -1368,7 +1368,7 @@ comparison:
 report:
   formats:
   - markdown
-  output_dir: D:\tmp\xh-perf\output
+  output_dir: C:\pyfix_tmp\xh-perf\output
   percentiles:
   - 50
   - 90
@@ -1377,10 +1377,10 @@ report:
   endpoint_table: true
   group_label_prefixes: []
 results:
-  output_dir: D:\tmp\xh-perf\output
+  output_dir: C:\pyfix_tmp\xh-perf\output
   format: csv
   keep_count: 40
 logging:
   level: INFO
-  file: D:\tmp\xh-perf\output\perf_v2.log
+  file: C:\pyfix_tmp\xh-perf\output\perf_v2.log
   verbose: false

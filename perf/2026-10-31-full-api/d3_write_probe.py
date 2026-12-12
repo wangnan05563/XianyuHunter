@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SCRATCH = Path(r"D:/tmp/d3-write-probe")
+SCRATCH = Path(r"C:/pyfix_tmp/d3-write-probe")
 ROUNDS = 5
 
 sys.path.insert(0, str(REPO / "backend"))

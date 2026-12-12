@@ -17,7 +17,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 PD = pathlib.Path("backend/xianyu_hunter/web/routes/price_dashboard.py")
 PY = str(REPO_ROOT / ".venv/Scripts/python.exe")
 TESTS = ["tests/test_price_category_comparison_cache.py"]
-BASETEMP = "D:/tmp/cmp-mutation-basetemp"
+BASETEMP = "C:/pyfix_tmp/cmp-mutation-basetemp"
 LOG_PATH = REPO_ROOT / "perf/2026-10-31-full-api/results/price_cmp_mutation_run.log"
 
 LEGS = [
@@ -72,8 +72,8 @@ def to_eol(text: str, src: str) -> str:
 
 
 def run_tests() -> tuple[int, str]:
-    pathlib.Path("D:/tmp/cmp-mutation-temp").mkdir(parents=True, exist_ok=True)
-    env = {**os.environ, "TEMP": "D:/tmp/cmp-mutation-temp", "TMP": "D:/tmp/cmp-mutation-temp"}
+    pathlib.Path("C:/pyfix_tmp/cmp-mutation-temp").mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "TEMP": "C:/pyfix_tmp/cmp-mutation-temp", "TMP": "C:/pyfix_tmp/cmp-mutation-temp"}
     proc = subprocess.run(
         [PY, "-m", "pytest", *TESTS, "-o", "addopts=", "-p", "no:cacheprovider",
          "-q", "--no-header", "-rf", f"--basetemp={BASETEMP}"],

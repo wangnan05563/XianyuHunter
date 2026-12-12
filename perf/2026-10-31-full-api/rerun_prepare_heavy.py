@@ -7,7 +7,7 @@ from pathlib import Path
 
 import yaml
 
-PERF = Path(r"D:\tmp\xh-perf")
+PERF = Path(r"C:\pyfix_tmp\xh-perf")
 SRC = Path(r"d:\code\XianyuHunter\perf\2026-10-31-full-api\jmeter-config-v2.yml")
 V1 = Path(r"d:\code\XianyuHunter\perf\2026-10-31-full-api\jmeter-config.yml")
 KEEP = ["baseline_heavy", "stress_heavy_t16", "stress_heavy_t64"]

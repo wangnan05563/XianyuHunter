@@ -28,8 +28,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent
 JMX_TEMPLATE = REPO / "jmeter" / "tasks_options_12.jmx"
-OUT_DIR = Path(r"D:\tmp\xh-perf\output")
-ENV = Path(r"D:\tmp\xh-perf\sandbox\.env")
+OUT_DIR = Path(r"C:\pyfix_tmp\xh-perf\output")
+ENV = Path(r"C:\pyfix_tmp\xh-perf\sandbox\.env")
 JMETER = Path(r"D:\tools\Jmeter\apache-jmeter-5.6.3\bin\ApacheJMeter.jar")
 
 

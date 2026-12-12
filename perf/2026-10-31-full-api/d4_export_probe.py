@@ -17,7 +17,7 @@
 - 旧实现：peak_delta 随 out_mb 同比放大，比值明显 > 1；
 - 新实现：peak_delta 与 out_mb 脱钩（≈ 一个发送块），ms_first ≪ ms_total。
 
-只读 data/xianyu.db（URI mode=ro），不写生产文件；日志文件写在 D:/tmp 下。
+只读 data/xianyu.db（URI mode=ro），不写生产文件；日志文件写在 C:/pyfix_tmp 下。
 """
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ from typing import Any, Callable
 
 REPO = Path(__file__).resolve().parents[2]
 SRC_DB = REPO / "data" / "xianyu.db"
-SCRATCH = Path(r"D:/tmp/d4-export-probe")
+SCRATCH = Path(r"C:/pyfix_tmp/d4-export-probe")
 ROUNDS = 3
 
 sys.path.insert(0, str(REPO / "backend"))

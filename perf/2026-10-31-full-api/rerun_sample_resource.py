@@ -13,8 +13,8 @@ from pathlib import Path
 
 import psutil
 
-PID_FILE = Path(r"D:\tmp\xh-perf\sut.pid")
-OUT = Path(r"D:\tmp\xh-perf\output\sut_resource_soak.csv")
+PID_FILE = Path(r"C:\pyfix_tmp\xh-perf\sut.pid")
+OUT = Path(r"C:\pyfix_tmp\xh-perf\output\sut_resource_soak.csv")
 DURATION = int(sys.argv[1]) if len(sys.argv) > 1 else 1860
 INTERVAL = 5
 

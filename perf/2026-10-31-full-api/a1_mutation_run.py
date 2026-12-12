@@ -20,7 +20,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 DM = pathlib.Path("backend/xianyu_hunter/infra/db_models.py")
 PY = str(REPO_ROOT / ".venv/Scripts/python.exe")
 TESTS = ["tests/test_perf_a1_indexes.py"]
-BASETEMP = "D:/tmp/a1-mutation-basetemp"
+BASETEMP = "C:/pyfix_tmp/a1-mutation-basetemp"
 
 LEGS = [
     ("L1 删 items 索引迁移行（旧库升级后仍无索引）", DM,
@@ -71,8 +71,8 @@ def to_eol(text: str, src: str) -> str:
 
 def run_tests() -> tuple[int, str]:
     env = {
-        "TEMP": "D:/tmp/a1-mutation-temp",
-        "TMP": "D:/tmp/a1-mutation-temp",
+        "TEMP": "C:/pyfix_tmp/a1-mutation-temp",
+        "TMP": "C:/pyfix_tmp/a1-mutation-temp",
     }
     proc = subprocess.run(
         [PY, "-m", "pytest", *TESTS, "-o", "addopts=", "-p", "no:cacheprovider",

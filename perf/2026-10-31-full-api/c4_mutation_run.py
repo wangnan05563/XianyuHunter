@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 TARGET = pathlib.Path("backend/xianyu_hunter/modules/login_strategy.py")
-BASELINE = pathlib.Path("D:/tmp/login_strategy.baseline.py")
+BASELINE = pathlib.Path("C:/pyfix_tmp/login_strategy.baseline.py")
 PY = ".venv/Scripts/python.exe"
 
 NEW_SQL_BODY = '''            key_names = sorted(self.KEY_COOKIES)

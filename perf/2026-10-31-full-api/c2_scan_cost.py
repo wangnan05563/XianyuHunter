@@ -20,7 +20,7 @@ from datetime import timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
-TMP = Path(r"D:/tmp/xh-c2-scan")
+TMP = Path(r"C:/pyfix_tmp/xh-c2-scan")
 TMP.mkdir(parents=True, exist_ok=True)
 import os
 os.chdir(TMP)

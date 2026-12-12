@@ -31,7 +31,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 PERF = REPO / "perf" / "2026-10-31-full-api"
-SANDBOX = Path(r"D:/tmp/xh-perf-b4b/sandbox")
+SANDBOX = Path(r"C:/pyfix_tmp/xh-perf-b4b/sandbox")
 MB = 1024 * 1024
 sys.path.insert(0, str(PERF))
 

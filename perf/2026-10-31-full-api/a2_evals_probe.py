@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SCRATCH = Path(r"D:/tmp/xh-a2-probe")
+SCRATCH = Path(r"C:/pyfix_tmp/xh-a2-probe")
 
 SQL_LOG: list[str] = []
 

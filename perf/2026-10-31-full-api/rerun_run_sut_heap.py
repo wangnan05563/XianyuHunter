@@ -20,8 +20,8 @@ from collections import Counter
 import psutil
 import uvicorn
 
-PID_FILE = r"D:\tmp\xh-perf\sut.pid"
-OUT_FILE = r"D:\tmp\xh-perf\output\heap_series.jsonl"
+PID_FILE = r"C:\pyfix_tmp\xh-perf\sut.pid"
+OUT_FILE = r"C:\pyfix_tmp\xh-perf\output\heap_series.jsonl"
 INTERVAL = 60
 TOP = 8
 

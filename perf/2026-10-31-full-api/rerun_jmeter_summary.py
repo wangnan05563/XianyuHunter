@@ -6,7 +6,7 @@ TPS = 样本数 ÷（末时间戳 − 首时间戳），分位数按「排序后
 工具的数字不可并列。
 
 用法：
-    python rerun_jmeter_summary.py D:/tmp/xh-perf/output/jmeter_light_t96.jtl
+    python rerun_jmeter_summary.py C:/pyfix_tmp/xh-perf/output/jmeter_light_t96.jtl
 """
 import csv
 import json

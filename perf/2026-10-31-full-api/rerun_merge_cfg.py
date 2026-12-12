@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-PERF = Path(r"D:\tmp\xh-perf")
+PERF = Path(r"C:\pyfix_tmp\xh-perf")
 OUT = PERF / "output"
 
 base = yaml.safe_load((PERF / "jmeter-config-rerun.yml").read_text(encoding="utf-8"))

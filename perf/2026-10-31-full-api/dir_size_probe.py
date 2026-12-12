@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 
 from xianyu_hunter.web.routes import api_vector_admin as va  # noqa: E402
 
-WORK = Path("D:/tmp/dir_size_probe")
+WORK = Path("C:/pyfix_tmp/dir_size_probe")
 SNAPSHOT_DIRS = 8
 FILES_PER_DIR = 400
 BYTES_PER_FILE = 4096

@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SCRATCH = Path(r"D:/tmp/xh-c2-probe")
+SCRATCH = Path(r"C:/pyfix_tmp/xh-c2-probe")
 
 FILE_OPS: dict[str, int] = {}
 SQL_STATEMENTS: list[str] = []

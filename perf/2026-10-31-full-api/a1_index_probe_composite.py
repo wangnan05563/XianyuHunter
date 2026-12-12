@@ -1,7 +1,7 @@
 """A1 追加实验：单列索引在 orders/task_links 上未被选用，试复合形态
 
-用法：先跑主探针并保留库（`A1_PROBE_DIR=D:/tmp/a1-idx-probe python a1_index_probe.py`），
-再 `python a1_index_probe_composite.py D:/tmp/a1-idx-probe/probe.db`。
+用法：先跑主探针并保留库（`A1_PROBE_DIR=C:/pyfix_tmp/a1-idx-probe python a1_index_probe.py`），
+再 `python a1_index_probe_composite.py C:/pyfix_tmp/a1-idx-probe/probe.db`。
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-DB = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(r"D:/tmp/a1-idx-probe/probe.db")
+DB = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(r"C:/pyfix_tmp/a1-idx-probe/probe.db")
 ROUNDS = 15
 
 ORDERS_SQL = "select * from orders where type = 'dry_run' order by created_at desc limit 20"

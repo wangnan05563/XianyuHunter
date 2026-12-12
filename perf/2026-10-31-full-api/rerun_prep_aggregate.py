@@ -9,7 +9,7 @@ import json
 import shutil
 from pathlib import Path
 
-PERF = Path(r"D:\tmp\xh-perf")
+PERF = Path(r"C:\pyfix_tmp\xh-perf")
 OUT = PERF / "output"
 
 WALLS = [

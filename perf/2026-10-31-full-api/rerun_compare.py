@@ -13,8 +13,8 @@ import json
 from pathlib import Path
 
 BASE = Path(r"d:\code\XianyuHunter\perf\2026-10-31-full-api\results\agg_phases.json")
-RERUN = Path(r"D:\tmp\xh-perf\output\agg_phases.json")
-OUT = Path(r"D:\tmp\xh-perf\output\rerun_vs_baseline.json")
+RERUN = Path(r"C:\pyfix_tmp\xh-perf\output\agg_phases.json")
+OUT = Path(r"C:\pyfix_tmp\xh-perf\output\rerun_vs_baseline.json")
 
 PHASES = ["baseline_heavy", "baseline_light", "stress_heavy_t16", "stress_heavy_t64",
           "stress_light_t16", "stress_light_t48", "stress_light_t96",

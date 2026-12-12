@@ -9,7 +9,7 @@ import sys
 
 import uvicorn
 
-PID_FILE = r"D:\tmp\xh-perf\sut.pid"
+PID_FILE = r"C:\pyfix_tmp\xh-perf\sut.pid"
 with open(PID_FILE, "w", encoding="ascii") as f:
     f.write(str(os.getpid()))
 

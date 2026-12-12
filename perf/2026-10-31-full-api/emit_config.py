@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-PERF = Path(r"D:\tmp\xh-perf")
+PERF = Path(r"C:\pyfix_tmp\xh-perf")
 groups = json.loads((PERF / "groups.json").read_text(encoding="utf-8"))
 mixed = json.loads((PERF / "mixed.json").read_text(encoding="utf-8"))
 PORT = 8011

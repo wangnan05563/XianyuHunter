@@ -22,7 +22,7 @@ from pathlib import Path
 
 import psutil
 
-OUT = Path(r"D:\tmp\xh-perf\output\sys_io.csv")
+OUT = Path(r"C:\pyfix_tmp\xh-perf\output\sys_io.csv")
 DURATION = int(sys.argv[1]) if len(sys.argv) > 1 else 1900
 INTERVAL = 5
 

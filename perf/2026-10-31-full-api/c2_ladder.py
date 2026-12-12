@@ -25,7 +25,7 @@ import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SANDBOX = Path(r"D:/tmp/xh-c2-srv")
+SANDBOX = Path(r"C:/pyfix_tmp/xh-c2-srv")
 OUT_DIR = REPO / "perf" / "2026-10-31-full-api" / "results"
 PROBE_UID = "135379001"
 

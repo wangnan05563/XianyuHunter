@@ -27,7 +27,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SCRATCH = Path(r"D:/tmp/xh-a2-ab")
+SCRATCH = Path(r"C:/pyfix_tmp/xh-a2-ab")
 OUT_DIR = REPO / "perf" / "2026-10-31-full-api" / "results"
 SQL_LOG: list[str] = []
 

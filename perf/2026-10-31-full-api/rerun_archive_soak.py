@@ -9,7 +9,7 @@ import json
 import shutil
 from pathlib import Path
 
-SRC = Path(r"D:\tmp\xh-perf\output")
+SRC = Path(r"C:\pyfix_tmp\xh-perf\output")
 DST = Path(r"d:\code\XianyuHunter\perf\2026-10-31-full-api\results")
 
 shutil.copy2(SRC / "sut_resource_soak.csv", DST / "rerun_soak_resource_r1.csv")

@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-PERF = Path(r"D:\tmp\xh-perf")
+PERF = Path(r"C:\pyfix_tmp\xh-perf")
 REPO = Path(r"d:\code\XianyuHunter\perf\2026-10-31-full-api")
 SRC = REPO / "jmeter-config-v2.yml"
 SSE_SAMPLER = "GET /api/tasks/t0134ee45/links/live"

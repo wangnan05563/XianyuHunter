@@ -8,7 +8,7 @@ import re
 import sys
 from pathlib import Path
 
-PERF = Path(r"D:\tmp\xh-perf")
+PERF = Path(r"C:\pyfix_tmp\xh-perf")
 RULES = json.loads((PERF / "tier-rules.json").read_text(encoding="utf-8"))
 SPEC = json.loads((PERF / "output" / "openapi.json").read_text(encoding="utf-8"))
 SEEDS = RULES["seeds"]

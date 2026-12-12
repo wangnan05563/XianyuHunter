@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SCRATCH = Path(r"D:/tmp/c5-market-stats-probe")
+SCRATCH = Path(r"C:/pyfix_tmp/c5-market-stats-probe")
 TASKS = 20
 ROUNDS = 7
 TS = datetime(2026, 11, 1)

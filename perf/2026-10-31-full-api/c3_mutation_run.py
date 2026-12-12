@@ -23,7 +23,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 AT = pathlib.Path("backend/xianyu_hunter/web/routes/api_templates.py")
 PY = str(REPO_ROOT / ".venv/Scripts/python.exe")
 TESTS = ["tests/test_templates_memo.py"]
-BASETEMP = "D:/tmp/c3-mutation-basetemp"
+BASETEMP = "C:/pyfix_tmp/c3-mutation-basetemp"
 
 LEGS = [
     ("L1 指纹不参与命中判定（外部编辑被当命中）", AT,

@@ -18,7 +18,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 SRC_DB = REPO / "data" / "xianyu.db"
-SCRATCH = Path(r"D:/tmp/a5-like-probe")
+SCRATCH = Path(r"C:/pyfix_tmp/a5-like-probe")
 ROUNDS = 15
 
 sys.path.insert(0, str(REPO / "backend"))

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import yaml
 
-PERF = Path(r"D:\tmp\xh-perf")
+PERF = Path(r"C:\pyfix_tmp\xh-perf")
 sys.path.insert(0, str(PERF))
 sys.path.insert(0, str(Path(r"C:\Users\hspcadmin\.qoder-cn\skills\jmeter-performance-test\scripts")))
 

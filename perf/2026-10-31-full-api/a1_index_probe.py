@@ -22,7 +22,7 @@ from pathlib import Path
 
 # 默认带 PID：固定目录名在并发探针下会互相 rmtree（D1 的事故形态）；
 # 需要把库留给 a1_index_probe_composite.py 时用 A1_PROBE_DIR 指一个固定目录
-SCRATCH = Path(os.environ.get("A1_PROBE_DIR") or f"D:/tmp/a1-idx-probe-{os.getpid()}")
+SCRATCH = Path(os.environ.get("A1_PROBE_DIR") or f"C:/pyfix_tmp/a1-idx-probe-{os.getpid()}")
 ROWS = 20000
 WRITE_ROWS = 3000
 ROUNDS = 15

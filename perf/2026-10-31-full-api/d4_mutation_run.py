@@ -19,7 +19,7 @@ LG = pathlib.Path("backend/xianyu_hunter/web/routes/api_logs.py")
 DB = pathlib.Path("backend/xianyu_hunter/web/routes/api_db_admin.py")
 PY = str(REPO_ROOT / ".venv/Scripts/python.exe")
 TESTS = ["tests/test_export.py"]
-BASETEMP = "D:/tmp/d4-mutation-basetemp"
+BASETEMP = "C:/pyfix_tmp/d4-mutation-basetemp"
 
 LEGS = [
     ("L1 CSV 只在末尾发一次（先拼满）", EX,
@@ -99,8 +99,8 @@ def to_eol(text: str, src: str) -> str:
 def run_tests() -> tuple[int, str]:
     # C 盘无可用空间，pytest 的临时目录必须落在 D 盘且预先存在：
     # 缺目录时 fixture 的 TemporaryDirectory 会直接 setup 失败（表现为一堆 error）
-    pathlib.Path("D:/tmp/d4-mutation-temp").mkdir(parents=True, exist_ok=True)
-    env = {**os.environ, "TEMP": "D:/tmp/d4-mutation-temp", "TMP": "D:/tmp/d4-mutation-temp"}
+    pathlib.Path("C:/pyfix_tmp/d4-mutation-temp").mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "TEMP": "C:/pyfix_tmp/d4-mutation-temp", "TMP": "C:/pyfix_tmp/d4-mutation-temp"}
     proc = subprocess.run(
         [PY, "-m", "pytest", *TESTS, "-o", "addopts=", "-p", "no:cacheprovider",
          "-q", "--no-header", "-rf", f"--basetemp={BASETEMP}"],

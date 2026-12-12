@@ -16,7 +16,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 BASE = "http://127.0.0.1:8011"
-ENV = r"D:\tmp\xh-perf\sandbox\.env"
+ENV = r"C:\pyfix_tmp\xh-perf\sandbox\.env"
 TOK = re.search(r"^WEB_TOKEN=(.+)$", open(ENV, encoding="utf-8").read(), re.M).group(1).strip()
 HDR = {"Authorization": "Bearer " + TOK}
 

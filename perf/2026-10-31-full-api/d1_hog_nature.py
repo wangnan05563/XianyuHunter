@@ -35,7 +35,7 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SCRATCH = Path(r"D:/tmp/xh-d1-hog")
+SCRATCH = Path(r"C:/pyfix_tmp/xh-d1-hog")
 OUT_DIR = REPO / "perf" / "2026-10-31-full-api" / "results"
 
 CPU_ANCHOR_IS_FULL_SCALE = 0.596  # 本机忙等锚点的实测值；见下方 classify 的说明

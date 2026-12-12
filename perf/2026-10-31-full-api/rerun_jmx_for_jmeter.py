@@ -6,19 +6,19 @@
 线程数 / 爬坡 / 时长改成 `${__P(...)}` 变量，一份文件就能跑任意并发档。
 
 为什么 token 走 `-J` 而不是写进文件：令牌不进仓库；运行时从
-`D:/tmp/xh-perf/token.txt` 读出来由命令行传入。
+`C:/pyfix_tmp/xh-perf/token.txt` 读出来由命令行传入。
 
 用法：
     python rerun_jmx_for_jmeter.py            # 派生三份（读/写/混合）
-    jmeter -n -t D:/tmp/xh-perf/jmx_native/reads_light_native.jmx \
+    jmeter -n -t C:/pyfix_tmp/xh-perf/jmx_native/reads_light_native.jmx \
            -Jthreads=96 -Jduration=300 -Jhost=127.0.0.1 -Jport=8011 -Jtoken=<token> \
-           -l D:/tmp/xh-perf/output/jmeter_light_t96.jtl
+           -l C:/pyfix_tmp/xh-perf/output/jmeter_light_t96.jtl
 """
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent
-WORK = Path(r"D:\tmp\xh-perf")
+WORK = Path(r"C:\pyfix_tmp\xh-perf")
 OUT = WORK / "jmx_native"
 SOURCES = ("reads_light.jmx", "reads_heavy.jmx", "writes_idem.jmx", "mixed_biz_no_sse.jmx")
 # mixed_biz_no_sse 由 rerun_prepare_soak.py 派生到临时工作区，不在仓库 jmx/ 下

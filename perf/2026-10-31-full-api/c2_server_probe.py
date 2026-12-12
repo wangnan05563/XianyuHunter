@@ -31,7 +31,7 @@ import urllib.request
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SANDBOX = Path(r"D:/tmp/xh-c2-srv")
+SANDBOX = Path(r"C:/pyfix_tmp/xh-c2-srv")
 N = 30
 PROBE_UID = "135379001"  # 合成 unb，非真实账号
 

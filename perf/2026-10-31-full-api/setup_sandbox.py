@@ -13,8 +13,8 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-SANDBOX = Path(r"D:\tmp\xh-perf\sandbox")
-OUT = Path(r"D:\tmp\xh-perf\output")
+SANDBOX = Path(r"C:\pyfix_tmp\xh-perf\sandbox")
+OUT = Path(r"C:\pyfix_tmp\xh-perf\output")
 
 
 def build_sandbox() -> None:

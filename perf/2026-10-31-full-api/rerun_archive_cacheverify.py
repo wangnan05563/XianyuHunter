@@ -4,7 +4,7 @@ import json
 import shutil
 from pathlib import Path
 
-SRC = Path(r"D:\tmp\xh-perf\output")
+SRC = Path(r"C:\pyfix_tmp\xh-perf\output")
 DST = Path(r"d:\code\XianyuHunter\perf\2026-10-31-full-api\results")
 
 for phase, wall in (("stress_heavy_t16", 60.5), ("stress_heavy_t64", 60.3)):

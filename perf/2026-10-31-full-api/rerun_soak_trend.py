@@ -3,7 +3,7 @@ import csv
 import statistics
 from pathlib import Path
 
-CSV = Path(r"D:\tmp\xh-perf\output\sut_resource_soak.csv")
+CSV = Path(r"C:\pyfix_tmp\xh-perf\output\sut_resource_soak.csv")
 
 
 def load():

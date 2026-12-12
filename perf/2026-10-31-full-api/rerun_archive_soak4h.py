@@ -15,7 +15,7 @@ import shutil
 import statistics
 from pathlib import Path
 
-SRC = Path(r"D:\tmp\xh-perf\output")
+SRC = Path(r"C:\pyfix_tmp\xh-perf\output")
 DST = Path(__file__).resolve().parent / "results"
 WINDOW = 1800          # 30 min 一段，与 30 min 那轮的窗口同宽，便于直接对比
 

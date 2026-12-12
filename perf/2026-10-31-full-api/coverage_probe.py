@@ -12,7 +12,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-PERF = Path(r"D:\tmp\xh-perf")
+PERF = Path(r"C:\pyfix_tmp\xh-perf")
 BASE = "http://127.0.0.1:8011"
 NON_ASCII = re.compile(r"[^\x00-\x7f]")
 
