@@ -78,6 +78,23 @@ def test_put_menu_persists_and_reads_back(menu_client):
         assert by_key[key]["path"], f"{key} 缺少 path"
 
 
+def test_get_menu_include_hidden_for_admin(menu_client):
+    """菜单管理页必须能读到隐藏项，否则隐藏后无法单独恢复（T08353 回归）"""
+    client, _ = menu_client
+    assert client.put("/api/menu", json=FRONTEND_PAYLOAD).status_code == 200
+
+    visible = {m["key"] for m in client.get("/api/menu").json()["menus"]}
+    assert "orders" not in visible
+
+    all_items = {
+        m["key"]: m
+        for m in client.get("/api/menu", params={"include_hidden": True}).json()["menus"]
+    }
+    assert "orders" in all_items
+    assert all_items["orders"]["visible"] is False
+    assert all_items["tasks"]["sort_order"] == 3
+
+
 def test_legacy_items_payload_is_rejected(menu_client):
     """旧形状必须 422 —— 这条断言用于锁住契约方向，防止前端改回 items/menu_key"""
     client, _ = menu_client

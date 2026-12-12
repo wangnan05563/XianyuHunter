@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
@@ -40,17 +40,25 @@ class MenuUpdateBody(BaseModel):
 
 
 @router.get("")
-def get_menu(request: Request) -> dict[str, Any]:
+def get_menu(
+    request: Request,
+    include_hidden: bool = Query(
+        False,
+        description="是否包含用户隐藏的菜单项；菜单管理页需要 true 才能恢复隐藏项",
+    ),
+) -> dict[str, Any]:
     """获取当前用户菜单
 
-    返回 {menus: [...], groups: [...]}，menus 已按 sort_order 升序排列，仅包含 visible=True 的项。
+    返回 {menus: [...], groups: [...]}，menus 已按 sort_order 升序排列。
+    默认仅包含 visible=True 的项，供侧栏渲染；菜单管理页传 include_hidden=true，
+    以便隐藏项仍显示在表格中并可重新勾选恢复。
     用户无配置时返回 registry 默认值。
     groups 是分组元数据（key/label/icon，FR-B-5）：分组的中文名与图标此前只在前端硬编码，
     与 registry 的 category 值各自维护会漂移；下发后前端 SubMenu 与面包屑都以 registry 为准。
     """
     user_id = getattr(request.state, "user_id", _DEFAULT_USER_ID)
     manager = get_menu_manager()
-    menus = manager.get_menus(user_id)
+    menus = manager.get_menus(user_id, include_hidden=include_hidden)
     return {"menus": menus, "groups": manager.get_groups()}
 
 

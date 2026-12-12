@@ -115,6 +115,12 @@ export const menuApi = {
   get: () =>
     client.get<MenuPayload>('/api/menu').then((r) => r.data.menus),
 
+  // 菜单管理页专用：包含隐藏项，否则隐藏后该行从表格消失，无法单独恢复
+  getAll: () =>
+    client
+      .get<MenuPayload>('/api/menu', { params: { include_hidden: true } })
+      .then((r) => r.data.menus),
+
   // 获取菜单 + 分组元数据：侧栏构建与面包屑需要分组图标，走这条通道
   getWithGroups: () =>
     client.get<MenuPayload>('/api/menu').then((r) => ({

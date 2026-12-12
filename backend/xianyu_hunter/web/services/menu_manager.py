@@ -175,23 +175,27 @@ class MenuManager:
             for g in self._groups
         ]
 
-    def get_menus(self, user_id: str) -> list[dict[str, Any]]:
+    def get_menus(self, user_id: str, *, include_hidden: bool = False) -> list[dict[str, Any]]:
         """获取用户菜单（合并 registry 默认值 + 用户级覆盖）
 
         合并规则：
         1. 以 registry 默认值为基底；
         2. 用户配置覆盖 visible / sort_order；
         3. 按 sort_order 升序排列；重复排序值按 key 升序稳定排序；
-        4. 仅返回 visible=True 的项；
+        4. include_hidden=False 时仅返回 visible=True 的项（侧栏口径）；
+           include_hidden=True 时返回全部项（菜单管理页口径，隐藏项仍可恢复）。
         5. 用户无配置时返回 registry 默认值（default_visible=True 的项）。
 
-        缓存：60 秒 TTL，update_menu_config / reset_menu_config 主动失效。
+        缓存：60 秒 TTL，缓存完整合并结果；返回前按 include_hidden 过滤，
+        避免两种口径各存一份缓存导致失效不一致。
+        update_menu_config / reset_menu_config 主动失效。
         为什么不在缓存命中时返回拷贝：调用方只读消费，未观察到外部 mutate 行为，
         避免深拷贝开销；如未来需要外部修改，再调整为返回 copy.deepcopy。
         """
         cached = self._cache.get(user_id)
         if cached and (time.time() - cached[0]) < _CACHE_TTL:
-            return cached[1]
+            merged = cached[1]
+            return merged if include_hidden else [m for m in merged if m["visible"]]
 
         user_configs = self._load_user_configs(user_id)
 
@@ -227,11 +231,12 @@ class MenuManager:
         # 重复 sort_order 用 key 做第二排序键：旧数据或并发写入产生同值时，
         # 每次 GET 仍给出同一顺序，避免侧栏顺序在刷新间跳动。
         merged.sort(key=lambda x: (x["sort_order"], x["key"]))
-        merged = [m for m in merged if m["visible"]]
 
-        # 写入缓存：dict 读写原子性由 GIL 保证，无需持锁
+        # 缓存完整合并结果（含隐藏项）；返回前再按调用口径过滤。
+        # 这样侧栏（visible only）与菜单管理（include_hidden）共用一份缓存，
+        # 不会因两种口径互相覆盖导致隐藏项在管理页时有时无。
         self._cache[user_id] = (time.time(), merged)
-        return merged
+        return merged if include_hidden else [m for m in merged if m["visible"]]
 
     def update_menu_config(self, user_id: str, menus: list[dict[str, Any]]) -> None:
         """更新用户菜单配置（UPSERT）

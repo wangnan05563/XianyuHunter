@@ -79,7 +79,7 @@ export default function MenuAdmin() {
   const loadMenus = useCallback(async (): Promise<void> => {
     setLoading(true)
     try {
-      const data = await menuApi.get()
+      const data = await menuApi.getAll()
       setRows(
         data.map((m) => ({
           ...m,
