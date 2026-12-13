@@ -610,6 +610,14 @@ body .ant-notification .ant-btn-primary:hover {
   font-weight: 500;
 }
 
+/* 窄屏隐藏面包屑：Header 固定 56px 高，面包屑换行会把左侧 flex 容器撑到 150px+，
+   溢出内容向下覆盖智能客服的「打开会话列表」按钮（T08326 / T08767）。 */
+@media (max-width: 768px) {
+  .app-breadcrumb {
+    display: none;
+  }
+}
+
 /* ============ 品牌区 ============ */
 .brand-area {
   display: flex;

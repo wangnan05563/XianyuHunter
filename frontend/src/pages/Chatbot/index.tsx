@@ -1603,6 +1603,7 @@ function MessageBubble({ message: msg, sessionId }: { readonly message: Message;
     isUser &&
     !msg.id.startsWith('temp-') &&
     !msg.is_recalled &&
+    msg.status !== 'failed' &&
     Date.now() - new Date(msg.created_at).getTime() < 120000
   // M4 已撤回：渲染灰色占位
   if (msg.is_recalled) {
@@ -1656,7 +1657,7 @@ function MessageBubble({ message: msg, sessionId }: { readonly message: Message;
                 </TipButton>
               )}
               {/* M4：已送达消息显示撤回按钮（2 分钟内） */}
-              {canRecall && !msg.status && (
+              {canRecall && (
                 <TipButton
                   size="small"
                   type="link"

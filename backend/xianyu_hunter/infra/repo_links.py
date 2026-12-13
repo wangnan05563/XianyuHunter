@@ -82,6 +82,10 @@ class TaskLinksMixin:
         # 避免因闲鱼反爬返回的不相关商品污染关联面板
         if not task:
             return True
+        # 手动添加的关联允许为空标题/不带价格：用户明确添加的行必须可见，
+        # 不能再用任务关键词/价格条件把它过滤掉（T08283 / T08761）。
+        if row.get("source") == "manual":
+            return True
         keyword = task.get("keyword")
         if not keyword:
             return True

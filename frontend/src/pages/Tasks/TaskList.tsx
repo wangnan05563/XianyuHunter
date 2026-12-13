@@ -750,7 +750,8 @@ export default function TaskList() {
       render: (text: string, record: TaskLink & { _isLive?: boolean }) => (
         <Space>
           {record._isLive && <Tag color="blue">实时</Tag>}
-          <span>{text || '-'}</span>
+          {record.source === 'manual' && <Tag color="orange">手动</Tag>}
+          <span>{text || (record.source === 'manual' ? `手动添加：${record.link_key}` : '-')}</span>
         </Space>
       ),
     },

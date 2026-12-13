@@ -45,8 +45,18 @@ def _uuid32() -> str:
 
 
 def _serialize_dt(dt: datetime | None) -> str | None:
-    """datetime → isoformat 字符串；None 透传"""
-    return dt.isoformat() if dt is not None else None
+    """datetime → 带时区的 ISO 字符串；None 透传
+
+    SQLite 的 DateTime 列不保存时区，读出来是 naive datetime。数据库统一存 UTC，
+    因此 naive 值按 UTC 补齐 tzinfo，避免浏览器把 UTC 当本地时间解析（T08333 / T08768）。
+    """
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    else:
+        dt = dt.astimezone(timezone.utc)
+    return dt.isoformat()
 
 
 class ChatbotRepository:
