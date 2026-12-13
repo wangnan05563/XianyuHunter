@@ -135,6 +135,7 @@ export default function MobileNotifications() {
           aria-label="通知状态筛选"
           placeholder="全部状态"
           allowClear
+          value={filterStatus}
           style={{ flex: 1, minWidth: 140 }}
           onChange={(v: NotificationStatus) => setFilterStatus(v)}
           options={[

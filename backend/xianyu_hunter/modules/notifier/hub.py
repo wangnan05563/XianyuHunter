@@ -21,7 +21,7 @@ import asyncio
 import os
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
 from xianyu_hunter.domain.events import Event, EventType, severity_of
@@ -64,6 +64,7 @@ def _outbox_payload(event: Event) -> dict:
         "payload": event.payload or {},
         "severity": event.severity or "",
         "user_id": getattr(event, "user_id", "") or "",
+        "request_id": getattr(event, "request_id", "") or "",
         "timestamp": event.timestamp.isoformat() if isinstance(event.timestamp, datetime) else None,
     }
 
@@ -74,15 +75,21 @@ def _event_from_outbox_payload(payload: dict) -> Event | None:
         etype = EventType(str(payload.get("event_type") or ""))
     except ValueError:
         return None
-    stamp = datetime.now()
+    stamp = datetime.now(timezone.utc)
     raw_ts = payload.get("timestamp")
     if isinstance(raw_ts, str) and raw_ts:
         try:
             stamp = datetime.fromisoformat(raw_ts)
         except ValueError:
             pass
+    # 无时区的时间戳统一按 UTC 解释：Notifier 模板/免打扰都按时区感知处理，
+    # naive datetime 会与其它 aware 时间比较时报 TypeError。
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=timezone.utc)
     body = payload.get("payload")
-    if not isinstance(body, dict):
+    if body is None:
+        body = {}  # 旧格式行（只存 event_type/task/item）没有正文，不能造出 {"value": None}
+    elif not isinstance(body, dict):
         body = {"value": body}
     return Event(
         type=etype,
@@ -92,6 +99,7 @@ def _event_from_outbox_payload(payload: dict) -> Event | None:
         timestamp=stamp,
         severity=payload.get("severity") or "",
         user_id=payload.get("user_id") or "",
+        request_id=payload.get("request_id") or "",
     )
 
 
@@ -160,6 +168,9 @@ class NotifierHub:
         self._outbox_thread: threading.Thread | None = None
         self._outbox_interval_s = _outbox_interval_from_env()
         self._outbox_stats: dict[str, int] = {"sent": 0, "retried": 0, "dead": 0}
+        # stats 由重投线程写、UI/健康检查线程读：dict 拷贝在 GIL 下看似安全，
+        # 但「读-改-写」累加会丢更新，统一用锁保护。
+        self._outbox_stats_lock = threading.Lock()
 
     # ---- NFR-04 Outbox 重投 ----
     def set_outbox(self, outbox, interval_s: float | None = None) -> None:
@@ -185,7 +196,15 @@ class NotifierHub:
         return self._outbox is not None
 
     def outbox_stats(self) -> dict[str, int]:
-        return dict(self._outbox_stats)
+        with self._outbox_stats_lock:
+            return dict(self._outbox_stats)
+
+    def _add_outbox_stats(self, stats: dict[str, int] | None) -> None:
+        if not stats:
+            return
+        with self._outbox_stats_lock:
+            for k, v in stats.items():
+                self._outbox_stats[k] = self._outbox_stats.get(k, 0) + int(v)
 
     def _outbox_worker_loop(self) -> None:
         # 首轮延后一个间隔：启动期容器尚未完全就绪，避免与初始化写库争用
@@ -194,16 +213,13 @@ class NotifierHub:
         while True:
             try:
                 stats = self._outbox.dispatch_pending(self._redeliver)
-                for k, v in (stats or {}).items():
-                    self._outbox_stats[k] = self._outbox_stats.get(k, 0) + int(v)
+                self._add_outbox_stats(stats)
                 if any((stats or {}).values()):
                     logger.info(f"[outbox] 重投轮次结果 {stats}")
                 # 每 10 轮清理一次已收尾行：接入生产后每事件一行，必须设保留期
                 rounds += 1
                 if rounds % 10 == 0:
-                    self._outbox_stats["pruned"] = (
-                        self._outbox_stats.get("pruned", 0) + sum(self._outbox.prune().values())
-                    )
+                    self._add_outbox_stats({"pruned": sum(self._outbox.prune().values())})
             except Exception as exc:  # noqa: BLE001 —— 辅助层不得反噬主链路
                 logger.warning(f"[outbox] 重投轮次失败: {exc}")
             time.sleep(self._outbox_interval_s)
@@ -325,9 +341,19 @@ class NotifierHub:
         row_id = None
         if outbox is not None:
             try:
-                from xianyu_hunter.modules.notifier.outbox import make_dedup_key
-                extra = getattr(event, "dedup_key", "") or ""
-                key = make_dedup_key(event.type.value, event.task_id, event.item_id, extra)
+                from xianyu_hunter.modules.notifier.outbox import make_event_dedup_key
+                payload = event.payload if isinstance(event.payload, dict) else {}
+                # 额外身份：摘要用 digest_key（否则所有摘要共用 "notify_sent:::"，
+                # 首条之后再也不会有 Outbox 行）；普通事件退回 request_id。
+                extra = str(
+                    payload.get("digest_key") or payload.get("dedup_key")
+                    or getattr(event, "request_id", "") or ""
+                )
+                stamp = event.timestamp.isoformat() if isinstance(event.timestamp, datetime) else ""
+                key = make_event_dedup_key(
+                    event.type.value, event.task_id, event.item_id,
+                    str(getattr(event, "user_id", "") or "default"), extra, stamp,
+                )
                 row_id = outbox.enqueue(
                     event.type.value, key,
                     _outbox_payload(event),

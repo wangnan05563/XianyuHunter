@@ -153,8 +153,88 @@ def test_prune_keeps_pending_and_recent_rows(repo, outbox):
         conn.execute(table.update().where(table.c.dedup_key == "k-old-sent")
                      .values(sent_at=now - timedelta(days=10)))
         conn.execute(table.update().where(table.c.dedup_key == "k-dead")
-                     .values(status="dead", created_at=now - timedelta(days=40)))
+                     .values(status="dead", created_at=now - timedelta(days=40),
+                             next_retry_at=now - timedelta(days=40)))
 
     stats = outbox.prune(now=now)
     assert stats == {"sent": 1, "dead": 1}
     assert {r.dedup_key for r in _rows(repo)} == {"k-sent", "k-pending"}
+
+
+def test_dead_row_is_pruned_by_death_time_not_created_at(repo, outbox):
+    """长期 pending 后才死的行不能因为 created_at 老就被立刻清掉"""
+    dead = outbox.enqueue("e", "k-late-dead", {"a": 1})
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    table = NotificationOutboxRow.__table__
+    with repo.engine.begin() as conn:
+        conn.execute(table.update().where(table.c.id == dead).values(
+            status="dead", created_at=now - timedelta(days=90),
+            next_retry_at=now - timedelta(days=1),   # 昨天才死
+        ))
+
+    assert outbox.prune(now=now)["dead"] == 0
+    with repo.engine.begin() as conn:
+        conn.execute(table.update().where(table.c.id == dead).values(
+            next_retry_at=now - timedelta(days=40)))
+    assert outbox.prune(now=now)["dead"] == 1
+
+
+def test_repeated_event_same_ids_gets_its_own_outbox_row(repo, outbox):
+    """同一商品第二次降价不能被旧 dedup_key 判成「已入队」而失去补发保护"""
+    notifier = FakeNotifier()
+    hub = _hub_with(outbox, notifier)
+    first = Event(type=EventType.PRICE_DROPPED, task_id="t", item_id="i",
+                  payload={"new_price": 600})
+    second = Event(type=EventType.PRICE_DROPPED, task_id="t", item_id="i",
+                   payload={"new_price": 580}, timestamp=first.timestamp + timedelta(seconds=1))
+
+    _dispatch(hub, first)
+    _dispatch(hub, second)
+    rows = _rows(repo)
+    assert len(rows) == 2, "第二条事件必须有自己的 Outbox 行"
+    assert {r.status for r in rows} == {"sent"}
+
+
+def test_same_event_dispatched_twice_dedupes_by_identity(repo, outbox):
+    notifier = FakeNotifier()
+    hub = _hub_with(outbox, notifier)
+    event = Event(type=EventType.EVAL_PASSED, task_id="t", item_id="i", payload={"score": 90})
+    _dispatch(hub, event)
+    _dispatch(hub, event)  # 同一个 Event 实例被重复投递
+    assert len(_rows(repo)) == 1
+
+
+def test_digest_events_use_digest_key_not_a_shared_constant(repo, outbox):
+    notifier = FakeNotifier()
+    hub = _hub_with(outbox, notifier)
+    for key in ("digest:hour:2026-12-14T01", "digest:hour:2026-12-14T02"):
+        _dispatch(hub, Event(
+            type=EventType.NOTIFY_SENT,
+            payload={"digest": True, "digest_key": key, "title": key},
+            severity="important",
+        ))
+    rows = _rows(repo)
+    assert len(rows) == 2
+    assert len({r.dedup_key for r in rows}) == 2
+
+
+def test_malformed_payload_is_dead_and_does_not_block_next_row(repo, outbox):
+    """坏 payload 不能每轮抛异常把后面的行永久饿死"""
+    good = outbox.enqueue("notify", "k-good", {"ok": True})
+    # 入队后再取 now：good 行的 next_retry_at 用的是 enqueue 时刻，
+    # 若 now 取在前面，它会因「尚未到期」被合法跳过，测试就测不到阻塞修复
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    table = NotificationOutboxRow.__table__
+    with repo.engine.begin() as conn:
+        conn.execute(table.insert().values(
+            user_id="default", event_type="bad", payload_json="{not-json",
+            dedup_key="k-bad", status="pending", attempts=0,
+            next_retry_at=now - timedelta(seconds=5), created_at=now,
+        ))
+
+    stats = outbox.dispatch_pending(lambda p: True, now=now)
+    assert stats == {"sent": 1, "retried": 0, "dead": 1}
+    rows = {r.dedup_key: r for r in _rows(repo)}
+    assert rows["k-bad"].status == "dead"
+    assert rows["k-bad"].last_error
+    assert rows["k-good"].status == "sent" and rows["k-good"].id == good

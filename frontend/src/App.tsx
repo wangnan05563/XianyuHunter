@@ -1,11 +1,12 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
-import { Suspense, type ReactNode } from 'react'
+import { Suspense, useEffect, useRef, type ReactNode } from 'react'
 import { App as AntdApp, Spin } from 'antd'
 import MainLayout from './components/layout/MainLayout'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { lazyRetry, LazyErrorBoundary } from './utils/lazyRetry'
 import ReloadPrompt from './components/ReloadPrompt'
 import { useMobileDetect } from './mobile/hooks/useMobileDetect'
+import { mobileEntryTarget } from './utils/mobileEntry'
 import MobileRoutes from './mobile/routes'
 
 // 路由懒加载：按需加载页面组件，减小首屏 bundle 体积
@@ -86,8 +87,7 @@ function LazyRoute({ children }: { readonly children: ReactNode }) {
 export default function App() {
   const isMobile = useMobileDetect()
 
-  // 移动端 UA 自动跳转到 /m/* 路由
-  // 桌面端访问 /m/* 重定向到桌面路由
+  // 移动端 UA / 窄屏进入桌面路径时，整页切到 /m/*
   // 路径检测必须带 /xianyu 前缀：SPA 挂载在 /xianyu/ 下（BrowserRouter basename="/xianyu"）
   // S7764：用 globalThis 替代 window
   //
@@ -95,10 +95,26 @@ export default function App() {
   // （只有重新加载文档才恢复），实测 390px 必现白屏。改为整页 replace：走到
   // /xianyu/m/ 时浏览器重新加载文档，与直接访问 /m/ 的路径完全一致，已验证可用。
   // 只在跨过断点时触发（桌面缩窗到 <=600px 会重载一次），换取移动端不再白屏。
-  if (isMobile && !globalThis.location.pathname.startsWith('/xianyu/m') && !globalThis.location.pathname.startsWith('/xianyu/login')) {
-    globalThis.location.replace('/xianyu/m/')
-    return null
-  }
+  //
+  // 判定下沉到 utils/mobileEntry：startsWith('/xianyu/m') 会把 /maintenance、
+  // /menu-admin 误判成移动端路径，手机打开这两页会留在桌面布局里。
+  const mobileTarget = mobileEntryTarget(
+    isMobile,
+    globalThis.location.pathname,
+    globalThis.location.search,
+    globalThis.location.hash,
+  )
+  const redirectedRef = useRef(false)
+  useEffect(() => {
+    // StrictMode 下 effect 会跑两次；replace 同一 URL 虽幂等，但会打断第一次加载，
+    // 用 ref 保证每次挂载只跳一次。同时把跳转移出渲染体：render 里做导航副作用
+    // 在并发渲染/重复渲染下不可控。
+    if (mobileTarget === null || redirectedRef.current) return
+    redirectedRef.current = true
+    globalThis.location.replace(mobileTarget)
+  }, [mobileTarget])
+
+  if (mobileTarget !== null) return null
 
   return (
     <ErrorBoundary>

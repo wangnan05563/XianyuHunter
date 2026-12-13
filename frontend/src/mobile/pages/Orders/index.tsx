@@ -70,6 +70,7 @@ export default function MobileOrders() {
         aria-label="订单状态筛选"
         placeholder="全部状态"
         allowClear
+        value={filterStatus}
         style={{ width: '100%', marginBottom: 12 }}
         onChange={(v) => setFilterStatus(v)}
         options={orderStatusOptions(ORDER_STATUS_USER_CHOICES)}
@@ -116,7 +117,7 @@ export default function MobileOrders() {
               {/* 状态修改下拉：用户支付后标记为已成功 */}
               <Select
                 size="small"
-                aria-label="修改订单状态"
+                aria-label={`修改订单 ${order.item_id || order.id} 的状态`}
                 value={order.status}
                 style={{ width: 100 }}
                 onChange={(v) => handleStatusChange(order.id, v)}

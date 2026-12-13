@@ -10,7 +10,9 @@ from sqlalchemy import select
 
 from xianyu_hunter.infra.db_models import Base, NotificationOutboxRow, TaskRow
 from xianyu_hunter.infra.repository import Repository
-from xianyu_hunter.modules.notifier.outbox import OutboxService, make_dedup_key
+from xianyu_hunter.modules.notifier.outbox import (
+    DEFAULT_LEASE_S, OutboxService, make_dedup_key,
+)
 
 
 @pytest.fixture
@@ -82,11 +84,44 @@ def test_crash_between_send_and_mark_resends(outbox):
         processed.add(key)
         return True
 
-    row = outbox.due_rows()[0]
+    row = outbox.due_rows(now=_now() + timedelta(seconds=DEFAULT_LEASE_S + 5))[0]
     payload = json.loads(row["payload_json"]) | {"_dedup": row["dedup_key"]}
-    stats = outbox.dispatch_pending(lambda p: idempotent_consumer(p | {"_dedup": row["dedup_key"]}))
+    stats = outbox.dispatch_pending(
+        lambda p: idempotent_consumer(p | {"_dedup": row["dedup_key"]}),
+        now=_now() + timedelta(seconds=DEFAULT_LEASE_S + 5),
+    )
     assert stats["sent"] == 1
     assert processed == {"k-crash"}  # 下游恰好一次
+
+
+def test_lease_prevents_two_workers_from_sending_same_row(outbox, repo):
+    """多 worker 部署：两个进程各有重投线程，租约保证同一行只被一个进程外发"""
+    import threading
+
+    outbox.enqueue("notify", "k-lease", {"seq": 1})
+    started = threading.Event()
+    release = threading.Event()
+    stats_holder: dict[str, int] = {}
+
+    def slow_send(payload) -> bool:
+        started.set()
+        release.wait(5)
+        return True
+
+    worker = threading.Thread(
+        target=lambda: stats_holder.update(outbox.dispatch_pending(slow_send)),
+        daemon=True,
+    )
+    worker.start()
+    assert started.wait(5), "第一个 worker 未开始发送"
+
+    # 第二个 worker 用自己的 service（模拟另一进程）此时看不到该行
+    other = OutboxService(repo.engine, max_attempts=4, backoff_base_s=0.001)
+    assert other.dispatch_pending(lambda p: True)["sent"] == 0
+
+    release.set()
+    worker.join(5)
+    assert stats_holder == {"sent": 1, "retried": 0, "dead": 0}
 
 
 def test_network_down_retry_then_dead(outbox):

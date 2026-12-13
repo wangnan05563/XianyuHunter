@@ -418,9 +418,11 @@ class NotificationRow(Base):
 class NotificationOutboxRow(Base):
     """NFR-04 通知 Outbox（T06804）：先落库意图、后外发，崩溃不丢通知
 
-    dedup_key 唯一约束保证同一事件重复入队只有一条投递意图（重复率 0）；
-    外发成功才置 sent；进程在 send 与 mark 之间崩溃 → 行保持 pending，
-    下轮 dispatch 重发（至少一次），消费端按 dedup_key 幂等收敛为恰好一次。
+    dedup_key 唯一约束保证同一事件实例重复入队只有一条投递意图；
+    key 含事件身份+用户+发生时间，不同时刻的同类事件各自入队（否则首条之后
+    永远失去崩溃补发保护）。外发成功才置 sent；进程在 send 与 mark 之间崩溃 →
+    行保持 pending、租约到期后重发（至少一次）。渠道侧没有幂等键，这一小段窗口
+    可能重复触达，不能承诺「恰好一次」；dedup_key 只用于防同一实例重复入队。
     """
 
     __tablename__ = "notification_outbox"
