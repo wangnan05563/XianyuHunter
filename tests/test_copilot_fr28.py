@@ -186,14 +186,17 @@ def test_opportunity_queue_projection_covers_pending_and_observing(engine) -> No
 
 # ---------------- LLM 通道 ----------------
 
-def test_llm_success_path_uses_answer_and_filters_non_whitelist(engine) -> None:
+def test_llm_success_path_uses_grounded_answer_and_filters_non_whitelist(engine) -> None:
     def llm(q, td):
         return {"tool_names": ["query_prices", "drop_table", "query_accounts"],
-                "answer": "已汇总价格与账号。"}
+                "answer": "已汇总，均价 999999 元。"}
     copilot = ReadOnlyCopilot(engine, llm=llm)
     r = copilot.ask("价格")
     assert r["degraded"] is False
-    assert r["answer"] == "已汇总价格与账号。"
+    # LLM 预执行阶段未看到工具数据，其 answer 是承诺/可能编造，不得作为结论
+    assert "已汇总" not in r["answer"]
+    assert "999999" not in r["answer"]
+    assert "价格历史" in r["answer"]
     assert set(r["tools_used"]) <= WHITELIST
     assert "drop_table" not in r["tools_used"]
 

@@ -562,7 +562,7 @@ def _template_answer(results: dict[str, dict], degraded: bool) -> str:
 class ReadOnlyCopilot:
     """只读副驾服务：LLM 可选注入；llm=None 或调用失败/超时 → 模板降级"""
     engine: Any
-    llm: Callable[[str, dict], dict] | None = None  # (question, tools_desc) -> {"tool_names": [...], "answer": str}
+    llm: Callable[[str, dict], dict] | None = None  # (question, tools_desc) -> {"tool_names": [...]}；answer 不作为结论
     llm_timeout_sec: float = LLM_BUDGET_SEC
 
     # ---- LLM 通道 ----
@@ -604,13 +604,11 @@ class ReadOnlyCopilot:
         tools_desc = {t.name: t.description for t in TOOLS}
         degraded = False
         chosen: list[ReadOnlyTool] = []
-        llm_answer = ""
         try:
             llm_fn = self.llm or self._default_llm
             decision = llm_fn(question, tools_desc)
             names = [n for n in decision.get("tool_names", []) if n in WHITELIST]
             chosen = [t for t in TOOLS if t.name in names]
-            llm_answer = decision.get("answer", "")
         except Exception:  # noqa: BLE001 —— 任何 LLM 失败均降级，不重试
             degraded = True
             chosen = route_by_keywords(question)
@@ -624,7 +622,9 @@ class ReadOnlyCopilot:
             results[t.name] = r
             sources.extend(r["sources"])
 
-        answer = llm_answer if (llm_answer and not degraded) else _template_answer(results, degraded)
+        # LLM 预执行阶段只负责选题，尚未看到工具数据；其 answer 只是“将去查询”的承诺，
+        # 直接采用会造成“回答无数字/来源”甚至编造。结论统一由工具真实结果生成。
+        answer = _template_answer(results, degraded)
         return {
             "answer": answer,
             "sources": sources,
