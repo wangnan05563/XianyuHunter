@@ -89,8 +89,14 @@ def test_partial_failure_leaves_pending_then_redelivered(repo, outbox):
     _dispatch(hub, event)
     assert _rows(repo)[0].status == "pending"
 
-    # 下一轮重投由后台线程触发；此处直接驱动同一 send_fn
-    stats = outbox.dispatch_pending(hub._redeliver)
+    # 首次直发失败后行仍在「延迟窗口」内，重投线程此时不应抢走它
+    # （否则与仍在进行的首次外发并发，正常路径也会重复触达）。
+    assert outbox.dispatch_pending(hub._redeliver) == {"sent": 0, "retried": 0, "dead": 0}
+
+    # 下一轮重投由后台线程触发；此处推进到延迟窗口之后，直接驱动同一 send_fn
+    now = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(
+        seconds=hub._outbox_enqueue_delay_s + 5)
+    stats = outbox.dispatch_pending(hub._redeliver, now=now)
     assert stats == {"sent": 1, "retried": 0, "dead": 0}
     assert _rows(repo)[0].status == "sent"
     # 重投重建的事件仍带原始正文
@@ -238,3 +244,14 @@ def test_malformed_payload_is_dead_and_does_not_block_next_row(repo, outbox):
     assert rows["k-bad"].status == "dead"
     assert rows["k-bad"].last_error
     assert rows["k-good"].status == "sent" and rows["k-good"].id == good
+
+
+def test_dead_marking_does_not_overwrite_already_sent_row(repo, outbox):
+    """worker 解析失败与直发成功并发时，dead 置态不能把 sent 改回 dead"""
+    row_id = outbox.enqueue("notify", "k-race", {"ok": True})
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    assert outbox._claim(row_id, now)
+    outbox.mark_sent(row_id)
+    outbox._terminate_dead(row_id, "payload 解析失败", now)
+    rows = _rows(repo)
+    assert len(rows) == 1 and rows[0].status == "sent"

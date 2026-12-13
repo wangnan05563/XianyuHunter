@@ -76,13 +76,18 @@ class OutboxService:
         self._lock = threading.Lock()
 
     def enqueue(self, event_type: str, dedup_key: str, payload: dict[str, Any],
-                user_id: str = "default") -> int | None:
+                user_id: str = "default", retry_after_s: float = 0.0) -> int | None:
         """落一条投递意图；重复 dedup_key 返回 None（幂等，不新建）
+
+        retry_after_s：首次重投延迟。生产接线传「大于一次直发耗时」的值，避免
+        行刚入队就被重投线程抢走、与仍在进行的首次外发并发造成重复触达；
+        崩溃场景仍由该延迟 + 租约兜底恢复，只是恢复时间相应后移。
 
         先查后插在并发下仍可能撞唯一约束：IntegrityError 是「重复入队」的正常
         结果（返回 None、不记 warning），只有其它 DB 故障才值得告警。
         """
         try:
+            due_at = _utcnow() + timedelta(seconds=max(0.0, float(retry_after_s)))
             with self._engine.begin() as conn:
                 exists = conn.execute(
                     _T.select().where(_T.c.dedup_key == dedup_key).with_only_columns(_T.c.id)
@@ -93,7 +98,7 @@ class OutboxService:
                     user_id=user_id, event_type=event_type,
                     payload_json=json.dumps(payload, ensure_ascii=False, default=str),
                     dedup_key=dedup_key, status="pending", attempts=0,
-                    next_retry_at=_utcnow(), created_at=_utcnow(),
+                    next_retry_at=due_at, created_at=_utcnow(),
                 ))
                 return int(res.inserted_primary_key[0])
         except IntegrityError:
@@ -134,7 +139,8 @@ class OutboxService:
         """不可重试的错误（如 payload 结构损坏）直接置 dead，避免毒丸阻塞整轮"""
         try:
             with self._engine.begin() as conn:
-                conn.execute(_T.update().where(_T.c.id == row_id).values(
+                conn.execute(_T.update().where(
+                    _T.c.id == row_id, _T.c.status == "pending").values(
                     status="dead", attempts=self._max_attempts,
                     next_retry_at=now, last_error=err[:500]))
         except Exception as e:  # noqa: BLE001

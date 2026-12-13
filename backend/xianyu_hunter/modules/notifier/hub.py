@@ -167,6 +167,9 @@ class NotifierHub:
         self._outbox = None
         self._outbox_thread: threading.Thread | None = None
         self._outbox_interval_s = _outbox_interval_from_env()
+        # 首次重投延迟：必须覆盖一次直发的最坏耗时，否则行刚入队就可能被重投
+        # 线程抢走，与仍在进行的首次外发并发，制造重复触达。
+        self._outbox_enqueue_delay_s = max(60.0, self._outbox_interval_s * 1.5)
         self._outbox_stats: dict[str, int] = {"sent": 0, "retried": 0, "dead": 0}
         # stats 由重投线程写、UI/健康检查线程读：dict 拷贝在 GIL 下看似安全，
         # 但「读-改-写」累加会丢更新，统一用锁保护。
@@ -178,6 +181,7 @@ class NotifierHub:
         self._outbox = outbox
         if interval_s is not None:
             self._outbox_interval_s = max(1.0, float(interval_s))
+            self._outbox_enqueue_delay_s = max(60.0, self._outbox_interval_s * 1.5)
         if self._outbox_thread is not None and self._outbox_thread.is_alive():
             return
         # 没有配置任何渠道时不可能恢复投递，不启动空转线程
@@ -358,6 +362,9 @@ class NotifierHub:
                     event.type.value, key,
                     _outbox_payload(event),
                     user_id=str(getattr(event, "user_id", "") or "default"),
+                    # 直发还在进行时不要把同一行判为 due；失败/崩溃由重投线程
+                    # 在延迟后排空，成功则由本次 mark_sent 收口。
+                    retry_after_s=self._outbox_enqueue_delay_s,
                 )
             except Exception as ob_err:  # noqa: BLE001
                 logger.warning(f"[outbox] hub 入队失败（不影响本次推送）: {ob_err}")
