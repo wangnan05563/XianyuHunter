@@ -73,6 +73,35 @@ class ErrorLogsMixin:
             stmt = stmt.limit(limit).offset(offset)
             return [RepositoryBase._row_to_dict(r) for r in conn.execute(stmt).all()]
 
+    def count_error_logs(
+        self,
+        status: str | None = None,
+        error_type: str | None = None,
+        request_path: str | None = None,
+        request_id: str | None = None,
+        start_dt: datetime | None = None,
+        end_dt: datetime | None = None,
+        user_id: str | None = None,
+    ) -> int:
+        """统计满足与 list_error_logs 相同过滤条件的总行数。"""
+        with self.engine.connect() as conn:
+            stmt = select(func.count()).select_from(ErrorLogRow)
+            if user_id is not None:
+                stmt = stmt.where(ErrorLogRow.user_id == user_id)
+            if status:
+                stmt = stmt.where(ErrorLogRow.status == status)
+            if error_type:
+                stmt = stmt.where(ErrorLogRow.error_type.like(f"%{error_type}%"))
+            if request_path:
+                stmt = stmt.where(ErrorLogRow.request_path.like(f"%{request_path}%"))
+            if request_id:
+                stmt = stmt.where(ErrorLogRow.request_id == request_id)
+            if start_dt:
+                stmt = stmt.where(ErrorLogRow.timestamp >= start_dt)
+            if end_dt:
+                stmt = stmt.where(ErrorLogRow.timestamp <= end_dt)
+            return int(conn.execute(stmt).scalar_one())
+
     def get_error_log(self, error_log_id: int, user_id: str | None = None) -> dict | None:
         """获取单条错误日志（user_id 非空时，别人的 id 等同于不存在）"""
         with self.engine.connect() as conn:

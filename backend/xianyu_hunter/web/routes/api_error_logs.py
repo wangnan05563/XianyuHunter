@@ -91,7 +91,7 @@ def list_error_logs(
     status_counts = container.repo.count_error_logs_by_status(user_id=uid)
     return {
         "items": items,
-        "count": len(items),
+        "count": result["total"],
         "status_counts": status_counts,
     }
 

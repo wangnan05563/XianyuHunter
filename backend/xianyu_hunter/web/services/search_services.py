@@ -119,7 +119,16 @@ class ErrorLogSearchService(SearchService):
             offset=params.offset,
             user_id=params.user_id,
         )
-        return rows, len(rows)
+        total = self._repo.count_error_logs(
+            status=params.status,
+            error_type=params.error_type,
+            request_path=params.request_path,
+            request_id=params.request_id,
+            start_dt=params.start_dt,
+            end_dt=params.end_dt,
+            user_id=params.user_id,
+        )
+        return rows, total
 
     def _extract_facets(self, rows: list[dict]) -> dict[str, list[dict]]:
         return {}
