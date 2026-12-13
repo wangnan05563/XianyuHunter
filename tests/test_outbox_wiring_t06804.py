@@ -1,0 +1,138 @@
+# tests/test_outbox_wiring_t06804.py
+"""T06804 补充：Outbox 真实接线（入队先于外发 / 崩溃补发 / 重投重入队防护）"""
+import json
+import asyncio
+from datetime import datetime, timezone
+
+import pytest
+from sqlalchemy import select
+
+from xianyu_hunter.domain.events import Event, EventType
+from xianyu_hunter.infra.db_models import NotificationOutboxRow
+from xianyu_hunter.infra.repository import Repository
+from xianyu_hunter.modules.notifier.hub import NotifierHub, _event_from_outbox_payload, _outbox_payload
+from xianyu_hunter.modules.notifier.models import NotifyResult
+from xianyu_hunter.modules.notifier.outbox import OutboxService
+
+
+class FakeNotifier:
+    """记录发送次数并按需失败的最小渠道替身"""
+
+    def __init__(self, fail_times: int = 0):
+        self.fail_times = fail_times
+        self.sent_events: list[Event] = []
+
+    async def send(self, event: Event) -> NotifyResult:
+        self.sent_events.append(event)
+        if self.fail_times > 0:
+            self.fail_times -= 1
+            return NotifyResult(success=False, channel="fake", error="boom")
+        return NotifyResult(success=True, channel="fake")
+
+
+@pytest.fixture
+def repo(tmp_path) -> Repository:
+    r = Repository(str(tmp_path / "wiring.db"))
+    yield r
+    r.engine.dispose()
+
+
+@pytest.fixture
+def outbox(repo: Repository) -> OutboxService:
+    return OutboxService(repo.engine, max_attempts=4, backoff_base_s=0.001)
+
+
+def _hub_with(outbox: OutboxService, notifier: FakeNotifier) -> NotifierHub:
+    hub = NotifierHub(channels=[])
+    # 直接挂 outbox：不启动后台线程（线程只在真实运行形态里跑）
+    hub.set_outbox(outbox)
+    hub._notifiers = [notifier]
+    return hub
+
+
+def _rows(repo: Repository) -> list[NotificationOutboxRow]:
+    with repo.engine.connect() as conn:
+        return conn.execute(select(NotificationOutboxRow)).all()
+
+
+def _dispatch(hub: NotifierHub, event: Event):
+    return asyncio.run(hub._dispatch(event))
+
+
+def test_dispatch_enqueues_before_send_and_marks_sent(repo, outbox):
+    notifier = FakeNotifier()
+    hub = _hub_with(outbox, notifier)
+    event = Event(type=EventType.EVAL_PASSED, task_id="t1", item_id="i1",
+                  payload={"title": "九成新键盘", "price": 700.0}, user_id="default")
+
+    results = _dispatch(hub, event)
+
+    assert len(results) == 1 and results[0].success
+    rows = _rows(repo)
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.status == "sent" and row.attempts == 1
+    stored = json.loads(row.payload_json)
+    # 正文必须进 outbox，否则崩溃后无法补发有内容的通知
+    assert stored["payload"]["title"] == "九成新键盘"
+    assert stored["payload"]["price"] == 700.0
+    assert stored["user_id"] == "default"
+    assert stored["severity"] == "important"
+
+
+def test_partial_failure_leaves_pending_then_redelivered(repo, outbox):
+    notifier = FakeNotifier(fail_times=1)
+    hub = _hub_with(outbox, notifier)
+    event = Event(type=EventType.PRICE_DROPPED, task_id="t2", item_id="i2",
+                  payload={"new_price": 600.0})
+
+    _dispatch(hub, event)
+    assert _rows(repo)[0].status == "pending"
+
+    # 下一轮重投由后台线程触发；此处直接驱动同一 send_fn
+    stats = outbox.dispatch_pending(hub._redeliver)
+    assert stats == {"sent": 1, "retried": 0, "dead": 0}
+    assert _rows(repo)[0].status == "sent"
+    # 重投重建的事件仍带原始正文
+    assert notifier.sent_events[-1].payload["new_price"] == 600.0
+
+
+def test_redeliver_does_not_re_enqueue(repo, outbox):
+    notifier = FakeNotifier()
+    hub = _hub_with(outbox, notifier)
+    event = Event(type=EventType.BUY_SUCCEEDED, task_id="t3", item_id="i3", payload={"order_no": "o3"})
+    _dispatch(hub, event)
+    before = len(_rows(repo))
+
+    payload = json.loads(_rows(repo)[0].payload_json)
+    assert hub._redeliver(payload) is True
+
+    assert len(_rows(repo)) == before  # 重投不得自我入队
+    assert notifier.sent_events[-1].item_id == "i3"
+
+
+def test_unknown_event_type_is_rejected(repo, outbox):
+    notifier = FakeNotifier()
+    hub = _hub_with(outbox, notifier)
+    assert hub._redeliver({"event_type": "not.exists", "task_id": "x"}) is False
+    assert notifier.sent_events == []
+
+
+def test_payload_roundtrip_keeps_body_and_owner():
+    event = Event(type=EventType.EVAL_PASSED, task_id="t9", item_id="i9",
+                  payload={"score": 88}, user_id="u9")
+    rebuilt = _event_from_outbox_payload(_outbox_payload(event))
+    assert rebuilt is not None
+    assert rebuilt.type is EventType.EVAL_PASSED
+    assert rebuilt.payload == {"score": 88}
+    assert rebuilt.user_id == "u9"
+    assert rebuilt.timestamp.tzinfo is not None
+
+
+def test_env_interval_guard(monkeypatch):
+    from xianyu_hunter.modules.notifier import hub as hub_mod
+
+    monkeypatch.setenv("XH_OUTBOX_INTERVAL_SEC", "abc")
+    assert hub_mod._outbox_interval_from_env() == hub_mod.DEFAULT_OUTBOX_INTERVAL_S
+    monkeypatch.setenv("XH_OUTBOX_INTERVAL_SEC", "0")
+    assert hub_mod._outbox_interval_from_env() == 1.0

@@ -340,6 +340,20 @@ class Container:
             config_provider=lambda: self.notifier_hub.quiet_hours_config,
         )
         self.notifier_hub.set_digest_service(self.digest_service)
+        # NFR-04（T06804）：注入 Outbox 并启动后台重投线程。
+        # 为什么在这里：hub 是两种运行形态（Web 进程 / 桌面常驻）都要构造的组合根，
+        # 挂在这里才能保证「入队 → 外发 → 崩溃后补发」在真实链路里生效，
+        # 而不再只是测试里手工 new 的孤立模块。
+        try:
+            from xianyu_hunter.modules.notifier.outbox import OutboxService
+
+            engine = getattr(self.repo, "engine", None)
+            if engine is None:
+                logger.warning("[outbox] repo 无 engine，跳过 Outbox 注入")
+            else:
+                self.notifier_hub.set_outbox(OutboxService(engine))
+        except Exception as ob_err:  # noqa: BLE001 —— 辅助可靠性层不得阻断启动
+            logger.warning(f"[outbox] 注入失败（通知主链路不受影响）: {ob_err}")
         # 从用户配置解析订阅事件集合
         # 仅匹配已知 EventType，跳过未知事件名（如 chatbot.* 不通过 NotifierHub 推送）
         subscribed_events = _resolve_subscribed_events(

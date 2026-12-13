@@ -18,7 +18,10 @@ P3-F-10 集成：
 from __future__ import annotations
 
 import asyncio
+import os
 import threading
+import time
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from xianyu_hunter.domain.events import Event, EventType, severity_of
@@ -40,6 +43,56 @@ DEFAULT_NOTIFY_EVENTS: set[EventType] = {
     EventType.BUY_SUCCEEDED,
     EventType.PRICE_DROPPED,  # 降价提醒（PRD FR-F1-3，8 渠道复用 + 免打扰降级）
 }
+
+# NFR-04（T06804）默认重投间隔；60s 兼顾“崩溃后 1 分钟内收敛”与 DB 轮询开销
+DEFAULT_OUTBOX_INTERVAL_S = 60.0
+
+
+def _outbox_interval_from_env() -> float:
+    try:
+        return max(1.0, float(os.environ.get("XH_OUTBOX_INTERVAL_SEC", DEFAULT_OUTBOX_INTERVAL_S)))
+    except (TypeError, ValueError):
+        return DEFAULT_OUTBOX_INTERVAL_S
+
+
+def _outbox_payload(event: Event) -> dict:
+    """把事件完整快照进 outbox，供崩溃后重建重发（缺内容则无法补发通知正文）"""
+    return {
+        "event_type": event.type.value,
+        "task_id": event.task_id or "",
+        "item_id": event.item_id or "",
+        "payload": event.payload or {},
+        "severity": event.severity or "",
+        "user_id": getattr(event, "user_id", "") or "",
+        "timestamp": event.timestamp.isoformat() if isinstance(event.timestamp, datetime) else None,
+    }
+
+
+def _event_from_outbox_payload(payload: dict) -> Event | None:
+    """outbox 行 → Event；未知事件类型返回 None（该行按发送失败处理）"""
+    try:
+        etype = EventType(str(payload.get("event_type") or ""))
+    except ValueError:
+        return None
+    stamp = datetime.now()
+    raw_ts = payload.get("timestamp")
+    if isinstance(raw_ts, str) and raw_ts:
+        try:
+            stamp = datetime.fromisoformat(raw_ts)
+        except ValueError:
+            pass
+    body = payload.get("payload")
+    if not isinstance(body, dict):
+        body = {"value": body}
+    return Event(
+        type=etype,
+        task_id=payload.get("task_id") or "",
+        item_id=payload.get("item_id") or "",
+        payload=body,
+        timestamp=stamp,
+        severity=payload.get("severity") or "",
+        user_id=payload.get("user_id") or "",
+    )
 
 
 class NotifierHub:
@@ -102,6 +155,67 @@ class NotifierHub:
         self._repo = repo
         # FR-24：免打扰摘要服务由组合根注入，hub 只负责把被抑制事件交给它
         self._digest = None
+        # NFR-04（T06804）：Outbox 重投服务由组合根注入；未注入时保持改动前行为
+        self._outbox = None
+        self._outbox_thread: threading.Thread | None = None
+        self._outbox_interval_s = _outbox_interval_from_env()
+        self._outbox_stats: dict[str, int] = {"sent": 0, "retried": 0, "dead": 0}
+
+    # ---- NFR-04 Outbox 重投 ----
+    def set_outbox(self, outbox, interval_s: float | None = None) -> None:
+        """注入 OutboxService 并启动后台重投线程（幂等，可重复调用）"""
+        self._outbox = outbox
+        if interval_s is not None:
+            self._outbox_interval_s = max(1.0, float(interval_s))
+        if self._outbox_thread is not None and self._outbox_thread.is_alive():
+            return
+        # 没有配置任何渠道时不可能恢复投递，不启动空转线程
+        if not self._notifiers:
+            logger.warning("[outbox] 无可用渠道，跳过重投线程")
+            return
+        thread = threading.Thread(
+            target=self._outbox_worker_loop, name="outbox-redeliver", daemon=True,
+        )
+        self._outbox_thread = thread
+        thread.start()
+        logger.info(f"[outbox] 重投线程已启动，间隔 {self._outbox_interval_s}s")
+
+    @property
+    def outbox_enabled(self) -> bool:
+        return self._outbox is not None
+
+    def outbox_stats(self) -> dict[str, int]:
+        return dict(self._outbox_stats)
+
+    def _outbox_worker_loop(self) -> None:
+        # 首轮延后一个间隔：启动期容器尚未完全就绪，避免与初始化写库争用
+        time.sleep(self._outbox_interval_s)
+        while True:
+            try:
+                stats = self._outbox.dispatch_pending(self._redeliver)
+                for k, v in (stats or {}).items():
+                    self._outbox_stats[k] = self._outbox_stats.get(k, 0) + int(v)
+                if any((stats or {}).values()):
+                    logger.info(f"[outbox] 重投轮次结果 {stats}")
+            except Exception as exc:  # noqa: BLE001 —— 辅助层不得反噬主链路
+                logger.warning(f"[outbox] 重投轮次失败: {exc}")
+            time.sleep(self._outbox_interval_s)
+
+    def _redeliver(self, payload: dict) -> bool:
+        """把 outbox 行还原成 Event 并重发；返回是否全渠道成功
+
+        重发路径不再写 outbox（track_outbox=False），否则会无限自我入队。
+        """
+        event = _event_from_outbox_payload(payload)
+        if event is None:
+            logger.warning(f"[outbox] 无法还原事件，标记失败: {payload!r}"[:300])
+            return False
+        try:
+            results = asyncio.run(self._dispatch(event, track_outbox=False))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"[outbox] 重投 {event.type.value} 失败: {exc}")
+            return False
+        return bool(results) and all(r.success for r in results)
 
     @property
     def notifiers(self) -> list:
@@ -190,20 +304,18 @@ class NotifierHub:
         """绕过免打扰直发（摘要收口后由服务调用；也供测试显式外发）"""
         return await self._dispatch(event)
 
-    async def _dispatch(self, event: Event) -> list[NotifyResult]:
+    async def _dispatch(self, event: Event, *, track_outbox: bool = True) -> list[NotifyResult]:
         """纯 fan-out + 推送结果落库；quiet/digest 判定都在 send() 中"""
         if not self._notifiers:
             logger.warning("NotifierHub 未配置任何渠道，事件被丢弃")
             return []
 
-        results = await asyncio.gather(
-            *(n.send(event) for n in self._notifiers),
-            return_exceptions=False,  # Notifier 内部已捕获异常，不会抛
-        )
-        # NFR-04 Outbox（T06804）：注入 self._outbox 后启用——入队先于结果落库，
-        # 全渠道成功才 mark_sent；部分失败留 pending 由 dispatch_pending 重发。
-        # 未注入时完全跳过，既有生产口径不变。
-        outbox = getattr(self, "_outbox", None)
+        # NFR-04 Outbox（T06804）：先落投递意图，再外发。
+        # 为什么必须先入队：外发中途进程崩溃时意图已持久化，重启后由重投线程补发；
+        # 全部渠道成功才 mark_sent，部分失败留 pending。
+        # 重投路径（track_outbox=False）不再入队，避免自我放大。
+        outbox = getattr(self, "_outbox", None) if track_outbox else None
+        row_id = None
         if outbox is not None:
             try:
                 from xianyu_hunter.modules.notifier.outbox import make_dedup_key
@@ -211,14 +323,18 @@ class NotifierHub:
                 key = make_dedup_key(event.type.value, event.task_id, event.item_id, extra)
                 row_id = outbox.enqueue(
                     event.type.value, key,
-                    {"event_type": event.type.value, "task_id": event.task_id,
-                     "item_id": event.item_id},
+                    _outbox_payload(event),
                     user_id=str(getattr(event, "user_id", "") or "default"),
                 )
-                if row_id is not None and results and all(r.success for r in results):
-                    outbox.mark_sent(row_id)
             except Exception as ob_err:  # noqa: BLE001
-                logger.warning(f"[outbox] hub 挂钩失败（不影响本次推送）: {ob_err}")
+                logger.warning(f"[outbox] hub 入队失败（不影响本次推送）: {ob_err}")
+
+        results = await asyncio.gather(
+            *(n.send(event) for n in self._notifiers),
+            return_exceptions=False,  # Notifier 内部已捕获异常，不会抛
+        )
+        if outbox is not None and row_id is not None and results and all(r.success for r in results):
+            outbox.mark_sent(row_id)
         # 日志：成功/失败汇总
         ok = sum(1 for r in results if r.success)
         logger.info(
