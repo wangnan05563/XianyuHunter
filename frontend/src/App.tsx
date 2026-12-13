@@ -90,10 +90,14 @@ export default function App() {
   // 桌面端访问 /m/* 重定向到桌面路由
   // 路径检测必须带 /xianyu 前缀：SPA 挂载在 /xianyu/ 下（BrowserRouter basename="/xianyu"）
   // S7764：用 globalThis 替代 window
-  // Navigate to="/m/" 必须带尾斜杠：父路由 <Route path="/m/*"> 的 splat 要求至少匹配 "/",
-  // 不带尾斜杠的 /m 不会匹配 splat 路由，导致渲染 null（白屏）
+  //
+  // T06806：窄屏首屏进入 / 时，用 <Navigate> 客户端跳转会停在 /m/ 且 #root 为空
+  // （只有重新加载文档才恢复），实测 390px 必现白屏。改为整页 replace：走到
+  // /xianyu/m/ 时浏览器重新加载文档，与直接访问 /m/ 的路径完全一致，已验证可用。
+  // 只在跨过断点时触发（桌面缩窗到 <=600px 会重载一次），换取移动端不再白屏。
   if (isMobile && !globalThis.location.pathname.startsWith('/xianyu/m') && !globalThis.location.pathname.startsWith('/xianyu/login')) {
-    return <Navigate to="/m/" replace />
+    globalThis.location.replace('/xianyu/m/')
+    return null
   }
 
   return (

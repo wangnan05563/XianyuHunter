@@ -132,6 +132,7 @@ export default function MobileNotifications() {
       {/* 状态筛选 + 全部已读：单行紧凑布局 */}
       <Space style={{ width: '100%', marginBottom: 12 }} direction="horizontal">
         <Select
+          aria-label="通知状态筛选"
           placeholder="全部状态"
           allowClear
           style={{ flex: 1, minWidth: 140 }}

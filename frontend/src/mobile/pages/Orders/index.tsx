@@ -67,6 +67,7 @@ export default function MobileOrders() {
     <PullToRefresh onRefresh={fetchOrders}>
       {/* 状态筛选 */}
       <Select
+        aria-label="订单状态筛选"
         placeholder="全部状态"
         allowClear
         style={{ width: '100%', marginBottom: 12 }}
@@ -115,6 +116,7 @@ export default function MobileOrders() {
               {/* 状态修改下拉：用户支付后标记为已成功 */}
               <Select
                 size="small"
+                aria-label="修改订单状态"
                 value={order.status}
                 style={{ width: 100 }}
                 onChange={(v) => handleStatusChange(order.id, v)}
