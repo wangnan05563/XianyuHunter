@@ -2,7 +2,7 @@
 """T06804 补充：Outbox 真实接线（入队先于外发 / 崩溃补发 / 重投重入队防护）"""
 import json
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy import select
@@ -136,3 +136,25 @@ def test_env_interval_guard(monkeypatch):
     assert hub_mod._outbox_interval_from_env() == hub_mod.DEFAULT_OUTBOX_INTERVAL_S
     monkeypatch.setenv("XH_OUTBOX_INTERVAL_SEC", "0")
     assert hub_mod._outbox_interval_from_env() == 1.0
+
+
+def test_prune_keeps_pending_and_recent_rows(repo, outbox):
+    """接入生产后每事件一行，必须设保留期，否则表无限膨胀"""
+    old_sent = outbox.enqueue("e", "k-old-sent", {"a": 1})
+    outbox.mark_sent(old_sent)
+    recent_sent = outbox.enqueue("e", "k-sent", {"a": 1})
+    outbox.mark_sent(recent_sent)
+    outbox.enqueue("e", "k-pending", {"a": 1})
+    dead = outbox.enqueue("e", "k-dead", {"a": 1})
+
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    table = NotificationOutboxRow.__table__
+    with repo.engine.begin() as conn:
+        conn.execute(table.update().where(table.c.dedup_key == "k-old-sent")
+                     .values(sent_at=now - timedelta(days=10)))
+        conn.execute(table.update().where(table.c.dedup_key == "k-dead")
+                     .values(status="dead", created_at=now - timedelta(days=40)))
+
+    stats = outbox.prune(now=now)
+    assert stats == {"sent": 1, "dead": 1}
+    assert {r.dedup_key for r in _rows(repo)} == {"k-sent", "k-pending"}

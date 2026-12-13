@@ -134,3 +134,27 @@ class OutboxService:
             for (st,) in rows:
                 out[st] = out.get(st, 0) + 1
             return out
+
+    def prune(self, sent_days: int = 7, dead_days: int = 30,
+              now: datetime | None = None) -> dict[str, int]:
+        """清理已收尾行，防止接入生产后表无限膨胀
+
+        - sent：保留 7 天（供排障追查最近一次投递）；
+        - dead：保留 30 天（长期可见的失败证据，便于人工复盘）；
+        - pending 永不删除：未完成的投递意图必须保留到收敛。
+        """
+        now = now or _utcnow()
+        stats = {"sent": 0, "dead": 0}
+        try:
+            with self._engine.begin() as conn:
+                sent_cut = now - timedelta(days=sent_days)
+                dead_cut = now - timedelta(days=dead_days)
+                stats["sent"] = int(conn.execute(
+                    _T.delete().where(_T.c.status == "sent", _T.c.sent_at <= sent_cut)
+                ).rowcount or 0)
+                stats["dead"] = int(conn.execute(
+                    _T.delete().where(_T.c.status == "dead", _T.c.created_at <= dead_cut)
+                ).rowcount or 0)
+        except Exception as e:  # noqa: BLE001 —— 清理失败不得反噬主链路
+            logger.warning(f"[outbox] prune 失败: {e}")
+        return stats

@@ -190,6 +190,7 @@ class NotifierHub:
     def _outbox_worker_loop(self) -> None:
         # 首轮延后一个间隔：启动期容器尚未完全就绪，避免与初始化写库争用
         time.sleep(self._outbox_interval_s)
+        rounds = 0
         while True:
             try:
                 stats = self._outbox.dispatch_pending(self._redeliver)
@@ -197,6 +198,12 @@ class NotifierHub:
                     self._outbox_stats[k] = self._outbox_stats.get(k, 0) + int(v)
                 if any((stats or {}).values()):
                     logger.info(f"[outbox] 重投轮次结果 {stats}")
+                # 每 10 轮清理一次已收尾行：接入生产后每事件一行，必须设保留期
+                rounds += 1
+                if rounds % 10 == 0:
+                    self._outbox_stats["pruned"] = (
+                        self._outbox_stats.get("pruned", 0) + sum(self._outbox.prune().values())
+                    )
             except Exception as exc:  # noqa: BLE001 —— 辅助层不得反噬主链路
                 logger.warning(f"[outbox] 重投轮次失败: {exc}")
             time.sleep(self._outbox_interval_s)
