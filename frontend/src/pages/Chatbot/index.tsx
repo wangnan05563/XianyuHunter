@@ -1559,7 +1559,7 @@ function ChatInputArea({
         ) : (
           <TipButton
             tip="发送消息（Enter）"
-            onClick={onSend}
+            onClick={() => onSend()}
             disabled={!inputValue.trim()}
             className="cb-send-btn"
           >
