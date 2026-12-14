@@ -93,6 +93,7 @@ PyPika==0.51.1
 pyproject_hooks==1.3.3
 pystray==0.19.5
 pytest==9.2.0
+pytest-asyncio==1.5.0
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 python-multipart==0.0.34
@@ -134,5 +135,5 @@ websocket-client==1.9.2
 websockets==17.4
 wheel==0.48.0
 win32_setctime==1.2.1
--e git+https://github.com/wangnan05563/XianyuHunter.git@1378af736910e802886684421dc8c93abe274686#egg=xianyu_hunter
+-e git+https://github.com/wangnan05563/XianyuHunter.git@febaedb16ed7ede711abb890d9092bf21737b0b0#egg=xianyu_hunter
 yarl==1.25.1
