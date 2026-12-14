@@ -416,6 +416,14 @@ installer-lite.iss
 # 发布流水线自动生成的发布说明（正式说明应另存为 release-notes-<VER>.md 后入库）
 /release-notes-*.auto.md
 
+# ---------- 生成的前端静态副本（2026-12-14）----------
+# 验证/打包时会把 release/spa 复制到后端 static/spa，供隔离实例或 PyInstaller
+# 直接加载；该目录是构建生成物，不应入库（源码入口仍是 frontend/src，构建产物
+# 由 frontend 的 vite outDir 生成到 release/spa）。
+backend/xianyu_hunter/web/static/spa/
+# 跨机同步用的临时 git bundle（仅用于 Taildrop 传输，不入库）
+/*.bundle
+
 # ---------- 跨机复验临时目录（2026-12-11，N204/G10 双机同步）----------
 # 构建、axe 复扫与隔离后端使用的一次性目录；数据库副本与日志均不入库。
 /.tmp-n204/
