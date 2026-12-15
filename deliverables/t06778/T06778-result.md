@@ -15,27 +15,27 @@
 
 ## 修复（文件绝对路径与改动点）
 
-- `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\infra\db_models.py`
+- `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\infra\db_models.py`
   - 新增 `ActionInboxRow` 及 `action_inbox` 表：`(user_id,item_key)` 唯一，覆盖 user+created、user+type、user+read_at 索引；`id` 由 `(user_id,item_key)` 稳定派生。
-- `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\action_inbox.py`
+- `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\action_inbox.py`
   - 五类来源投影：`price/account` 来自 notifications；`execution` 来自最近 7 天订单与 order/task 通知；`approval` 来自最近一次 `approve+applied` 且无真实订单承接的机会；`weekly` 按 ISO 周聚合本机决策/完成/待支付。
   - `ActionInboxService` 提供同步、列表（type/read/priority 筛选、优先级分组、counts、summary）、`read_one`、批量已读、全部已读；`read_all` 同时清理旧通知中心未读。
   - 深链：价格 → `/items?focus=<item_id>`，账号 → `/accounts`，订单 → `/orders?ref=<order_id>`，审批 → `/opportunities?focus=<item_id>`，周报 → `/timeline`。
-- `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\api_inbox.py`
+- `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\api_inbox.py`
   - 新增 `GET /api/v3/inbox`、`POST /api/v3/inbox/read`、`POST /api/v3/inbox/read_all`、`POST /api/v3/inbox/{item_id}/read`；非法 type/read/priority 返回 400，单条不存在返回 404。
-- `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\app.py`
+- `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\app.py`
   - 注册 `api_inbox.router`。
-- `D:\code\otherProjects\XianyuHunter\frontend\src\api\inbox.ts`、`frontend\src\api\index.ts`
+- `D:\Code\otherProjects\XianyuHunter\frontend\src\api\inbox.ts`、`frontend\src\api\index.ts`
   - 新增 `inboxApi` 与收件箱类型导出。
-- `D:\code\otherProjects\XianyuHunter\frontend\src\pages\Inbox\index.tsx`、`inbox.css`
+- `D:\Code\otherProjects\XianyuHunter\frontend\src\pages\Inbox\index.tsx`、`inbox.css`
   - 新增行动中心页面：摘要卡、类型 chip、已读/优先级筛选、按优先级分组列表；卡片展示来源、绝对时间、相对时间、未读点与「查看 →」深链；点击未读卡先本地标记已读并调用单条已读接口。
-- `D:\code\otherProjects\XianyuHunter\frontend\src\App.tsx`
+- `D:\Code\otherProjects\XianyuHunter\frontend\src\App.tsx`
   - `/inbox` 切换到新页面，旧 `/notifications` 不变。
-- `D:\code\otherProjects\XianyuHunter\frontend\src\pages\Opportunities\OpportunitiesPage.tsx`
+- `D:\Code\otherProjects\XianyuHunter\frontend\src\pages\Opportunities\OpportunitiesPage.tsx`
   - 解析 `focus` 查询参数并在首次进入时打开对应机会详情抽屉。
-- `D:\code\otherProjects\XianyuHunter\tests\test_action_inbox.py`
+- `D:\Code\otherProjects\XianyuHunter\tests\test_action_inbox.py`
   - 5 个服务层测试：五源投影与元数据、优先级分组与类型筛选、已读回写且不重置、全部已读清空两套表面、用户隔离。
-- `D:\code\otherProjects\XianyuHunter\tests\test_action_inbox_api.py`
+- `D:\Code\otherProjects\XianyuHunter\tests\test_action_inbox_api.py`
   - 1 个 API 合同测试：五源返回、类型筛选、非法筛选 400、单条/批量/全部已读。
 
 ## 验证（实测证据）

@@ -26,7 +26,7 @@ WEB_TOKEN=<沙箱令牌> ./.venv/Scripts/python.exe scripts/visual_gate.py updat
 基线里存的是**响应字节**，所以录制环境一旦用真事实数据，那些数据就永久长在仓库里了。
 配方要点（都是实测踩出来的）：
 
-1. **仓库外的独立 CWD**（本机用 `D:\code\tmp\xianyu_gate_sandbox`）。
+1. **仓库外的独立 CWD**（本机用 `D:\Code\tmp\xianyu_gate_sandbox`）。
    dev 模式下 `paths.get_env_file()` 读的是相对 CWD 的 `./.env`，换 CWD 就等于换了令牌与数据目录，
    仓库的 `config/`、`data/` 一个字都不动。
 2. **洗过密钥的配置副本**：`config.yaml` / `eval.yaml` / `param_rules.yaml` / `menu_registry.yaml`

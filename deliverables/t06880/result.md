@@ -18,27 +18,27 @@ FR-30 要求提供提案审批中心，但前端只存在后端 `/api/v3/proposa
 
 ## 修复（绝对路径与改动点）
 
-1. `D:\code\otherProjects\XianyuHunter\frontend\src\api\proposals.ts`（新建）
+1. `D:\Code\otherProjects\XianyuHunter\frontend\src\api\proposals.ts`（新建）
    - 定义 `Proposal`、`ProposalDiffItem`、`ProposalUndo`、`ProposalStatus` 类型。
    - 封装 `list(status?, limit?)`、`get(id)`、`generate(payload)`、`confirm(id, token)`、`reject(id)`。
    - `generate` 返回一次性 `confirm_token`，但页面不读取、不保存。
-2. `D:\code\otherProjects\XianyuHunter\frontend\src\pages\Proposals\index.tsx`（新建）
+2. `D:\Code\otherProjects\XianyuHunter\frontend\src\pages\Proposals\index.tsx`（新建）
    - AntD Card/Table/Drawer/Descriptions 列表与详情；状态筛选支持全部/pending/expired/executed/rejected/failed。
    - 详情渲染后端返回的 diff（path/op/old/new）、impact、undo（method/task/items/backup/originals）、result/error_message。
    - pending 提案显示一次性令牌输入、剩余秒数倒计时、确认执行与 Popconfirm 拒绝。
    - 本地已过期时禁用确认/拒绝并提示重新生成；确认成功清空令牌并即时刷新列表与详情。
    - 错误提示优先取后端 `detail`，缺省按 403/409/410/404 映射中文文案。
    - `utcDate` 为无时区的后端 naive UTC 时间补 `Z` 后再按本地时区展示，避免倒计时偏 8 小时。
-3. `D:\code\otherProjects\XianyuHunter\frontend\src\pages\Proposals\copy.ts`（新建）
+3. `D:\Code\otherProjects\XianyuHunter\frontend\src\pages\Proposals\copy.ts`（新建）
    - 页面独立文案与状态/类型/操作/错误兜底映射；不依赖仍在迁移中的全局 locales 层。
-4. `D:\code\otherProjects\XianyuHunter\frontend\src\api\__tests__\proposals.test.ts`（新建）
+4. `D:\Code\otherProjects\XianyuHunter\frontend\src\api\__tests__\proposals.test.ts`（新建）
    - 5 个用例覆盖 list 查询参数、get 路径编码、confirm 请求体、reject 无请求体、generate 返回令牌。
-5. `D:\code\otherProjects\XianyuHunter\frontend\src\pages\Proposals\__tests__\proposalsPage.test.tsx`（新建）
+5. `D:\Code\otherProjects\XianyuHunter\frontend\src\pages\Proposals\__tests__\proposalsPage.test.tsx`（新建）
    - 6 个用例覆盖三态渲染、详情 diff/impact/undo、确认成功刷新、409/410/403 中文兜底、410 不误报成功、拒绝刷新、本地过期禁用。
    - `afterEach` 调用 `message.destroy()`，清理 antd 通知定时器，避免 jsdom 销毁后触发 `window is not defined` 的未处理错误。
-6. `D:\code\otherProjects\XianyuHunter\frontend\src\App.tsx`（改 3 行）
+6. `D:\Code\otherProjects\XianyuHunter\frontend\src\App.tsx`（改 3 行）
    - 增加 `Proposals` 懒加载与 `proposals` 子路由。
-7. `D:\code\otherProjects\XianyuHunter\config\menu_registry.yaml`（改 7 行）
+7. `D:\Code\otherProjects\XianyuHunter\config\menu_registry.yaml`（改 7 行）
    - 增加 proposals 菜单、`/proposals`、`AuditOutlined`、sort_order 109、config 分组。
 
 ## 验证（实测证据）
@@ -54,7 +54,7 @@ FR-30 要求提供提案审批中心，但前端只存在后端 `/api/v3/proposa
 ## 本次回写
 
 - 实施提交：`24a43016f16567b2aeaa26e5bd4df7b5f90261e5`
-- 结果文档：`D:\code\otherProjects\XianyuHunter\deliverables\t06880\result.md`（独立文档提交）
+- 结果文档：`D:\Code\otherProjects\XianyuHunter\deliverables\t06880\result.md`（独立文档提交）
 
 ## 已知边界
 

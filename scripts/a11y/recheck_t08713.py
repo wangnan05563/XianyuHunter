@@ -15,7 +15,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
-REPO = Path(r"D:\code\XianyuHunter")
+REPO = Path(r"D:\Code\XianyuHunter")
 sys.path.insert(0, str(REPO / "scripts" / "a11y"))
 from audit_t06806 import AXE_JS, CHROME  # noqa: E402
 

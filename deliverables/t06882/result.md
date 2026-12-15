@@ -15,19 +15,19 @@ FR-31 后端已提供 `GET /api/replay/{trace_id}/bundle/preview`（文件清单
 
 ## 修复（绝对路径与改动点）
 
-1. `D:\code\otherProjects\XianyuHunter\frontend\src\api\replay.ts`
+1. `D:\Code\otherProjects\XianyuHunter\frontend\src\api\replay.ts`
    - 新增 `ReplayBundleFile`、`ReplayBundlePreview` 类型，对齐后端 `files[]` 与 `privacy` 结构。
    - 新增 `previewBundle(traceId)`：`GET /api/replay/{traceId}/bundle/preview`，trace_id 做 `encodeURIComponent`。
    - 保留 `downloadBundle` 原实现，仅在预览确认后调用。
-2. `D:\code\otherProjects\XianyuHunter\frontend\src\components\ReplayDrawer.tsx`
+2. `D:\Code\otherProjects\XianyuHunter\frontend\src\components\ReplayDrawer.tsx`
    - 「导出脱敏诊断包」改为先打开预览弹窗，调用 `previewBundle`；不再点击即下载。
    - 弹窗展示：剔除聊天正文条数、聊天正文/凭据/地址是否导出、值级 PII 脱敏状态、文件数、文件名/大小/SHA256 前 16 位（可复制完整值）、脱敏说明。
    - 用户点「确认导出」后才调用 `downloadBundle`；下载开始后提示成功。
    - `previewBundle` 返回 409 时展示「回放摘要校验失败，内容疑似被篡改，禁止导出」，弹窗 footer 只保留「关闭」，不提供确认按钮；404 给出「该链路暂无已落库回放，无法导出」。
    - 预览返回 `intact=false` 时同样禁止导出；下载失败保留弹窗并展示失败原因。
-3. `D:\code\otherProjects\XianyuHunter\frontend\src\api\__tests__\replay.test.ts`（新建）
+3. `D:\Code\otherProjects\XianyuHunter\frontend\src\api\__tests__\replay.test.ts`（新建）
    - 覆盖 trace_id 路径编码、preview 响应中的剔除计数与文件清单。
-4. `D:\code\otherProjects\XianyuHunter\frontend\src\components\__tests__\ReplayDrawer.test.tsx`（新建）
+4. `D:\Code\otherProjects\XianyuHunter\frontend\src\components\__tests__\ReplayDrawer.test.tsx`（新建）
    - 覆盖“展示脱敏统计与文件清单，确认后才下载”；
    - 覆盖 409 时中文提示且不出现「确认导出」、不调用下载。
 
@@ -42,7 +42,7 @@ FR-31 后端已提供 `GET /api/replay/{trace_id}/bundle/preview`（文件清单
 ## 本次回写
 
 - 实施提交：`159419ff46c8d2e0bcdd214d76f2e61f20f3c145`
-- 结果文档：`D:\code\otherProjects\XianyuHunter\deliverables\t06882\result.md`（独立文档提交）
+- 结果文档：`D:\Code\otherProjects\XianyuHunter\deliverables\t06882\result.md`（独立文档提交）
 
 ## 已知边界
 

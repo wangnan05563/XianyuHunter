@@ -36,7 +36,7 @@
 | B4 缓存容量上限 | `63c2bee2` | 复用 `infra/lru.LRUDict` + `cache_max_entries=2000`，`create_app()` 装配期套用；**RSS 归因被推翻**（全量 GET 扫 106 个 label 只留 7 条 / 23 620 B） |
 | D4 真流式导出 | `a6f05d48` | 3 处导出改按块产出 / 游标取数：5 万行 items 峰值 38.27→2.52 MB、40 MB 日志 190.48→9.29 MB、18 403 行 events 导出 2 433→285 ms；**原文「db-admin 也是全内存拼接」被推翻**（它本来就流式，慢在逐行 yield × 线程池往返） |
 | D3 写侧批量 | `550e299b` | `recompute` 的 payload 改单事务批量写：500 条 **137.5 → 25.4 ms（5.41×）**、UPDATE 500 → 1 条；**写组 TPS 判据不成立**（61.6% 样本是夹具 4xx、真写单发全 <30 ms 且每请求 1 条），UPSERT 分支 / `busy_timeout` 调小 / 扩池判定不落 |
-| E1 多 worker（护栏） | `6e1930a1` | `--workers > 1` 与 `--with-scheduler` 改为互斥、直接 `Exit(2)`（此前会各起一套浏览器/调度器）；默认 worker 数与「80 → ≥150 rps」判定不落（缓存按 worker 分裂；~~本机无原生 JMeter~~ **2026-11-06 纠正：JMeter 5.6.3 在 `D:\code\Jmeter\`，只是不在 PATH，缺的是复跑不是工具**） |
+| E1 多 worker（护栏） | `6e1930a1` | `--workers > 1` 与 `--with-scheduler` 改为互斥、直接 `Exit(2)`（此前会各起一套浏览器/调度器）；默认 worker 数与「80 → ≥150 rps」判定不落（缓存按 worker 分裂；~~本机无原生 JMeter~~ **2026-11-06 纠正：JMeter 5.6.3 在 `D:\Code\Jmeter\`，只是不在 PATH，缺的是复跑不是工具**） |
 | E2 SSE 告警 | `6e1930a1` | 连接超限时补 WARNING（此前服务端完全无记录）；`/api/metrics` 新端点、单独进程、塞进 `CapacityLimiter` 三条判定不落 |
 | C3 残余 模板文件 memo | cb6cd5a8 | 指纹 memo + 写盘配对作废；进程内处理器 2.23 → 0.53~0.58 ms，deepcopy 方案被实测否掉（1.14 ms ≈ 重新 `json.load`）→ 返回浅拷贝；详见 OPTIMIZATIONS §C3 |
 | A2′ 品牌归一化 | `88e614c0` | 正则预编译 + 别名表压缩结果预计算；`_compact_text` 73 251 → 2 367 次、`_enrich_eval_record` 706.9 → 256.3 ms；**请求内 memo 被实测推翻**（377 条只有 363 个唯一 title，memo 版慢 15%） |
@@ -176,7 +176,7 @@ perf/2026-10-31-full-api/
   aggregate.py            读 results/*.jsonl(.gz) + sut_resource.csv → 接口级基线/拐点/长跑退化表（就地可复算）
 ```
 
-- 回放引擎在**技能目录**，不在仓库：`C:\Users\hspcadmin\.qoder-cn\skills\jmeter-performance-test\scripts\python_replay_engine.py`（与基线同构的复跑用它）。**原生 JMeter 在本机可用**：`D:\code\Jmeter\apache-jmeter-5.6.3`（不在 PATH），用 `java -jar bin\ApacheJMeter.jar`（`jmeter.bat` 结尾会 `pause`，别用）；先跑 `rerun_jmx_for_jmeter.py` 派生带鉴权的 jmx。
+- 回放引擎在**技能目录**，不在仓库：`C:\Users\hspcadmin\.qoder-cn\skills\jmeter-performance-test\scripts\python_replay_engine.py`（与基线同构的复跑用它）。**原生 JMeter 在本机可用**：`D:\Code\Jmeter\apache-jmeter-5.6.3`（不在 PATH），用 `java -jar bin\ApacheJMeter.jar`（`jmeter.bat` 结尾会 `pause`，别用）；先跑 `rerun_jmx_for_jmeter.py` 派生带鉴权的 jmx。
 - `D:\tmp\xh-perf` 是**临时工作区，跑完应删除**：沙箱里有 `.env` 的完整副本（含明文 token）。若中途崩溃留下目录，删掉并按需轮换 token。
 - 沙箱探针**不要用固定目录名无锁并发跑**：D1 的 `d1_lane_arms_c.json` 整轮 `server not ready` 就是两个探针互相 `rmtree` 同一目录的事故现场；临时目录带 PID 后缀。
 - `aggregate.py` 支持 `XH_PERF_DIR` 指向临时工作区；仓库内归档是 gzip，两处都能就地复算。
@@ -226,10 +226,10 @@ perf/2026-10-31-full-api/
 **原生 JMeter 测极限吞吐（2026-11-06 验证可用，Java 25.0.1 + JMeter 5.6.3）：**
 
 ```powershell
-$jh='D:\code\Jmeter\apache-jmeter-5.6.3'
+$jh='D:\Code\Jmeter\apache-jmeter-5.6.3'
 $tok=(Get-Content D:\tmp\xh-perf\token.txt -Raw).Trim()
 python perf/2026-10-31-full-api/rerun_jmx_for_jmeter.py     # 派生带鉴权的 jmx
-& 'D:\code\Java\jdk-25.0.1\bin\java.exe' "-Djmeter.home=$jh" -jar "$jh\bin\ApacheJMeter.jar" `
+& 'D:\Code\Java\jdk-25.0.1\bin\java.exe' "-Djmeter.home=$jh" -jar "$jh\bin\ApacheJMeter.jar" `
   -n -t D:\tmp\xh-perf\jmx_native\reads_light_native.jmx `
   -Jthreads=96 -Jramp=10 -Jduration=120 -Jport=8011 "-Jtoken=$tok" `
   -l D:\tmp\xh-perf\output\jmeter_light_t96.jtl

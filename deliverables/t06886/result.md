@@ -17,7 +17,7 @@
 
 ### 提交 `a01a7bb`：SQL 下推分页与计数
 
-`D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\api_opportunities.py`
+`D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\api_opportunities.py`
 
 - 新增 `_QUEUE_PUSHDOWN_THRESHOLD = 1000`，明确小库/大库边界。
 - 新增 `_QUEUE_BASE_CTE`：`stats` 先算 `age_days/saving/confidence/has_active_order`，`base` 再算 `freshness/rank_score/status`；状态优先级与 `_project` 对齐（执行订单 > 已售/超期 > 人工忽略 > 人工观察 > 评分/目标价 > 待决策）。
@@ -27,30 +27,30 @@
 
 ### 提交 `536cfa5`：消除最新评估 O(n²)，补基准与契约测试
 
-`D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\api_opportunities.py`
+`D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\api_opportunities.py`
 
 - `_latest_eval_sql()` 由逐商品相关子查询改为 `ROW_NUMBER() OVER (PARTITION BY item_id ORDER BY created_at DESC, id DESC)`，外层 `_rn = 1`；语义仍是“同一商品按创建时间、id 倒序取最新一条”。
 
-`D:\code\otherProjects\XianyuHunter\tests\test_opportunities_queue.py`
+`D:\Code\otherProjects\XianyuHunter\tests\test_opportunities_queue.py`
 
 - 保留 `test_queue_large_candidate_set_uses_sql_pushdown`（1002 条全 pending 候选，对比下推/旧路径 `total/items/counts`）。
 - 新增 `test_queue_large_mixed_status_sort_and_filters_contract`：1200 条混合候选，覆盖 `pending/observing/needs_review/executed/missed` 五种状态、6 组白名单排序、`status/task_id/q` 过滤；逐项对比下推与旧路径的 `total/counts/前 50 条 id/status`。
 
-`D:\code\otherProjects\XianyuHunter\scripts\perf\queue_page_t06886.py`
+`D:\Code\otherProjects\XianyuHunter\scripts\perf\queue_page_t06886.py`
 
 - 新增 T06886 专用基准：bulk insert 造 5k/20k 条 low 风险候选，`TestClient` 对比旧全量路径与 SQL 下推路径；每个端点 1 次 warmup + 10 次计时，P95 采用 nearest-rank（10 次样本取最大值），并断言 `total` 与 `top10` 一致。
 
 报告：
 
-- `D:\code\otherProjects\XianyuHunter\scripts\perf\out\queue_t06886_5k.json`
-- `D:\code\otherProjects\XianyuHunter\scripts\perf\out\queue_t06886_20k.json`
+- `D:\Code\otherProjects\XianyuHunter\scripts\perf\out\queue_t06886_5k.json`
+- `D:\Code\otherProjects\XianyuHunter\scripts\perf\out\queue_t06886_20k.json`
 
 ## 验证（实测证据）
 
 ### 回归测试
 
 ```text
-D:\code\otherProjects\XianyuHunter\.venv\Scripts\python.exe -m pytest tests/test_opportunities_queue.py -q --no-cov
+D:\Code\otherProjects\XianyuHunter\.venv\Scripts\python.exe -m pytest tests/test_opportunities_queue.py -q --no-cov
 15 passed, 5 warnings in 37.82s
 ```
 

@@ -16,39 +16,39 @@ T06805 / NFR-05 审计确认三类明文落盘：
 
 ## 修复（绝对路径与改动点）
 
-1. `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\infra\secrets.py`
+1. `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\infra\secrets.py`
    - 新增 `KEY_CPOLAR_AUTHTOKEN`、`KEY_COOKIE_STORE_DATA` 并纳入 `list_keys`。
    - fallback 改为 Windows DPAPI 优先（`dpapi:` 前缀），DPAPI 不可用才 `b64:`；兼容历史裸 base64；新增 `dpapi_unprotect`。
-2. `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\infra\secret_box.py`（新建）
+2. `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\infra\secret_box.py`（新建）
    - Fernet 整档加密信封 `xh-secret-box-v1`；数据密钥只存 secrets；解密失败 fail-closed。
-3. `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\cookie_store.py`
+3. `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\cookie_store.py`
    - 新增 `write_cookie_payload` / `load_cookie_payload` / `_atomic_write_json`。
    - `_write_json` 写入即密文；`_read_json` 透明解密；旧明文首次读取自动迁移；加密不可用时拒绝明文写入。
-4. `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\chrome_cookie_crypt.py`（新建）
+4. `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\chrome_cookie_crypt.py`（新建）
    - 从 `browser-data/Local State` 读取 DPAPI 保护的 AES 主密钥，实现 Chromium v10 AES-256-GCM 加解密。
-5. `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\cookie_db.py`
+5. `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\cookie_db.py`
    - `upsert_cookie/batch_upsert_cookies` 支持 `aes_key`；有密钥时写 `encrypted_value`、`value` 留空，无密钥保持明文。
-6. `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\cookie_store.py::_sync_to_sqlite`
+6. `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\cookie_store.py::_sync_to_sqlite`
    - 自动读取 Chromium 主密钥并传入批量 upsert。
-7. `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\cookie_inject.py`
+7. `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\cookie_inject.py`
    - `_process_cookie_row` 支持 v10 解密；`_query_cookie_db` 读取主密钥后回读加密列。
-8. `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\tunnel_credentials.py`（新建）
+8. `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\tunnel_credentials.py`（新建）
    - `get_cpolar_authtoken` secrets 优先、旧 YAML 兜底；`save_cpolar_authtoken` 只写 secrets。
-9. `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\api_tunnel.py`
+9. `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\api_tunnel.py`
    - GET 从 secrets 读 token；POST 不再向 YAML 写 token；`_save_tunnel_field` 对 token 只写 secrets；启动前 `_purge_legacy_cpolar_token` 删除历史明文键。
-10. `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\tunnel_service.py`
+10. `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\tunnel_service.py`
     - `_ensure_provider` 从 secrets 取 cpolar token。
 11. 旁路读者统一改 `load_cookie_payload`：
-    - `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\modules\diagnostics.py`
-    - `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\modules\login_strategy.py`
-    - `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\cookie_status.py`
-    - `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\auth_query.py`
-    - `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\unified_login.py`
-    - `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\browser_login.py`
-    - `D:\code\otherProjects\XianyuHunter\scripts\auth_helper.py`
-12. `D:\code\otherProjects\XianyuHunter\scripts\browser_login.py`
+    - `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\modules\diagnostics.py`
+    - `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\modules\login_strategy.py`
+    - `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\services\cookie_status.py`
+    - `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\auth_query.py`
+    - `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\unified_login.py`
+    - `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\browser_login.py`
+    - `D:\Code\otherProjects\XianyuHunter\scripts\auth_helper.py`
+12. `D:\Code\otherProjects\XianyuHunter\scripts\browser_login.py`
     - `last_login_cookies.json` 改为 `write_cookie_payload` 加密写，写入失败抛错。
-13. `D:\code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\api_config.py`
+13. `D:\Code\otherProjects\XianyuHunter\backend\xianyu_hunter\web\routes\api_config.py`
     - `_SENSITIVE_KEYS` 增补 `cookie_store_data_key`。
 14. 测试：
     - 新建 `tests/test_cookie_archive_encryption.py`、`tests/test_chrome_cookie_crypt.py`、`tests/test_tunnel_token_secret.py`。
@@ -61,7 +61,7 @@ T06805 / NFR-05 审计确认三类明文落盘：
   `python -m pytest <32 个 Cookie/登录/隧道/安全测试文件> -p no:cov -o addopts= -q`
 - 结果：`390 passed, 199 warnings in 171.96s`。
 - 覆盖：Cookie 密文落盘/旧明文迁移/篡改 fail-closed、Chromium v10 加解密与 SQLite 加密列、cpolar token 不回写 YAML、统一登录/健康度/反爬/浏览器导入回归。
-- 完整日志：`D:\code\otherProjects\XianyuHunter\deliverables\t06891\t06891-pytest.log`。
+- 完整日志：`D:\Code\otherProjects\XianyuHunter\deliverables\t06891\t06891-pytest.log`。
 - 前端未改动，无 UI 实测。
 
 ## 本次回写
