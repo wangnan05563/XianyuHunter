@@ -666,6 +666,9 @@ body .ant-notification .ant-btn-primary:hover {
 .xh-btn-brand.ant-btn-primary {
   background: linear-gradient(135deg, var(--xh-brand-gradient-from) 0%, var(--xh-brand-gradient-to) 100%);
   border-color: transparent;
+  /* 白字在 #FF6200 渐变上仅约 3.0:1，不满足 WCAG AA 普通文本；
+     改用品牌深色前景（on-primary），渐变两端分别约 5.0:1 / 6.2:1。 */
+  color: var(--xh-brand-on-primary, #262626);
   box-shadow: var(--xh-brand-shadow);
   font-weight: 600;
 }
@@ -674,6 +677,8 @@ body .ant-notification .ant-btn-primary:hover {
 .xh-btn-brand.ant-btn-primary:not(:disabled):hover {
   background: linear-gradient(135deg, var(--xh-brand-gradient-from) 0%, var(--xh-brand-gradient-to) 100%);
   border-color: transparent;
+  /* hover 规则特异性高于基础规则，需重复声明前景色，防止 antd 回落到白字 */
+  color: var(--xh-brand-on-primary, #262626);
   filter: brightness(1.08);
   box-shadow: 0 4px 12px rgba(255, 98, 0, 0.35);
 }

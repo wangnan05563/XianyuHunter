@@ -504,7 +504,7 @@ function CookieInjectTab({
             {parseResult.total > 0 ? (
               <Space size={4} wrap>
                 <span style={{ color: themeToken.colorTextSecondary }}>
-                  识别到 <strong style={{ color: themeToken.colorPrimary }}>{parseResult.total}</strong> 个 Cookie
+                  识别到 <strong style={{ color: themeToken.colorPrimaryText }}>{parseResult.total}</strong> 个 Cookie
                 </span>
                 {parseResult.matched.length > 0 && (
                   <span style={{ color: themeToken.colorSuccess }}>

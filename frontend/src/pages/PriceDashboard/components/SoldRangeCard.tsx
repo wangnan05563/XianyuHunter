@@ -149,6 +149,7 @@ export default function SoldRangeCard({
             options={tasks.map((t) => ({ value: t.id, label: (t.name || t.keyword || t.id).slice(0, 30) }))}
           />
           <Select
+            aria-label="捡漏区间天数"
             size="small" value={soldRangeDays} style={{ width: 110 }}
             onChange={onRangeDaysChange}
             options={RANGE_OPTIONS.filter((o) => o.value !== 0)}

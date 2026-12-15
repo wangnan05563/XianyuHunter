@@ -1,30 +1,9 @@
 {
  "1440/": {
-  "axe": [
-   {
-    "id": "label-content-name-mismatch",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      "button[aria-label=\"悬浮查看 Cookie 状态，当前用户 default\"]"
-     ]
-    ]
-   },
-   {
-    "id": "nested-interactive",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      ".sheet-tab"
-     ]
-    ]
-   }
-  ],
+  "axe": [],
   "contrast": {
-   "sampled": 81,
-   "complex": 3,
+   "sampled": 21,
+   "complex": 2,
    "disabledSkipped": 0,
    "lowN": 0,
    "critN": 0,
@@ -33,31 +12,10 @@
   }
  },
  "1440/tasks": {
-  "axe": [
-   {
-    "id": "label-content-name-mismatch",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      "button[aria-label=\"悬浮查看 Cookie 状态，当前用户 default\"]"
-     ]
-    ]
-   },
-   {
-    "id": "nested-interactive",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      ".sheet-tab-active"
-     ]
-    ]
-   }
-  ],
+  "axe": [],
   "contrast": {
    "sampled": 41,
-   "complex": 3,
+   "complex": 2,
    "disabledSkipped": 1,
    "lowN": 0,
    "critN": 0,
@@ -66,31 +24,10 @@
   }
  },
  "1440/items": {
-  "axe": [
-   {
-    "id": "label-content-name-mismatch",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      "button[aria-label=\"悬浮查看 Cookie 状态，当前用户 default\"]"
-     ]
-    ]
-   },
-   {
-    "id": "nested-interactive",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      ".sheet-tab-active"
-     ]
-    ]
-   }
-  ],
+  "axe": [],
   "contrast": {
    "sampled": 32,
-   "complex": 3,
+   "complex": 2,
    "disabledSkipped": 3,
    "lowN": 0,
    "critN": 0,
@@ -101,16 +38,6 @@
  "1440/price-dashboard": {
   "axe": [
    {
-    "id": "label-content-name-mismatch",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      "button[aria-label=\"悬浮查看 Cookie 状态，当前用户 default\"]"
-     ]
-    ]
-   },
-   {
     "id": "label",
     "impact": "critical",
     "n": 1,
@@ -119,21 +46,11 @@
       "#rc_select_4"
      ]
     ]
-   },
-   {
-    "id": "nested-interactive",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      ".sheet-tab-active"
-     ]
-    ]
    }
   ],
   "contrast": {
    "sampled": 54,
-   "complex": 3,
+   "complex": 2,
    "disabledSkipped": 0,
    "lowN": 0,
    "critN": 0,
@@ -142,31 +59,10 @@
   }
  },
  "1440/config/notifier": {
-  "axe": [
-   {
-    "id": "label-content-name-mismatch",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      "button[aria-label=\"悬浮查看 Cookie 状态，当前用户 default\"]"
-     ]
-    ]
-   },
-   {
-    "id": "nested-interactive",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      ".sheet-tab-active"
-     ]
-    ]
-   }
-  ],
+  "axe": [],
   "contrast": {
    "sampled": 27,
-   "complex": 3,
+   "complex": 2,
    "disabledSkipped": 2,
    "lowN": 0,
    "critN": 0,
@@ -175,31 +71,10 @@
   }
  },
  "1440/chatbot": {
-  "axe": [
-   {
-    "id": "label-content-name-mismatch",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      "button[aria-label=\"悬浮查看 Cookie 状态，当前用户 default\"]"
-     ]
-    ]
-   },
-   {
-    "id": "nested-interactive",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      ".sheet-tab-active"
-     ]
-    ]
-   }
-  ],
+  "axe": [],
   "contrast": {
    "sampled": 36,
-   "complex": 3,
+   "complex": 2,
    "disabledSkipped": 0,
    "lowN": 0,
    "critN": 0,
@@ -208,31 +83,10 @@
   }
  },
  "1440/export": {
-  "axe": [
-   {
-    "id": "label-content-name-mismatch",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      "button[aria-label=\"悬浮查看 Cookie 状态，当前用户 default\"]"
-     ]
-    ]
-   },
-   {
-    "id": "nested-interactive",
-    "impact": "serious",
-    "n": 1,
-    "sample": [
-     [
-      ".sheet-tab-active"
-     ]
-    ]
-   }
-  ],
+  "axe": [],
   "contrast": {
    "sampled": 28,
-   "complex": 3,
+   "complex": 2,
    "disabledSkipped": 0,
    "lowN": 0,
    "critN": 0,
@@ -241,24 +95,10 @@
   }
  },
  "1440/m/opportunities": {
-  "axe": [
-   {
-    "id": "label-content-name-mismatch",
-    "impact": "serious",
-    "n": 2,
-    "sample": [
-     [
-      ".m-brand"
-     ],
-     [
-      ".ant-dropdown-trigger"
-     ]
-    ]
-   }
-  ],
+  "axe": [],
   "contrast": {
-   "sampled": 18,
-   "complex": 1,
+   "sampled": 17,
+   "complex": 0,
    "disabledSkipped": 0,
    "lowN": 0,
    "critN": 0,
@@ -267,24 +107,10 @@
   }
  },
  "1440/m/inbox": {
-  "axe": [
-   {
-    "id": "label-content-name-mismatch",
-    "impact": "serious",
-    "n": 2,
-    "sample": [
-     [
-      ".m-brand"
-     ],
-     [
-      ".ant-dropdown-trigger"
-     ]
-    ]
-   }
-  ],
+  "axe": [],
   "contrast": {
-   "sampled": 12,
-   "complex": 1,
+   "sampled": 11,
+   "complex": 0,
    "disabledSkipped": 0,
    "lowN": 0,
    "critN": 0,

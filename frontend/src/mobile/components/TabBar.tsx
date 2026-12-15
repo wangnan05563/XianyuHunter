@@ -55,7 +55,9 @@ export default function TabBar() {
             className={`m-tab-item ${active ? 'active' : ''}`}
             onClick={() => navigate(tab.key)}
             style={{
-              color: active ? themeToken.colorPrimary : themeToken.colorTextSecondary,
+              // 激活态文字用 colorPrimaryText（品牌深色，约 6.5:1），
+              // 直接用 colorPrimary(#FF6200) 在白底上只有 3.0:1，不满足 AA 普通文本
+              color: active ? themeToken.colorPrimaryText : themeToken.colorTextSecondary,
             }}
           >
             <span className="m-tab-icon">{tab.icon}</span>
