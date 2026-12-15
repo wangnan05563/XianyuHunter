@@ -135,5 +135,5 @@ websocket-client==1.9.2
 websockets==17.4
 wheel==0.48.0
 win32_setctime==1.2.1
--e git+https://github.com/wangnan05563/XianyuHunter.git@febaedb16ed7ede711abb890d9092bf21737b0b0#egg=xianyu_hunter
+-e git+https://github.com/wangnan05563/XianyuHunter.git@377622232d1f36c3c92ab66594a7c9fa1e2c2cc1#egg=xianyu_hunter
 yarl==1.25.1
