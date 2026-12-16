@@ -1162,6 +1162,29 @@ Filename: "{app}\xianyu-hunter.exe"; Description: "Launch XianyuHunter"; Flags: 
     [System.IO.File]::WriteAllText("installer.iss", $issTemplate, (New-Object System.Text.UTF8Encoding($true)))
 }
 
+# 6.3b 编译前规范化 installer.iss 的 UTF-8 BOM（T08892）
+# ISCC 读 .iss 的规则：带 UTF-8 BOM 才按 UTF-8 解码，否则按系统 ANSI 代码页（中文机为 936/GBK）。
+# 仓库里的 installer.iss 曾被剥掉 BOM 提交，导致「附加选项:」「创建桌面快捷方式」等中文被解成
+# 「闄勫姞閫夐」」「鍒涘缓妗岄潰蹇鎹锋柟寮」式乱码直接打进安装包 UI。这里在编译前兜底：
+# 无 BOM 且能按 UTF-8 严格解码 → 原地补 BOM；不是合法 UTF-8 → 直接抛错，拒绝把乱码发出去。
+if ($iscc -and (Test-Path "installer.iss")) {
+    $issPath = Join-Path $repoRoot "installer.iss"
+    $issBytes = [System.IO.File]::ReadAllBytes($issPath)
+    $issHasBom = ($issBytes.Length -ge 3 -and $issBytes[0] -eq 0xEF -and $issBytes[1] -eq 0xBB -and $issBytes[2] -eq 0xBF)
+    if (-not $issHasBom) {
+        try {
+            $null = (New-Object System.Text.UTF8Encoding($false, $true)).GetString($issBytes)
+        } catch {
+            throw "installer.iss 不是合法 UTF-8：ISCC 会按 ANSI 解码产生乱码，构建中止"
+        }
+        $fixedBytes = New-Object byte[] ($issBytes.Length + 3)
+        $fixedBytes[0] = 0xEF; $fixedBytes[1] = 0xBB; $fixedBytes[2] = 0xBF
+        [System.Array]::Copy($issBytes, 0, $fixedBytes, 3, $issBytes.Length)
+        [System.IO.File]::WriteAllBytes($issPath, $fixedBytes)
+        Write-Host "  [WARN] installer.iss 缺少 UTF-8 BOM，已自动补齐（否则 ISCC 会把中文按 ANSI 解码成乱码）" -ForegroundColor Yellow
+    }
+}
+
 # 6.4 编译安装包
 # 安装包是发布流水线的唯一主资产（config.publish.json 的 asset.glob 只认
 # XianyuHunter-Setup-v*.exe）。历史缺陷：Inno Setup 缺失 / ISCC 编译失败时这里只打
@@ -1228,7 +1251,10 @@ if (-not $iscc) {
             Write-BundleManifest $false $liteStage
 
             $liteIss = "installer-lite.iss"
-            $liteSrc = Get-Content "installer.iss" -Raw
+            # 必须显式 -Encoding UTF8：Windows PowerShell 5.1 的 Get-Content 默认按 ANSI 代码页读文件，
+            # 一旦 installer.iss 缺 BOM 就会被读成「鍒涘缓妗岄潰蹇鎹锋柟寮」式乱码，再按 UTF-8 BOM
+            # 写出后乱码被固化进 Lite 安装包（T08892）。不依赖 BOM 探测，显式指定编码。
+            $liteSrc = Get-Content -LiteralPath "installer.iss" -Raw -Encoding UTF8
             $liteSrc = $liteSrc -replace '(?m)^(OutputBaseFilename=.+)$', '$1-Lite'
             # Source 指向暂存目录（不含 chromium）
             $liteSrc = $liteSrc -replace 'Source:\s*"release\\xianyu-hunter\\\*"', 'Source: "release\lite-dist\*"'
@@ -1237,6 +1263,16 @@ if (-not $iscc) {
             }
             if ($liteSrc -notmatch '(?m)^OutputBaseFilename=.+-Lite\s*$') {
                 throw "installer-lite.iss 生成失败：OutputBaseFilename 未加上 -Lite 后缀"
+            }
+            # 中文完整性守卫（T08892）：以严格 UTF-8 解码的原文为基准，改写结果必须仍含原文里的
+            # 首段中文（如「安装包脚本」），否则说明中途被 ANSI 误读成了乱码（乱码同样是 CJK 字符，
+            # 不能只靠"含中文"判断）。
+            $issRawStrict = (New-Object System.Text.UTF8Encoding($false, $true)).GetString(
+                [System.IO.File]::ReadAllBytes((Join-Path $repoRoot "installer.iss"))
+            )
+            $cjkRun = [regex]::Match($issRawStrict, '[\u4e00-\u9fff]{2,}')
+            if ($cjkRun.Success -and ($liteSrc -notlike "*$($cjkRun.Value)*")) {
+                throw "installer-lite.iss 生成失败：中文被错误解码（找不到原文片段「$($cjkRun.Value)」，疑似 ANSI 误读）"
             }
             [System.IO.File]::WriteAllText(
                 (Join-Path $repoRoot $liteIss), $liteSrc, (New-Object System.Text.UTF8Encoding($true))

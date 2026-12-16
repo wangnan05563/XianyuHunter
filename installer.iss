@@ -1,4 +1,4 @@
-; XianyuHunter 安装包脚本
+﻿; XianyuHunter 安装包脚本
 ; 由 build-exe.ps1 自动调用：iscc /DMyAppVersion=<version> installer.iss
 ; 产物：dist\XianyuHunter-Setup-v<version>.exe
 ;
