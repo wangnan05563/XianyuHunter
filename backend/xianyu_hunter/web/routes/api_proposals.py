@@ -23,7 +23,7 @@ from xianyu_hunter.web.deps import get_container
 router = APIRouter(prefix="/api/v3/proposals", tags=["proposals"])
 
 
-def _resolve_engine(request: Request, container: Container) -> ProposalEngine:
+def _resolve_engine(container: Container) -> ProposalEngine:
     engine = getattr(container, "_proposal_engine", None)
     if engine is None:
         # 测试/定制场景可在容器上预注入 proposal_engine（指向隔离配置路径）
@@ -47,7 +47,7 @@ def generate_proposal(
                             detail=f"不支持的提案类型：{kind}（可选：{'/'.join(KINDS)}）")
     user_id = getattr(request.state, "user_id", None) or "default"
     try:
-        return _resolve_engine(request, container).generate(
+        return _resolve_engine(container).generate(
             user_id, kind, payload.get("payload") or {},
             source=str(payload.get("source") or "ai"),
         )
@@ -63,7 +63,7 @@ def list_proposals(
     limit: int = Query(default=50, ge=1, le=200),
 ) -> dict[str, Any]:
     user_id = getattr(request.state, "user_id", None) or "default"
-    items = _resolve_engine(request, container).list(user_id, status=status, limit=limit)
+    items = _resolve_engine(container).list(user_id, status=status, limit=limit)
     return {"items": items, "total": len(items)}
 
 
@@ -75,7 +75,7 @@ def get_proposal(
 ) -> dict[str, Any]:
     user_id = getattr(request.state, "user_id", None) or "default"
     try:
-        return _resolve_engine(request, container).get(user_id, proposal_id)
+        return _resolve_engine(container).get(user_id, proposal_id)
     except ProposalError as e:
         raise HTTPException(status_code=e.status_code, detail=str(e))
 
@@ -90,7 +90,7 @@ def confirm_proposal(
     user_id = getattr(request.state, "user_id", None) or "default"
     token = str(payload.get("token") or "")
     try:
-        return _resolve_engine(request, container).confirm(user_id, proposal_id, token)
+        return _resolve_engine(container).confirm(user_id, proposal_id, token)
     except ProposalError as e:
         raise HTTPException(status_code=e.status_code, detail=str(e))
 
@@ -103,6 +103,6 @@ def reject_proposal(
 ) -> dict[str, Any]:
     user_id = getattr(request.state, "user_id", None) or "default"
     try:
-        return _resolve_engine(request, container).reject(user_id, proposal_id)
+        return _resolve_engine(container).reject(user_id, proposal_id)
     except ProposalError as e:
         raise HTTPException(status_code=e.status_code, detail=str(e))

@@ -125,7 +125,7 @@ export default function TaskList() {
   // 表格行「更多」菜单：复制/另存为模板为低频常规操作，停止/删除为危险项（danger 色 + 分隔线）
   const buildRowMoreItems = (record: Task): MenuProps['items'] => {
     const items: MenuProps['items'] = [
-      { key: 'copy', label: '复制为新任务', icon: <CopyOutlined />, onClick: () => cloneTask(record) },
+      { key: 'copy', label: '复制为新任务', icon: <CopyOutlined />, onClick: () => { void cloneTask(record) } },
       { key: 'template', label: '另存为模板', icon: <SaveOutlined />, onClick: () => { void saveAsTemplate(record) } },
     ]
     const dangerous: MenuProps['items'] = []

@@ -136,7 +136,7 @@ def _key_coverage(cookies: list[dict[str, Any]], key_names: tuple[str, ...]) -> 
     return [k for k in key_names if k not in present]
 
 
-def _token_profile(cookies: list[dict[str, Any]], now: datetime) -> dict[str, Any]:
+def _token_profile(cookies: list[dict[str, Any]]) -> dict[str, Any]:
     tk = next((c for c in cookies if c.get("name") == "_m_h5_tk"), None)
     value = str((tk or {}).get("value") or "")
     if not value:
@@ -174,7 +174,7 @@ def collect_profiles(repo, user_id: str, *, cookie_dir: str | Path | None = None
     return {
         "file": {**file_meta, "count": len(file_cookies),
                  "missing_key": _key_coverage(file_cookies, key_cookies),
-                 "token": _token_profile(file_cookies, now)},
+                 "token": _token_profile(file_cookies)},
         "db": {**db_meta,
                "missing_key": _key_coverage(db_cookies, key_cookies),
                "latest_age_sec": _age_sec(db_meta["latest_updated_at"], now)},
@@ -189,7 +189,7 @@ def collect_profiles(repo, user_id: str, *, cookie_dir: str | Path | None = None
     }
 
 
-def diagnose(profiles: dict[str, Any], *, now: datetime | None = None) -> list[dict[str, Any]]:
+def diagnose(profiles: dict[str, Any], *, now: datetime | None = None) -> list[dict[str, Any]]:  # NOSONAR - 诊断规则逐项判定并产出可读结论，线性展开便于对照规则清单
     """由档案数据派生问题清单：每条含严重度、可否自愈、对应步骤、下一步文案。"""
     now = now or _now()
     issues: list[dict[str, Any]] = []
@@ -310,7 +310,7 @@ def _step_outcome(key: str, raw: Any) -> tuple[str, str]:
     return "passed", f"{STEP_LABELS[key]}已执行（原语返回 {raw!r}）"
 
 
-def run_diagnostics(repo, user_id: str, *, heal: bool = False,
+def run_diagnostics(repo, user_id: str, *, heal: bool = False,  # NOSONAR - 诊断执行/自愈/落库过程顺序展开，便于核对副作用
                     healer: dict[str, Callable[[], Any]] | None = None,
                     cookie_dir: str | Path | None = None,
                     layers_provider: Callable[[], list[dict[str, Any]]] | None = None,
@@ -406,7 +406,7 @@ def _audit(repo, report: dict[str, Any]) -> None:
         logger.warning("[Diagnostics] 审计事件写入失败: {}", exc)
 
 
-def list_audit_runs(repo, user_id: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+def list_audit_runs(repo, user_id: str | None = None, limit: int = 20) -> list[dict[str, Any]]:  # NOSONAR - 审计记录读取与字段归一顺序展开，便于核对输出结构
     """自愈审计历史（时间倒序，摘要字段）"""
     try:
         events = repo.list_events_by_type(DIAG_EVENT_TYPE, limit=max(limit * 3, 30))

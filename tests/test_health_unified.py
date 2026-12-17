@@ -24,7 +24,9 @@ def _m5tk_value(age_sec: float = 0) -> str:
     return f"a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4_{ts_ms:013d}"
 
 
-def _full_cookies(m5tk_age: float = 0, cookie2_expires: float = _FUTURE) -> list[dict]:
+def _full_cookies(m5tk_age: float = 0, cookie2_expires: float | None = None) -> list[dict]:
+    if cookie2_expires is None:
+        cookie2_expires = _FUTURE
     return [
         {"name": "cookie2", "value": "a" * 40, "domain": ".goofish.com", "expires": cookie2_expires},
         {"name": "sgcookie", "value": "s" * 40, "domain": ".goofish.com", "expires": _FUTURE},
@@ -45,6 +47,11 @@ async def _fake_inject_fail(*args, **kwargs) -> bool:
 def _isolate(monkeypatch, tmp_path):
     """隔离档案目录与浏览器/collector/DB 依赖"""
     from unittest.mock import MagicMock
+    # 全量套件收集到执行可能超过 1 小时，每个用例开始前刷新时间基准，避免 Cookie 过期误报
+    global _NOW, _FUTURE, _PAST
+    _NOW = time.time()
+    _FUTURE = _NOW + 3600
+    _PAST = _NOW - 3600
 
     from xianyu_hunter.web.services import cookie_status as cs
     from xianyu_hunter.web.services import cookie_store as store_mod

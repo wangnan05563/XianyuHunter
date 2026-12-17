@@ -47,7 +47,7 @@ export default function EventStreamSection({ events, streamStatus, overview, onN
           {error && <FetchFailedHint source="事件流" onRetry={onRetry} />}
           {!error && events.length === 0 && <Empty description="暂无事件" />}
           {!error && events.length > 0 && (
-            <div aria-label="事件流列表" tabIndex={0} style={{ maxHeight: 360, overflow: 'auto' }}>
+            <div aria-label="事件流列表" style={{ maxHeight: 360, overflow: 'auto' }}>
               <List size="small" dataSource={events.slice(0, 50)}
                 renderItem={(e) => (
                   <List.Item style={{ padding: '4px 0' }}>

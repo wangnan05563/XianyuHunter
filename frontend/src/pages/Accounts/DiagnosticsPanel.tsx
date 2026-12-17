@@ -46,17 +46,23 @@ function fmtAge(sec: number | null | undefined): string {
 }
 
 function profileFreshness(view: DiagProfilesResult['profiles']): { key: string; label: string; age: string; ok: boolean; note: string }[] {
+  let fileAge = '不存在'
+  if (view.file.exists) {
+    fileAge = view.file.mtime ? fmtAge((Date.now() - new Date(view.file.mtime).getTime()) / 1000) : '读取失败'
+  }
+  let fileNote = '从未生成 JSON 档案'
+  if (view.file.exists) {
+    fileNote = view.file.missing_key.length
+      ? `缺关键 Cookie：${view.file.missing_key.join('、')}`
+      : `${view.file.count} 条 Cookie，关键项齐全`
+  }
   return [
     {
       key: 'file',
       label: PROFILE_LABELS.file,
-      age: view.file.exists ? (view.file.mtime ? fmtAge((Date.now() - new Date(view.file.mtime).getTime()) / 1000) : '读取失败') : '不存在',
+      age: fileAge,
       ok: view.file.exists && !view.file.error && view.file.missing_key.length === 0,
-      note: view.file.exists
-        ? view.file.missing_key.length
-          ? `缺关键 Cookie：${view.file.missing_key.join('、')}`
-          : `${view.file.count} 条 Cookie，关键项齐全`
-        : '从未生成 JSON 档案',
+      note: fileNote,
     },
     {
       key: 'db',
@@ -76,10 +82,28 @@ function profileFreshness(view: DiagProfilesResult['profiles']): { key: string; 
       key: 'layers',
       label: PROFILE_LABELS.layers,
       age: view.layers === null ? '不可得' : '实时',
-      ok: view.layers !== null && view.layers.every((l) => l.valid !== false),
+      ok: Boolean(view.layers?.every((l) => l.valid !== false)),
       note: view.layers === null ? '未启动采集会话' : `${view.layers.length} 层状态`,
     },
   ]
+}
+
+function stepBadgeStatus(status: DiagStep['status']): 'success' | 'error' | 'default' {
+  if (status === 'passed') return 'success'
+  if (status === 'failed') return 'error'
+  return 'default'
+}
+
+function stepStatusText(status: DiagStep['status']): string {
+  if (status === 'passed') return '成功'
+  if (status === 'failed') return '失败'
+  return '未执行'
+}
+
+function stepStatusColor(status: string): string {
+  if (status === DIAG_STEP_STATUS.PASSED) return 'success'
+  if (status === DIAG_STEP_STATUS.FAILED) return 'error'
+  return 'default'
 }
 
 const stepColumns: ColumnsType<DiagStep> = [
@@ -89,8 +113,7 @@ const stepColumns: ColumnsType<DiagStep> = [
     dataIndex: 'status',
     width: 90,
     render: (s: DiagStep['status']) => (
-      <Badge status={s === 'passed' ? 'success' : s === 'failed' ? 'error' : 'default'}
-        text={s === 'passed' ? '成功' : s === 'failed' ? '失败' : '未执行'} />
+      <Badge status={stepBadgeStatus(s)} text={stepStatusText(s)} />
     ),
   },
   { title: '说明', dataIndex: 'detail' },
@@ -217,7 +240,7 @@ export default function DiagnosticsPanel() {
                     <Tag color={h.heal ? 'blue' : 'default'}>{h.heal ? '自愈' : '只读'}</Tag>
                     <Text>{h.summary?.issue_count ?? 0} 项问题</Text>
                     {(h.steps ?? []).map((s) => (
-                      <Tag key={s.step} color={s.status === DIAG_STEP_STATUS.PASSED ? 'success' : s.status === DIAG_STEP_STATUS.FAILED ? 'error' : 'default'}>
+                      <Tag key={s.step} color={stepStatusColor(s.status)}>
                         {s.step}：{s.status}
                       </Tag>
                     ))}

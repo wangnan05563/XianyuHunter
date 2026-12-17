@@ -92,6 +92,8 @@ def test_两个新类型走后端严重度口径() -> None:
 # （写成注释或 `continue` 就等于免检牌，新增同类位点必须先进这张表）
 _VARIABLE_EVENT_ROW_SITES = {
     "modules/price_watch.py:event_row",
+    # 行字典在函数内构造且显式带 "type" 键（见 push_circuit_alert）
+    "web/services/circuit_alert.py:event",
 }
 
 

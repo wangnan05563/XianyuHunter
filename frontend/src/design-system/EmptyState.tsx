@@ -31,9 +31,8 @@ export default function DsEmptyState({
   className,
 }: DsEmptyStateProps) {
   return (
-    <div
+    <output
       className={['ds-empty', `ds-empty--${variant}`, className].filter(Boolean).join(' ')}
-      role="status"
       aria-live="polite"
       data-ds-component="empty"
     >
@@ -43,6 +42,6 @@ export default function DsEmptyState({
       <p className="ds-empty__title">{title}</p>
       {description && <p className="ds-empty__description">{description}</p>}
       {action && <div className="ds-empty__action">{action}</div>}
-    </div>
+    </output>
   )
 }

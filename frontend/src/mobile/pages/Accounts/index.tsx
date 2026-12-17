@@ -28,6 +28,12 @@ const LEVEL_STYLE: Record<string, CSSProperties> = {
   bad: { borderLeft: '3px solid #ff4d4f' },
 }
 
+function healthColor(score: number): string {
+  if (score >= 70) return 'green'
+  if (score >= 40) return 'orange'
+  return 'red'
+}
+
 export default function MobileAccounts() {
   const [data, setData] = useState<AccountMatrixResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -88,12 +94,12 @@ export default function MobileAccounts() {
             <div style={{ marginTop: 6 }}>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 Cookie {row.cookie.count} 个
-                {row.cookie.age_days != null ? ` · ${row.cookie.age_days} 天前更新` : ''}
+                {row.cookie.age_days == null ? '' : ` · ${row.cookie.age_days} 天前更新`}
                 {row.cookie.expired_count > 0 ? ` · ${row.cookie.expired_count} 个已过期` : ''}
               </Typography.Text>
             </div>
             <Space size={4} wrap style={{ marginTop: 6 }}>
-              <Tag color={row.health.score >= 70 ? 'green' : row.health.score >= 40 ? 'orange' : 'red'}>
+              <Tag color={healthColor(row.health.score)}>
                 健康 {row.health.score}
               </Tag>
               {row.risk_tags.map((t) => <Tag key={t} color="volcano">{t}</Tag>)}

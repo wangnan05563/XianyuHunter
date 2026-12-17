@@ -169,8 +169,10 @@ def test_sign_includes_required_params() -> None:
 # ============== 时间戳偏移测试 ==============
 
 
-def test_timestamp_offset_applied() -> None:
+def test_timestamp_offset_applied(monkeypatch) -> None:
     """时间戳偏移正确应用"""
+    # 固定时钟：避免 sign() 与断言之间跨毫秒导致偶发差 1ms
+    monkeypatch.setattr("xianyu_hunter.modules.mtop_signer.time.time", lambda: 1700000000.0)
     signer = MtopSigner()
     signer.set_token_provider(lambda: "token_1700000000000")
     signer.set_timestamp_offset(57600000)  # 16 小时（毫秒）
@@ -178,8 +180,7 @@ def test_timestamp_offset_applied() -> None:
     req = MtopRequest(api="test.api", data={})
     params = signer.sign(req)
 
-    import time
-    expected_t = str(int(time.time() * 1000) + 57600000)
+    expected_t = str(1700000000 * 1000 + 57600000)
     assert params.t == expected_t
 
 

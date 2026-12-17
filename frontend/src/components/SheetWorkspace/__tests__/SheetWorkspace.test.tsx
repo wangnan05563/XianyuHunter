@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, beforeEach, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { App } from 'antd'
 
@@ -120,8 +120,8 @@ describe('SheetWorkspace', () => {
     // 两个 tab 都应渲染
     expect(screen.getByText('任务管理')).toBeInTheDocument()
     expect(screen.getByText('仪表盘')).toBeInTheDocument()
-    // 当前激活的是 /，点击任务管理 tab 切换
-    fireEvent.click(screen.getByText('任务管理'))
+    // 当前激活的是 /，点击任务管理 tab 切换（点击覆盖整个标签的可访问按钮）
+    fireEvent.click(screen.getByRole('button', { name: '任务管理' }))
     const state = useSheetStore.getState()
     const activeSheet = state.sheets.find((s) => s.id === state.activeId)
     expect(activeSheet?.path).toBe('/tasks')
@@ -135,6 +135,11 @@ describe('SheetWorkspace', () => {
       useSheetStore.getState().openSheet('/items')
     })
     expect(screen.getByText('商品中心')).toBeInTheDocument()
+    // 等路由切换完成、/items 成为激活标签
+    await waitFor(() => {
+      const st = useSheetStore.getState()
+      expect(st.sheets.find((s) => s.id === st.activeId)?.path).toBe('/items')
+    })
     // 当前激活 /items，点击关闭按钮（激活 tab 中的 danger button）
     const closeBtn = container.querySelector('.sheet-tab-active .ant-btn-dangerous') as HTMLElement
     expect(closeBtn).toBeTruthy()
@@ -196,7 +201,7 @@ describe('SheetWorkspace', () => {
       })
       expect(useSheetStore.getState().sheets).toHaveLength(2)
       // 当前激活 /items
-      const tabEl = container.querySelector('.sheet-tab-active') as HTMLElement
+      const tabEl = container.querySelector('.sheet-tab-active .sheet-tab-hit') as HTMLElement
       expect(tabEl).toBeTruthy()
       // 第一击
       fireEvent.click(tabEl)
@@ -215,7 +220,7 @@ describe('SheetWorkspace', () => {
       act(() => {
         useSheetStore.getState().setPreferences({ doubleClickCloseEnabled: true, doubleClickInterval: 300 })
       })
-      const tabEl = container.querySelector('.sheet-tab-active') as HTMLElement
+      const tabEl = container.querySelector('.sheet-tab-active .sheet-tab-hit') as HTMLElement
       fireEvent.click(tabEl)
       // 间隔 400ms > 阈值 300ms
       nowValue += 400
@@ -227,7 +232,7 @@ describe('SheetWorkspace', () => {
       const { container } = renderSheetWorkspace('/tasks')
       await screen.findByText('任务管理')
       // 默认 doubleClickCloseEnabled=false
-      const tabEl = container.querySelector('.sheet-tab-active') as HTMLElement
+      const tabEl = container.querySelector('.sheet-tab-active .sheet-tab-hit') as HTMLElement
       fireEvent.click(tabEl)
       nowValue += 100
       fireEvent.click(tabEl)
@@ -254,7 +259,7 @@ describe('SheetWorkspace', () => {
       expect(useSheetStore.getState().sheets).toHaveLength(2)
       // 当前激活 /items
       const itemsSheet = useSheetStore.getState().sheets.find((s) => s.path === '/items')!
-      const tabEl = container.querySelector('.sheet-tab-active') as HTMLElement
+      const tabEl = container.querySelector('.sheet-tab-active .sheet-tab-hit') as HTMLElement
       expect(tabEl).toBeTruthy()
       // 双击
       fireEvent.click(tabEl)

@@ -105,7 +105,6 @@ function ThumbnailTab({
   const tabContent = (
     <div
       className={`sheet-tab${active ? ' sheet-tab-active' : ''}${sheet.minimized ? ' sheet-tab-minimized' : ''}`}
-      onClick={handleClick}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -212,7 +211,6 @@ function StandardTab({
   return (
     <div
       className={`sheet-tab${active ? ' sheet-tab-active' : ''}${sheet.minimized ? ' sheet-tab-minimized' : ''}`}
-      onClick={handleClick}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -314,7 +312,7 @@ export function SheetTabs({
   const summary = useMemo(() => `共 ${sheets.length} 个 sheet`, [sheets.length])
 
   return (
-    <div className="sheet-tabs" role="navigation" aria-label="已打开的 Sheet 标签列表" tabIndex={0} style={{
+    <nav className="sheet-tabs" aria-label="已打开的 Sheet 标签列表" style={{
       display: 'flex',
       flexDirection: 'column',
       gap: 4,
@@ -383,7 +381,7 @@ export function SheetTabs({
           style={{ marginTop: 8 }}
         />
       </div>
-    </div>
+    </nav>
   )
 }
 

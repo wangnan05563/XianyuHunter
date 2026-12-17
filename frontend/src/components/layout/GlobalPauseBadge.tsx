@@ -19,7 +19,12 @@ export default function GlobalPauseBadge() {
   const tip = anyPaused
     ? `${summary}。点击打开账号与风控页，恢复需要二次确认`
     : '全局运行正常：采集、评估、执行均未暂停'
-  const color = loading ? '#bfbfbf' : anyPaused ? '#faad14' : '#52c41a'
+  let color = '#52c41a'
+  if (loading) {
+    color = '#bfbfbf'
+  } else if (anyPaused) {
+    color = '#faad14'
+  }
 
   return (
     <TipButton

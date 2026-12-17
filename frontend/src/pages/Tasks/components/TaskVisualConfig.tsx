@@ -49,7 +49,7 @@ export default function TaskVisualConfig({
   const refs = value?.ref_images ?? []
 
   const emit = (patch: Partial<TaskVisualOverride>) => {
-    const next = { ...(value ?? {}), ...patch }
+    const next = { ...value, ...patch }
     const nextRefs = next.ref_images ?? []
     if (!next.enabled && nextRefs.length === 0) {
       onChange(null)
@@ -79,11 +79,11 @@ export default function TaskVisualConfig({
   const beforeUpload: UploadProps['beforeUpload'] = (file) => {
     if (!file.type.startsWith('image/')) {
       message.warning('仅支持图片文件')
-      return false
+      return Upload.LIST_IGNORE
     }
     if (file.size > MAX_VISUAL_IMAGE_BYTES) {
       message.warning('单张参考图不能超过 8MB')
-      return false
+      return Upload.LIST_IGNORE
     }
     const reader = new FileReader()
     reader.onload = () => {

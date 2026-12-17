@@ -47,7 +47,7 @@ def sanitize_pii(text: str) -> str:
 
 
 def detect_injection(text: str) -> list[str]:
-    """返回命中的注入规则名列表（空=未命中）"""
+    """返回命中的注入规则名列表（空列表表示未命中）"""
     return [name for name, pattern in PROMPT_INJECTION_PATTERNS if pattern.search(text)]
 
 

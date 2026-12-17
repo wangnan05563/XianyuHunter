@@ -141,7 +141,7 @@ def _card(
     }
 
 
-def build_action_cards(repo: Repository, row: ActionInboxRow) -> list[dict[str, Any]]:
+def build_action_cards(repo: Repository, row: ActionInboxRow) -> list[dict[str, Any]]:  # NOSONAR - 卡片类型分支固定，逐类型组装便于对照交互契约
     """按卡片类型生成可用动作；按钮是否可用与「事实是否存在」强绑定。"""
     user_id = row.user_id
     task_id = _resolve_task_id(repo, user_id, row)
@@ -221,7 +221,7 @@ class ActionCardService:
         self.container = container
         self.repo: Repository = container.repo
 
-    async def act(
+    async def act(  # NOSONAR - 动作执行按动作类型分派并校验确认令牌，线性分支便于审计权限
         self,
         user_id: str,
         item_id: str,

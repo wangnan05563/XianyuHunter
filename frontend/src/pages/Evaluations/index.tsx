@@ -151,7 +151,7 @@ function ExpandedDetail({ r, trendCache, trendLoading, trendError, loadSellerTre
                   <div data-testid="eval-visual-signal" style={{ marginBottom: 8, padding: '8px 10px', borderRadius: 6, background: 'var(--xh-bg-spotlight)' }}>
                     <Space wrap size={6}>
                       <Tag color="purple">
-                        {translateDimension('visual_similarity')}: {d.visualScore != null ? d.visualScore : '—'}
+                        {translateDimension('visual_similarity')}: {d.visualScore ?? '—'}
                       </Tag>
                       <Tag>{d.visualNote}</Tag>
                     </Space>

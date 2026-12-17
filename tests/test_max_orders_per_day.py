@@ -48,6 +48,13 @@ class FakeRepo:
         self.orders.append(order)
 
     def get_task(self, task_id, user_id=None):
+        # 执行护栏会复核任务存在；无价格/类目等额外约束
+        return {"id": task_id, "max_price": None, "guard_config": {}}
+
+    def get_item(self, item_id):
+        return {"id": item_id, "price": 1.0}
+
+    def last_real_order_at(self):
         return None
 
     def save_event(self, event):
@@ -135,10 +142,11 @@ def test_today_boundary_matches_dashboard():
     b._do_buy = AsyncMock(return_value={"item_id": "i1", "order_no": "NO1", "price": 1.0, "status": "pending_pay"})
     with _limit(3):
         asyncio.run(b.buy(task_id="t1", item_id="i1", expected_price=1.0))
-    assert len(repo.since_calls) == 1
-    since = repo.since_calls[0]
-    assert (since.hour, since.minute, since.second) == (0, 0, 0)
-    assert since.date() == _utcnow().date()
+    # Buyer 自身护栏与 guardrails 统一校验都会按 UTC 自然日计数，窗口起点须一致
+    assert repo.since_calls
+    for since in repo.since_calls:
+        assert (since.hour, since.minute, since.second) == (0, 0, 0)
+        assert since.date() == _utcnow().date()
 
 
 @pytest.fixture

@@ -1,0 +1,101 @@
+{
+  "component": {
+    "key": "xianyu_hunter",
+    "name": "Xianyu Hunter",
+    "description": "Multi-component project: Python FastAPI backend + React TypeScript frontend",
+    "qualifier": "TRK",
+    "measures": [
+      {
+        "metric": "coverage",
+        "value": "55.5",
+        "bestValue": false
+      },
+      {
+        "metric": "complexity",
+        "value": "24778"
+      },
+      {
+        "metric": "reliability_rating",
+        "value": "1.0",
+        "bestValue": true
+      },
+      {
+        "metric": "code_smells",
+        "value": "0",
+        "bestValue": true
+      },
+      {
+        "metric": "duplicated_lines_density",
+        "value": "0.8",
+        "bestValue": false
+      },
+      {
+        "metric": "functions",
+        "value": "8854"
+      },
+      {
+        "metric": "security_rating",
+        "value": "1.0",
+        "bestValue": true
+      },
+      {
+        "metric": "sqale_debt_ratio",
+        "value": "0.0",
+        "bestValue": true
+      },
+      {
+        "metric": "security_hotspots_reviewed",
+        "value": "0.0",
+        "bestValue": false
+      },
+      {
+        "metric": "comment_lines_density",
+        "value": "18.8",
+        "bestValue": false
+      },
+      {
+        "metric": "security_hotspots",
+        "value": "62",
+        "bestValue": false
+      },
+      {
+        "metric": "sqale_index",
+        "value": "0",
+        "bestValue": true
+      },
+      {
+        "metric": "sqale_rating",
+        "value": "1.0",
+        "bestValue": true
+      },
+      {
+        "metric": "bugs",
+        "value": "0",
+        "bestValue": true
+      },
+      {
+        "metric": "cognitive_complexity",
+        "value": "18017",
+        "bestValue": false
+      },
+      {
+        "metric": "ncloc",
+        "value": "125062"
+      },
+      {
+        "metric": "files",
+        "value": "596"
+      },
+      {
+        "metric": "vulnerabilities",
+        "value": "0",
+        "bestValue": true
+      },
+      {
+        "metric": "line_coverage",
+        "value": "55.5",
+        "bestValue": false
+      }
+    ]
+  }
+}

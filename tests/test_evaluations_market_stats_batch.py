@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import event
@@ -25,7 +25,8 @@ from xianyu_hunter.web.routes import price_dashboard as PD
 
 TASK_IDS = [f"t{i:04d}" for i in range(10)]
 RANGE_DAYS = 30
-TS = datetime(2026, 11, 1)
+# 相对当前时间，避免固定日期随时间滑出 30 天统计窗口后整套夹具过期
+TS = datetime.now() - timedelta(days=2)
 
 
 class _Repo:

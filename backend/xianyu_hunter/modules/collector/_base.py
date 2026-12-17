@@ -247,7 +247,7 @@ class CollectorBase:
                         logger.warning(f"FR-18: 死页重建失败，沿用原 page 引用: {e}")
         return page
 
-    async def nav_with_proxy_retry(self, do_nav, *, begin: bool = True, sticky_first: bool = False):
+    async def nav_with_proxy_retry(self, do_nav, *, begin: bool = True, sticky_first: bool = False):  # NOSONAR - 代理重试协议按选中/应用/上报/换出顺序展开，便于核对 FR-18 语义
         """按 FR-18 协议执行一次浏览器导航/请求，代理失败自动换代理重试。
 
         循环：pick → apply → do_nav()；代理失败 report(False) 后重新 pick

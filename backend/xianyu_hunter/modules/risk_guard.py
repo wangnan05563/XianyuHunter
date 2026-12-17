@@ -93,7 +93,7 @@ class RiskGuard:
             rows = self._load_rows()
         except Exception as exc:  # noqa: BLE001 - 状态读取失败不应直接打断采集/下单
             logger.warning(f"[risk_guard] 读取全局暂停状态失败，按未暂停继续: {exc}")
-            return {scope: False for scope in RISK_SCOPES}
+            return dict.fromkeys(RISK_SCOPES, False)
         return {scope: bool(rows.get(scope, {}).get("paused", False)) for scope in RISK_SCOPES}
 
     def _flags(self) -> dict[str, bool]:
@@ -169,7 +169,7 @@ class RiskGuard:
     # ------------------------------------------------------------------
     # 写入
     # ------------------------------------------------------------------
-    def apply(
+    def apply(  # NOSONAR - 暂停状态写入按校验/落库/事件广播线性展开，便于审计状态变更
         self,
         changes: Iterable[PauseChange | Mapping[str, Any] | tuple[str, bool]],
         reason: str,

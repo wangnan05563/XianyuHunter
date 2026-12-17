@@ -9,6 +9,7 @@ import { App as AntdApp } from 'antd'
 const { menuApiMock } = vi.hoisted(() => ({
   menuApiMock: {
     get: vi.fn(),
+    getAll: vi.fn(),
     update: vi.fn(),
     reset: vi.fn(),
   },
@@ -61,7 +62,7 @@ function renderPage() {
 beforeEach(() => {
   Object.values(menuApiMock).forEach((m) => m.mockReset())
   resetServerMenus()
-  menuApiMock.get.mockImplementation(async () => serverMenus.map((m) => ({ ...m })))
+  menuApiMock.getAll.mockImplementation(async () => serverMenus.map((m) => ({ ...m })))
   menuApiMock.update.mockImplementation(async (items: Array<{ key: string; visible?: boolean; sort_order?: number }>) => {
     serverMenus = serverMenus.map((m) => {
       const patch = items.find((item) => item.key === m.key)
@@ -77,7 +78,7 @@ describe('菜单管理页回归', () => {
     renderPage()
     await waitFor(() => expect(screen.getByRole('heading', { name: '菜单管理' })).toBeInTheDocument())
 
-    const switchEl = screen.getByRole('switch', { name: '任务管理 是否可见' })
+    const switchEl = await screen.findByRole('switch', { name: '任务管理 是否可见' })
     expect(switchEl).toHaveAttribute('aria-checked', 'true')
     fireEvent.click(switchEl)
 
@@ -97,7 +98,7 @@ describe('菜单管理页回归', () => {
     renderPage()
     await waitFor(() => expect(screen.getByRole('heading', { name: '菜单管理' })).toBeInTheDocument())
 
-    const input = screen.getByRole('spinbutton', { name: '任务管理 排序值' })
+    const input = await screen.findByRole('spinbutton', { name: '任务管理 排序值' })
     fireEvent.change(input, { target: { value: '5' } })
     fireEvent.blur(input)
 
@@ -111,7 +112,7 @@ describe('菜单管理页回归', () => {
     renderPage()
     await waitFor(() => expect(screen.getByRole('heading', { name: '菜单管理' })).toBeInTheDocument())
 
-    const input = screen.getByRole('spinbutton', { name: '任务管理 排序值' })
+    const input = await screen.findByRole('spinbutton', { name: '任务管理 排序值' })
     fireEvent.change(input, { target: { value: '999' } })
     fireEvent.blur(input)
 
@@ -131,7 +132,7 @@ describe('菜单管理页回归', () => {
   })
 
   it('加载失败展示持久错误态，点击重新加载后恢复表格', async () => {
-    menuApiMock.get.mockRejectedValueOnce(new Error('mock load failed'))
+    menuApiMock.getAll.mockRejectedValueOnce(new Error('mock load failed'))
     renderPage()
 
     await waitFor(() => expect(screen.getByText('菜单配置加载失败')).toBeInTheDocument())
@@ -147,7 +148,7 @@ describe('菜单管理页回归', () => {
     const router = renderPage()
     await waitFor(() => expect(screen.getByRole('heading', { name: '菜单管理' })).toBeInTheDocument())
 
-    fireEvent.click(screen.getByRole('switch', { name: '任务管理 是否可见' }))
+    fireEvent.click(await screen.findByRole('switch', { name: '任务管理 是否可见' }))
     await waitFor(() => expect(screen.getByRole('button', { name: /保存/ })).toBeEnabled())
 
     let navPromise: Promise<void> = Promise.resolve()

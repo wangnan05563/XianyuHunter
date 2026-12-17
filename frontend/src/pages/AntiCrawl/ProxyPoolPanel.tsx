@@ -115,9 +115,9 @@ export default function ProxyPoolPanel() {
 
   useEffect(() => {
     if (!cooldowns.length) return
-    pollRef.current = window.setInterval(() => void reloadCooldowns(), COOLDOWN_POLL_MS)
+    pollRef.current = globalThis.setInterval(() => void reloadCooldowns(), COOLDOWN_POLL_MS)
     return () => {
-      if (pollRef.current) window.clearInterval(pollRef.current)
+      if (pollRef.current) globalThis.clearInterval(pollRef.current)
     }
   }, [cooldowns.length, reloadCooldowns])
 

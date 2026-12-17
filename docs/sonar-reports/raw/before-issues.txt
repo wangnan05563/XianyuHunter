@@ -1,0 +1,210 @@
+BLOCKER	CODE_SMELL	typescript:S3516	frontend/src/pages/Tasks/components/TaskVisualConfig.tsx:79	Refactor this function to not always return the same value.
+CRITICAL	CODE_SMELL	python:S5754	backend/xianyu_hunter/desktop/tray.py:73	Catch a more specific exception or reraise the exception
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/circuit_console.py:136	Refactor this function to reduce its Cognitive Complexity from 17 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/circuit_console.py:288	Refactor this function to reduce its Cognitive Complexity from 19 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/collector/_base.py:250	Refactor this function to reduce its Cognitive Complexity from 18 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/copilot.py:465	Refactor this function to reduce its Cognitive Complexity from 27 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/copilot.py:539	Refactor this function to reduce its Cognitive Complexity from 19 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/decision_explain.py:55	Refactor this function to reduce its Cognitive Complexity from 27 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/decision_explain.py:141	Refactor this function to reduce its Cognitive Complexity from 23 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/diagnostics.py:192	Refactor this function to reduce its Cognitive Complexity from 32 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/diagnostics.py:313	Refactor this function to reduce its Cognitive Complexity from 26 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/diagnostics.py:409	Refactor this function to reduce its Cognitive Complexity from 16 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/guardrails.py:68	Refactor this function to reduce its Cognitive Complexity from 20 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/guardrails.py:100	Refactor this function to reduce its Cognitive Complexity from 51 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/market_benchmark.py:123	Refactor this function to reduce its Cognitive Complexity from 57 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/notifier/hub.py:334	Refactor this function to reduce its Cognitive Complexity from 21 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/notifier/outbox.py:149	Refactor this function to reduce its Cognitive Complexity from 21 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/notifier/templates.py:241	Refactor this function to reduce its Cognitive Complexity from 16 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/price_watch.py:447	Refactor this function to reduce its Cognitive Complexity from 17 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/proposal.py:50	Refactor this function to reduce its Cognitive Complexity from 23 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S5655	backend/xianyu_hunter/modules/proposal.py:302	Change this argument; Function "proposal_to_dict" expects a different type
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/replay.py:129	Refactor this function to reduce its Cognitive Complexity from 37 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/replay.py:252	Refactor this function to reduce its Cognitive Complexity from 45 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/risk_guard.py:172	Refactor this function to reduce its Cognitive Complexity from 21 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/modules/scheduler.py:418	Refactor this function to reduce its Cognitive Complexity from 20 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/middleware/auth.py:133	Refactor this function to reduce its Cognitive Complexity from 22 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/routes/api_opportunities.py:450	Refactor this function to reduce its Cognitive Complexity from 21 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S1192	backend/xianyu_hunter/web/routes/api_opportunities.py:470	Define a constant instead of duplicating this literal "已加入观察" 3 times.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/routes/api_opportunities.py:721	Refactor this function to reduce its Cognitive Complexity from 17 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S1192	backend/xianyu_hunter/web/routes/api_opportunities.py:801	Define a constant instead of duplicating this literal "/opportunities" 3 times.
+CRITICAL	CODE_SMELL	python:S1192	backend/xianyu_hunter/web/routes/api_opportunities.py:831	Define a constant instead of duplicating this literal "商品一致性" 5 times.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/routes/api_opportunities.py:920	Refactor this function to reduce its Cognitive Complexity from 25 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/routes/api_opportunities.py:1280	Refactor this function to reduce its Cognitive Complexity from 16 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S1192	backend/xianyu_hunter/web/routes/api_opportunities.py:1439	Define a constant instead of duplicating this literal "机会不存在或尚未完成评估" 3 times.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/routes/api_opportunities.py:1490	Refactor this function to reduce its Cognitive Complexity from 31 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/routes/api_opportunities.py:1587	Refactor this function to reduce its Cognitive Complexity from 18 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/routes/api_orders.py:752	Refactor this function to reduce its Cognitive Complexity from 30 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S1192	backend/xianyu_hunter/web/routes/api_price_intelligence.py:36	Define a constant instead of duplicating this literal "任务不存在" 3 times.
+CRITICAL	CODE_SMELL	python:S1192	backend/xianyu_hunter/web/routes/api_replay.py:48	Define a constant instead of duplicating this literal "任务不存在" 3 times.
+CRITICAL	CODE_SMELL	python:S1192	backend/xianyu_hunter/web/routes/api_replay.py:111	Define a constant instead of duplicating this literal "该链路暂无已落库回放" 3 times.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/routes/api_tasks.py:770	Refactor this function to reduce its Cognitive Complexity from 17 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/routes/api_tasks.py:895	Refactor this function to reduce its Cognitive Complexity from 24 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/services/action_cards.py:144	Refactor this function to reduce its Cognitive Complexity from 21 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/services/action_cards.py:224	Refactor this function to reduce its Cognitive Complexity from 38 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/services/action_inbox.py:130	Refactor this function to reduce its Cognitive Complexity from 18 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/services/action_inbox.py:265	Refactor this function to reduce its Cognitive Complexity from 25 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/services/action_inbox.py:545	Refactor this function to reduce its Cognitive Complexity from 23 to the 15 allowed.
+CRITICAL	CODE_SMELL	python:S1192	backend/xianyu_hunter/web/services/notification_digest.py:178	Define a constant instead of duplicating this literal "/inbox?priority=digest" 4 times.
+CRITICAL	CODE_SMELL	python:S3776	backend/xianyu_hunter/web/services/notification_digest.py:297	Refactor this function to reduce its Cognitive Complexity from 19 to the 15 allowed.
+CRITICAL	CODE_SMELL	typescript:S3776	frontend/src/pages/Dashboard/components/BriefingCard.tsx:20	Refactor this function to reduce its Cognitive Complexity from 16 to the 15 allowed.
+CRITICAL	CODE_SMELL	typescript:S2004	frontend/src/pages/Inbox/index.tsx:136	Refactor this code to not nest functions more than 4 levels deep.
+CRITICAL	CODE_SMELL	typescript:S2004	frontend/src/pages/Inbox/index.tsx:139	Refactor this code to not nest functions more than 4 levels deep.
+CRITICAL	CODE_SMELL	typescript:S2004	frontend/src/pages/Inbox/index.tsx:455	Refactor this code to not nest functions more than 4 levels deep.
+CRITICAL	CODE_SMELL	typescript:S2004	frontend/src/pages/Items/ItemList.tsx:1301	Refactor this code to not nest functions more than 4 levels deep.
+CRITICAL	CODE_SMELL	typescript:S3776	frontend/src/pages/Opportunities/OpportunitiesPage.tsx:140	Refactor this function to reduce its Cognitive Complexity from 29 to the 15 allowed.
+CRITICAL	CODE_SMELL	typescript:S3776	frontend/src/pages/Opportunities/OpportunityDetailDrawer.tsx:73	Refactor this function to reduce its Cognitive Complexity from 19 to the 15 allowed.
+CRITICAL	CODE_SMELL	typescript:S3776	frontend/src/pages/Tasks/TaskEditor.tsx:353	Refactor this function to reduce its Cognitive Complexity from 17 to the 15 allowed.
+MAJOR	CODE_SMELL	python:S125	backend/xianyu_hunter/desktop/tray.py:51	Remove this commented out code.
+MAJOR	CODE_SMELL	python:S125	backend/xianyu_hunter/infra/repo_links.py:85	Remove this commented out code.
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/modules/circuit_console.py:143	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/modules/circuit_console.py:269	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S1172	backend/xianyu_hunter/modules/copilot.py:73	Remove the unused function parameter "top_n".
+MAJOR	CODE_SMELL	python:S3457	backend/xianyu_hunter/modules/copilot.py:80	Add replacement fields or use a normal string instead of an f-string.
+MAJOR	CODE_SMELL	python:S5869	backend/xianyu_hunter/modules/copilot.py:406	Remove duplicates in this character class.
+MAJOR	CODE_SMELL	python:S5869	backend/xianyu_hunter/modules/copilot.py:406	Remove duplicates in this character class.
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/modules/copilot.py:558	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/modules/decision_explain.py:123	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S1172	backend/xianyu_hunter/modules/decision_explain.py:149	Remove the unused function parameter "saved_risk_level".
+MAJOR	CODE_SMELL	python:S1172	backend/xianyu_hunter/modules/diagnostics.py:139	Remove the unused function parameter "now".
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/modules/market_benchmark.py:86	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/modules/market_benchmark.py:87	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/modules/market_benchmark.py:91	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/modules/market_benchmark.py:134	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S125	backend/xianyu_hunter/modules/notifier/hub.py:170	Remove this commented out code.
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/modules/proposal.py:59	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/modules/scheduler.py:442	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S1172	backend/xianyu_hunter/modules/scheduler.py:617	Remove the unused function parameter "task_id".
+MAJOR	CODE_SMELL	python:S125	backend/xianyu_hunter/modules/trust_text.py:50	Remove this commented out code.
+MAJOR	BUG	python:S3923	backend/xianyu_hunter/modules/visual_similarity.py:119	This conditional expression returns the same value whether the condition is "true" or "false".
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/modules/worker.py:1228	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/modules/worker.py:1235	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S6019	backend/xianyu_hunter/web/middleware/remote_guard.py:38	Fix this reluctant quantifier that will only ever match 1 repetition.
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/web/routes/api_opportunities.py:788	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S1172	backend/xianyu_hunter/web/routes/api_opportunities.py:852	Remove the unused function parameter "user_id".
+MAJOR	CODE_SMELL	python:S1172	backend/xianyu_hunter/web/routes/api_opportunities.py:1018	Remove the unused function parameter "projected".
+MAJOR	CODE_SMELL	python:S3358	backend/xianyu_hunter/web/routes/api_opportunities.py:1716	Extract this nested conditional expression into an independent statement.
+MAJOR	CODE_SMELL	python:S1172	backend/xianyu_hunter/web/routes/api_proposals.py:26	Remove the unused function parameter "request".
+MAJOR	CODE_SMELL	python:S125	backend/xianyu_hunter/web/services/action_inbox.py:795	Remove this commented out code.
+MAJOR	CODE_SMELL	python:S1172	backend/xianyu_hunter/web/services/notification_digest.py:330	Remove the unused function parameter "now".
+MAJOR	CODE_SMELL	python:S125	backend/xianyu_hunter/web/services/pairing.py:243	Remove this commented out code.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/components/CopilotDrawer.tsx:53	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/components/CopilotDrawer.tsx:71	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/components/PriceBenchmarkCard.tsx:14	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/components/PriceTrendChart.tsx:294	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/components/PriceTrendChart.tsx:307	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/components/PriceTrendChart.tsx:353	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/components/ReplayDrawer.tsx:65	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S6848	frontend/src/components/SheetWorkspace/SheetTabs.tsx:106	Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.
+MAJOR	CODE_SMELL	typescript:S6848	frontend/src/components/SheetWorkspace/SheetTabs.tsx:213	Avoid non-native interactive elements. If using native HTML is not possible, add an appropriate role and support for tabbing, mouse, keyboard, and touch inputs to an interactive content element.
+MAJOR	CODE_SMELL	typescript:S6819	frontend/src/components/SheetWorkspace/SheetTabs.tsx:317	Use <nav> instead of the "navigation" role to ensure accessibility across all devices.
+MAJOR	CODE_SMELL	typescript:S6845	frontend/src/components/SheetWorkspace/SheetTabs.tsx:317	`tabIndex` should only be declared on interactive elements.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/components/layout/GlobalPauseBadge.tsx:22	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S4624	frontend/src/components/layout/GlobalPauseBanner.tsx:18	Refactor this code to not use nested template literals.
+MAJOR	CODE_SMELL	typescript:S6582	frontend/src/contexts/GlobalPauseContext.tsx:105	Prefer using an optional chain expression instead, as it's more concise and easier to read.
+MAJOR	CODE_SMELL	typescript:S6819	frontend/src/design-system/Chart.tsx:43	Use <img alt=...>, or <img alt=...> instead of the "img" role to ensure accessibility across all devices.
+MAJOR	CODE_SMELL	typescript:S4624	frontend/src/design-system/Chart.tsx:50	Refactor this code to not use nested template literals.
+MAJOR	CODE_SMELL	typescript:S6819	frontend/src/design-system/Chart.tsx:56	Use <img alt=...>, or <img alt=...> instead of the "img" role to ensure accessibility across all devices.
+MAJOR	CODE_SMELL	typescript:S6819	frontend/src/design-system/EmptyState.tsx:34	Use <output> instead of the "status" role to ensure accessibility across all devices.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/mobile/pages/Accounts/index.tsx:96	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S4624	frontend/src/mobile/pages/Inbox/index.tsx:105	Refactor this code to not use nested template literals.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/mobile/pages/Opportunities/index.tsx:74	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/mobile/pages/Pair/index.tsx:26	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/mobile/pages/Pair/index.tsx:27	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S6478	frontend/src/pages/Accounts/AccountMatrix.tsx:119	Move this component definition out of the parent component and pass data as props.
+MAJOR	CODE_SMELL	typescript:S6478	frontend/src/pages/Accounts/AccountMatrix.tsx:213	Move this component definition out of the parent component and pass data as props.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Accounts/DiagnosticsPanel.tsx:53	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Accounts/DiagnosticsPanel.tsx:56	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S6582	frontend/src/pages/Accounts/DiagnosticsPanel.tsx:79	Prefer using an optional chain expression instead, as it's more concise and easier to read.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Accounts/DiagnosticsPanel.tsx:92	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Accounts/DiagnosticsPanel.tsx:93	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Accounts/DiagnosticsPanel.tsx:220	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Dashboard/components/BriefingCard.tsx:107	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Dashboard/components/BriefingCard.tsx:109	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S6819	frontend/src/pages/Dashboard/components/BriefingCard.tsx:152	Use <input type="button">, <input type="image">, <input type="reset">, <input type="submit">, or <button> instead of the "button" role to ensure accessibility across all devices.
+MAJOR	CODE_SMELL	typescript:S6845	frontend/src/pages/Dashboard/components/EventStreamSection.tsx:50	`tabIndex` should only be declared on interactive elements.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Inbox/index.tsx:398	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Opportunities/OpportunitiesPage.tsx:73	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Opportunities/OpportunitiesPage.tsx:74	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Opportunities/OpportunitiesPage.tsx:525	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Opportunities/OpportunitiesPage.tsx:527	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Opportunities/OpportunitiesPage.tsx:536	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Opportunities/OpportunityDetailDrawer.tsx:115	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Opportunities/OpportunityDetailDrawer.tsx:122	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S6819	frontend/src/pages/Opportunities/OpportunityDetailDrawer.tsx:200	Use <output> instead of the "status" role to ensure accessibility across all devices.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Proposals/index.tsx:520	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S6582	frontend/src/pages/Tasks/TaskBatchEditModal.tsx:81	Prefer using an optional chain expression instead, as it's more concise and easier to read.
+MAJOR	CODE_SMELL	typescript:S3358	frontend/src/pages/Tasks/TaskEditor.tsx:1229	Extract this nested ternary operation into an independent statement.
+MAJOR	CODE_SMELL	typescript:S6819	frontend/src/pages/Tasks/TaskExecutionStepper.tsx:36	Use <menu>, <ol>, or <ul> instead of the "list" role to ensure accessibility across all devices.
+MAJOR	CODE_SMELL	typescript:S4624	frontend/src/pages/Tasks/TaskExecutionStepper.tsx:38	Refactor this code to not use nested template literals.
+MAJOR	CODE_SMELL	typescript:S6819	frontend/src/pages/Tasks/TaskExecutionStepper.tsx:41	Use <li> instead of the "listitem" role to ensure accessibility across all devices.
+MAJOR	CODE_SMELL	typescript:S6845	frontend/src/pages/Tasks/TaskExecutionStepper.tsx:44	`tabIndex` should only be declared on interactive elements.
+MAJOR	BUG	typescript:S6544	frontend/src/pages/Tasks/TaskList.tsx:128	Promise-returning function provided to property where a void return was expected.
+MINOR	CODE_SMELL	python:S5713	backend/xianyu_hunter/infra/secret_box.py:90	Remove this redundant Exception class; it derives from another which is already caught.
+MINOR	CODE_SMELL	python:S5713	backend/xianyu_hunter/infra/secret_box.py:90	Remove this redundant Exception class; it derives from another which is already caught.
+MINOR	CODE_SMELL	python:S7519	backend/xianyu_hunter/modules/copilot.py:187	Replace with dict fromkeys method call
+MINOR	CODE_SMELL	python:S7519	backend/xianyu_hunter/modules/price_watch.py:106	Replace with dict fromkeys method call
+MINOR	CODE_SMELL	python:S7519	backend/xianyu_hunter/modules/risk_guard.py:96	Replace with dict fromkeys method call
+MINOR	CODE_SMELL	python:S7519	backend/xianyu_hunter/web/routes/api_opportunities.py:385	Replace with dict fromkeys method call
+MINOR	CODE_SMELL	python:S7519	backend/xianyu_hunter/web/routes/api_opportunities.py:552	Replace with dict fromkeys method call
+MINOR	CODE_SMELL	python:S7519	backend/xianyu_hunter/web/services/action_inbox.py:581	Replace with dict fromkeys method call
+MINOR	CODE_SMELL	python:S7519	backend/xianyu_hunter/web/services/action_inbox.py:582	Replace with dict fromkeys method call
+MINOR	CODE_SMELL	python:S7519	backend/xianyu_hunter/web/services/action_inbox.py:696	Replace with dict fromkeys method call
+MINOR	CODE_SMELL	python:S7519	backend/xianyu_hunter/web/services/action_inbox.py:697	Replace with dict fromkeys method call
+MINOR	CODE_SMELL	typescript:S6571	frontend/src/api/opportunity.ts:15	"ignored" is overridden by string in this union type.
+MINOR	CODE_SMELL	typescript:S6571	frontend/src/api/opportunity.ts:15	"dry_run" is overridden by string in this union type.
+MINOR	CODE_SMELL	typescript:S6571	frontend/src/api/opportunity.ts:15	"observing" is overridden by string in this union type.
+MINOR	CODE_SMELL	typescript:S6571	frontend/src/api/opportunity.ts:15	"approved" is overridden by string in this union type.
+MINOR	CODE_SMELL	typescript:S6571	frontend/src/api/opportunity.ts:256	"not_recommended" is overridden by string in this union type.
+MINOR	CODE_SMELL	typescript:S6571	frontend/src/api/opportunity.ts:256	"recommended" is overridden by string in this union type.
+MINOR	CODE_SMELL	typescript:S6571	frontend/src/api/proposals.ts:12	"remove" is overridden by string in this union type.
+MINOR	CODE_SMELL	typescript:S6571	frontend/src/api/proposals.ts:12	"add" is overridden by string in this union type.
+MINOR	CODE_SMELL	typescript:S6571	frontend/src/api/proposals.ts:12	"modify" is overridden by string in this union type.
+MINOR	CODE_SMELL	typescript:S6571	frontend/src/api/proposals.ts:29	"dry_run" | "config_change" | "task_pause" is overridden by string in this union type.
+MINOR	CODE_SMELL	typescript:S6571	frontend/src/api/proposals.ts:32	"pending" | "failed" | "rejected" | "expired" | "executed" | "confirmed" is overridden by string in this union type.
+MINOR	CODE_SMELL	typescript:S7764	frontend/src/components/CircuitStatusBadge.tsx:35	Prefer `globalThis` over `window`.
+MINOR	CODE_SMELL	typescript:S7764	frontend/src/components/CircuitStatusBadge.tsx:38	Prefer `globalThis` over `window`.
+MINOR	CODE_SMELL	typescript:S6759	frontend/src/components/CopilotDrawer.tsx:30	Mark the props of the component as read-only.
+MINOR	CODE_SMELL	typescript:S6759	frontend/src/components/CopilotDrawer.tsx:45	Mark the props of the component as read-only.
+MINOR	CODE_SMELL	typescript:S6551	frontend/src/components/CopilotDrawer.tsx:53	'v' will use Object's default stringification format ('[object Object]') when stringified.
+MINOR	CODE_SMELL	typescript:S6551	frontend/src/components/CopilotDrawer.tsx:71	'value ?? '—'' will use Object's default stringification format ('[object Object]') when stringified.
+MINOR	CODE_SMELL	typescript:S6759	frontend/src/components/CopilotDrawer.tsx:80	Mark the props of the component as read-only.
+MINOR	CODE_SMELL	typescript:S7764	frontend/src/components/PriceTrendChart.tsx:94	Prefer `globalThis` over `window`.
+MINOR	CODE_SMELL	typescript:S7764	frontend/src/components/PriceTrendChart.tsx:97	Prefer `globalThis` over `window`.
+MINOR	CODE_SMELL	typescript:S6759	frontend/src/components/ReplayDrawer.tsx:48	Mark the props of the component as read-only.
+MINOR	BUG	typescript:S1082	frontend/src/components/SheetWorkspace/SheetTabs.tsx:106	Visible, non-interactive elements with click handlers must have at least one keyboard listener.
+MINOR	BUG	typescript:S1082	frontend/src/components/SheetWorkspace/SheetTabs.tsx:213	Visible, non-interactive elements with click handlers must have at least one keyboard listener.
+MINOR	CODE_SMELL	typescript:S7764	frontend/src/components/rehearsal/RehearsalPanel.tsx:44	Prefer `globalThis` over `window`.
+MINOR	CODE_SMELL	typescript:S7764	frontend/src/components/rehearsal/RehearsalPanel.tsx:52	Prefer `globalThis` over `window`.
+MINOR	CODE_SMELL	typescript:S7764	frontend/src/components/rehearsal/RehearsalPanel.tsx:58	Prefer `globalThis` over `window`.
+MINOR	CODE_SMELL	typescript:S7764	frontend/src/components/rehearsal/RehearsalPanel.tsx:65	Prefer `globalThis` over `window`.
+MINOR	CODE_SMELL	typescript:S6759	frontend/src/contexts/GlobalPauseContext.tsx:45	Mark the props of the component as read-only.
+MINOR	CODE_SMELL	typescript:S6759	frontend/src/design-system/Button.tsx:12	Mark the props of the component as read-only.
+MINOR	CODE_SMELL	typescript:S7735	frontend/src/design-system/Status.tsx:15	Unexpected negated condition.
+MINOR	CODE_SMELL	typescript:S7781	frontend/src/locales/index.ts:26	Prefer `String#replaceAll()` over `String#replace()`.
+MINOR	CODE_SMELL	typescript:S7763	frontend/src/locales/index.ts:29	Use `export…from` to re-export `zhCN`.
+MINOR	CODE_SMELL	typescript:S7735	frontend/src/mobile/pages/Accounts/index.tsx:91	Unexpected negated condition.
+MINOR	CODE_SMELL	typescript:S7764	frontend/src/mobile/pages/Inbox/index.tsx:105	Prefer `globalThis` over `window`.
+MINOR	CODE_SMELL	typescript:S7764	frontend/src/mobile/pages/Inbox/index.tsx:105	Prefer `globalThis` over `window`.
+MINOR	CODE_SMELL	typescript:S4325	frontend/src/mobile/pages/Inbox/index.tsx:119	This assertion is unnecessary since it does not change the type of the expression.
+MINOR	CODE_SMELL	typescript:S4325	frontend/src/mobile/pages/Opportunities/index.tsx:95	This assertion is unnecessary since it does not change the type of the expression.
+MINOR	CODE_SMELL	typescript:S4325	frontend/src/mobile/pages/Opportunities/index.tsx:96	This assertion is unnecessary since it does not change the type of the expression.
+MINOR	CODE_SMELL	typescript:S7764	frontend/src/pages/AntiCrawl/ProxyPoolPanel.tsx:118	Prefer `globalThis` over `window`.
+MINOR	CODE_SMELL	typescript:S7764	frontend/src/pages/AntiCrawl/ProxyPoolPanel.tsx:120	Prefer `globalThis` over `window`.
+MINOR	CODE_SMELL	typescript:S7735	frontend/src/pages/Evaluations/index.tsx:154	Unexpected negated condition.
+MINOR	CODE_SMELL	typescript:S6606	frontend/src/pages/Evaluations/index.tsx:154	Prefer using nullish coalescing operator (`??`) instead of a ternary expression, as it is simpler to read.
+MINOR	CODE_SMELL	typescript:S1874	frontend/src/pages/Inbox/index.tsx:348	'bodyStyle' is deprecated.
+MINOR	CODE_SMELL	typescript:S7735	frontend/src/pages/Inbox/index.tsx:438	Unexpected negated condition.
+MINOR	CODE_SMELL	typescript:S6606	frontend/src/pages/Opportunities/DecisionExplainPanel.tsx:122	Prefer using nullish coalescing operator (`??`) instead of a ternary expression, as it is simpler to read.
+MINOR	CODE_SMELL	typescript:S4325	frontend/src/pages/Opportunities/OpportunitiesPage.tsx:249	This assertion is unnecessary since it does not change the type of the expression.
+MINOR	CODE_SMELL	typescript:S4325	frontend/src/pages/Opportunities/OpportunitiesPage.tsx:448	This assertion is unnecessary since it does not change the type of the expression.
+MINOR	CODE_SMELL	typescript:S7770	frontend/src/pages/Opportunities/OpportunitiesPage.tsx:545	arrow function is equivalent to `String`. Use `String` directly.
+MINOR	CODE_SMELL	typescript:S1874	frontend/src/pages/Opportunities/OpportunityDetailDrawer.tsx:111	'destroyOnClose' is deprecated.
+MINOR	CODE_SMELL	typescript:S7735	frontend/src/pages/Opportunities/OpportunityDetailDrawer.tsx:122	Unexpected negated condition.
+MINOR	CODE_SMELL	typescript:S7781	frontend/src/pages/Proposals/copy.ts:104	Prefer `String#replaceAll()` over `String#replace()`.
+MINOR	CODE_SMELL	typescript:S6551	frontend/src/pages/Tasks/TaskBatchEditModal.tsx:37	'value' may use Object's default stringification format ('[object Object]') when stringified.
+MINOR	CODE_SMELL	typescript:S6759	frontend/src/pages/Tasks/TaskBatchEditModal.tsx:48	Mark the props of the component as read-only.
+MINOR	CODE_SMELL	typescript:S6759	frontend/src/pages/Tasks/TaskBatchEditModal.tsx:74	Mark the props of the component as read-only.
+MINOR	CODE_SMELL	typescript:S7735	frontend/src/pages/Tasks/TaskBatchEditModal.tsx:137	Unexpected negated condition.
+MINOR	CODE_SMELL	typescript:S6759	frontend/src/pages/Tasks/TaskExecutionStepper.tsx:26	Mark the props of the component as read-only.
+MINOR	CODE_SMELL	typescript:S7744	frontend/src/pages/Tasks/components/TaskVisualConfig.tsx:52	The empty object is useless.

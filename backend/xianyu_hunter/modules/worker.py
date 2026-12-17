@@ -1224,17 +1224,23 @@ class TaskWorker:
                  if r.outcome == BuyOutcome.FAILED and (r.dry_run_timings or None)),
                 None,
             )
-            timings = stopped.dry_run_timings if stopped is not None else (
-                failed.dry_run_timings if failed is not None else None
-            )
+            if stopped is not None:
+                timings = stopped.dry_run_timings
+            elif failed is not None:
+                timings = failed.dry_run_timings
+            else:
+                timings = None
+            if stopped is not None:
+                fail_reason = None
+            elif failed is not None:
+                fail_reason = failed.error
+            else:
+                fail_reason = "本轮无落单尝试（浏览器未就绪，或商品在决策前被过滤）"
             _rehearsal.enrich_execute_step(
                 steps,
                 dry_run_timings=timings,
                 stopped=stopped is not None,
-                fail_reason=None if stopped is not None else (
-                    failed.error if failed is not None
-                    else "本轮无落单尝试（浏览器未就绪，或商品在决策前被过滤）"
-                ),
+                fail_reason=fail_reason,
             )
             report = _rehearsal.build_report(
                 report_id=report_id,

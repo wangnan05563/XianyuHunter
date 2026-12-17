@@ -19,6 +19,8 @@ from xianyu_hunter.web.utils import owner_user_id
 router = APIRouter(prefix="/api/v3/price-intelligence", tags=["price-intelligence"])
 
 
+_ERR_TASK_NOT_FOUND = '任务不存在'
+
 class AlertConfigUpdate(BaseModel):
     threshold: float | None = Field(..., ge=0, lt=1)
 
@@ -33,7 +35,7 @@ def _owned_task_and_link(
     user_id = owner_user_id(request)
     task = container.repo.get_task(task_id, user_id=user_id)
     if task is None:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail=_ERR_TASK_NOT_FOUND)
     link = container.repo.get_item_task_link(task_id, item_id, user_id=user_id)
     if link is None:
         raise HTTPException(status_code=404, detail="商品未关联到该任务")
@@ -123,7 +125,7 @@ def price_intelligence(
     if task_id:
         task = container.repo.get_task(task_id, user_id=user_id)
         if task is None:
-            raise HTTPException(status_code=404, detail="任务不存在")
+            raise HTTPException(status_code=404, detail=_ERR_TASK_NOT_FOUND)
     return PriceIntelligenceService(container.repo).build(
         item_id,
         days=days,
@@ -149,7 +151,7 @@ def price_evidence_card(
     if task_id:
         task = container.repo.get_task(task_id, user_id=user_id)
         if task is None:
-            raise HTTPException(status_code=404, detail="任务不存在")
+            raise HTTPException(status_code=404, detail=_ERR_TASK_NOT_FOUND)
     result = EvidenceCardService(container.repo).build(
         item_id,
         days=days,

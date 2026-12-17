@@ -209,6 +209,11 @@ function parseDeepLinkDays(value: string | null): PriceRange {
   return value === '7' || value === '90' ? Number(value) as PriceRange : 30
 }
 
+function updateExpandedKeys(current: string[], key: string, expanded: boolean): string[] {
+  if (expanded) return [...new Set([...current, key])]
+  return current.filter((item) => item !== key)
+}
+
 export default function ItemList() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -1296,9 +1301,7 @@ export default function ItemList() {
                   expandedRowKeys,
                   onExpand: (expanded, record) => {
                     const key = rowKeyOf(record)
-                    setExpandedRowKeys((current) => expanded
-                      ? [...new Set([...current, key])]
-                      : current.filter((item) => item !== key))
+                    setExpandedRowKeys((current) => updateExpandedKeys(current, key, expanded))
                   },
                   expandedRowRender: (record: TaskLink) => renderPriceTrendRow(record, selectedTask ?? undefined, {
                     initialDays: record.link_key === focusItemId ? focusDays : undefined,

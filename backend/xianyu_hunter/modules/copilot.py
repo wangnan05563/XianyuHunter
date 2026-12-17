@@ -70,14 +70,14 @@ _OPPORTUNITY_STATUS_LABELS = {
 }
 
 
-def _opportunity_queue_sql(top_n: int) -> str:
+def _opportunity_queue_sql() -> str:
     """机会队列投影（与 /api/opportunities 状态口径一致）。
 
     T08712：只查 opportunity_views 会把「保存筛选」误当成机会本体，
     导致有 3 条待决策时副驾仍回答 0。这里直接复用 items + 最新评估 +
     opportunity_states 的投影口径，输出状态计数与 top N 明细。
     """
-    return f"""
+    return """
     WITH latest AS (
         SELECT item_id, score, risk_level, evaluated_at
         FROM (
@@ -152,7 +152,7 @@ def _opportunity_queue_sql(top_n: int) -> str:
 
 def _opportunity_counts_sql() -> str:
     # 与 _opportunity_queue_sql 共用同一投影，只取状态计数
-    queue_sql = _opportunity_queue_sql(0)
+    queue_sql = _opportunity_queue_sql()
     body = queue_sql.split("SELECT item_id, title", 1)[0]
     return body + """
     SELECT status, COUNT(*) AS cnt
@@ -180,11 +180,11 @@ def tool_opportunities(engine, args: dict) -> dict:
             text(_opportunity_counts_sql()), {"uid": "default", "now": now}
         ).all()
         queue_rows = conn.execute(
-            text(_opportunity_queue_sql(top_n)),
+            text(_opportunity_queue_sql()),
             {"uid": "default", "now": now, "top_n": top_n},
         ).all()
 
-    counts = {s: 0 for s in _OPPORTUNITY_STATUSES}
+    counts = dict.fromkeys(_OPPORTUNITY_STATUSES, 0)
     for row in status_rows:
         if row[0] in counts:
             counts[row[0]] = int(row[1] or 0)
@@ -403,7 +403,7 @@ class ProposalIntent:
 
 
 _TASK_ID_RE = re.compile(
-    r"(?:任务(?:\s*ID)?|task(?:_id)?)\s*[:：=]?\s*([A-Za-z0-9][A-Za-z0-9_-]{1,63})",
+    r"(?:任务(?:\s*ID)?|task(?:_id)?)\s*[:：=]?\s*([a-z0-9][a-z0-9_-]{1,63})",
     re.IGNORECASE,
 )
 _ITEM_IDS_RE = re.compile(
@@ -462,6 +462,61 @@ def _nested_patch(dotted: str, value: Any) -> dict:
     return patch
 
 
+def _parse_dry_run_intent(q: str) -> ProposalIntent:
+    ids = _extract_item_ids(q)
+    if not ids:
+        return ProposalIntent(
+            "propose_dry_run", "dry_run",
+            error="请提供要演练的商品 ID（例如：对商品 item-1、item-2 发起演练）。",
+        )
+    return ProposalIntent("propose_dry_run", "dry_run", {"item_ids": ids})
+
+
+def _parse_task_pause_intent(q: str) -> ProposalIntent:
+    task_id = _extract_task_id(q)
+    if not task_id:
+        return ProposalIntent(
+            "propose_task_pause", "task_pause",
+            error="请提供要暂停的任务 ID（例如：暂停任务 task-1）。",
+        )
+    return ProposalIntent("propose_task_pause", "task_pause", {"task_id": task_id})
+
+
+def _parse_config_change_intent(q: str) -> ProposalIntent:
+    patch_match = _PATCH_JSON_RE.search(q)
+    if patch_match:
+        try:
+            patch = json.loads(patch_match.group(1))
+        except json.JSONDecodeError:
+            return ProposalIntent(
+                "propose_config_change", "config_change",
+                error="配置 patch 不是合法 JSON，请检查后重试。",
+            )
+        if not isinstance(patch, dict) or not patch:
+            return ProposalIntent(
+                "propose_config_change", "config_change",
+                error="配置 patch 必须是非空 JSON 对象。",
+            )
+        return ProposalIntent("propose_config_change", "config_change", {"patch": patch})
+
+    set_match = _CONFIG_SET_RE.search(q)
+    if set_match:
+        path = set_match.group(1).strip(".")
+        if not path:
+            return ProposalIntent(
+                "propose_config_change", "config_change",
+                error="请提供配置项路径，例如：把配置 eval.pass_score 改为 70。",
+            )
+        return ProposalIntent(
+            "propose_config_change", "config_change",
+            {"patch": _nested_patch(path, _coerce_scalar(set_match.group(2)))},
+        )
+    return ProposalIntent(
+        "propose_config_change", "config_change",
+        error="请提供配置项与目标值，例如：把配置 eval.pass_score 改为 70。",
+    )
+
+
 def extract_proposal_intent(question: str) -> ProposalIntent | None:
     """关键词降级路由：无 LLM 时也能把三类自然语言意图转成提案参数。
 
@@ -473,58 +528,15 @@ def extract_proposal_intent(question: str) -> ProposalIntent | None:
     low = q.casefold()
 
     if any(k in low for k in ("演练", "dry run", "dry-run", "试跑")):
-        ids = _extract_item_ids(q)
-        if not ids:
-            return ProposalIntent(
-                "propose_dry_run", "dry_run",
-                error="请提供要演练的商品 ID（例如：对商品 item-1、item-2 发起演练）。",
-            )
-        return ProposalIntent("propose_dry_run", "dry_run", {"item_ids": ids})
+        return _parse_dry_run_intent(q)
 
     if "暂停" in q and ("任务" in q or "task" in low):
-        task_id = _extract_task_id(q)
-        if not task_id:
-            return ProposalIntent(
-                "propose_task_pause", "task_pause",
-                error="请提供要暂停的任务 ID（例如：暂停任务 task-1）。",
-            )
-        return ProposalIntent("propose_task_pause", "task_pause", {"task_id": task_id})
+        return _parse_task_pause_intent(q)
 
     if ("配置" in q or "config" in low) and any(
         k in q for k in ("改为", "设为", "设置成", "改成", "调整到", "patch", "补丁", "=")
     ):
-        patch_match = _PATCH_JSON_RE.search(q)
-        if patch_match:
-            try:
-                patch = json.loads(patch_match.group(1))
-            except json.JSONDecodeError:
-                return ProposalIntent(
-                    "propose_config_change", "config_change",
-                    error="配置 patch 不是合法 JSON，请检查后重试。",
-                )
-            if not isinstance(patch, dict) or not patch:
-                return ProposalIntent(
-                    "propose_config_change", "config_change",
-                    error="配置 patch 必须是非空 JSON 对象。",
-                )
-            return ProposalIntent("propose_config_change", "config_change", {"patch": patch})
-
-        set_match = _CONFIG_SET_RE.search(q)
-        if set_match:
-            path = set_match.group(1).strip(".")
-            if not path:
-                return ProposalIntent(
-                    "propose_config_change", "config_change",
-                    error="请提供配置项路径，例如：把配置 eval.pass_score 改为 70。",
-                )
-            return ProposalIntent(
-                "propose_config_change", "config_change",
-                {"patch": _nested_patch(path, _coerce_scalar(set_match.group(2)))},
-            )
-        return ProposalIntent(
-            "propose_config_change", "config_change",
-            error="请提供配置项与目标值，例如：把配置 eval.pass_score 改为 70。",
-        )
+        return _parse_config_change_intent(q)
 
     return None
 
@@ -536,26 +548,38 @@ def route_by_keywords(question: str) -> list[ReadOnlyTool]:
     return hit or list(TOOLS)
 
 
+def _format_template_row(d: Any) -> str | None:
+    if not isinstance(d, dict) or not d.get("item_id"):
+        return None
+    if "samples" in d and "avg_price" in d:
+        return (
+            f"    {d['item_id']}: {d['samples']} 条样本，"
+            f"均价 {d['avg_price']}（{d['min_price']} ~ {d['max_price']}）"
+        )
+    if "status_label" in d:
+        return (
+            f"    {d['item_id']}: {d.get('title') or '未命名'}，"
+            f"价格 {d.get('price')}，目标价 {d.get('target_price')}，"
+            f"预计可省 {d.get('saving')}，{d['status_label']}"
+        )
+    return None
+
+
 def _template_answer(results: dict[str, dict], degraded: bool) -> str:
     lines = []
-    for name, r in results.items():
+    for _name, r in results.items():
         lines.append(f"· {r['summary']}")
-        for d in r["data"][:3] if isinstance(r["data"], list) else []:
-            if not isinstance(d, dict) or not d.get("item_id"):
-                continue
-            if "samples" in d and "avg_price" in d:
-                lines.append(
-                    f"    {d['item_id']}: {d['samples']} 条样本，"
-                    f"均价 {d['avg_price']}（{d['min_price']} ~ {d['max_price']}）"
-                )
-            elif "status_label" in d:
-                lines.append(
-                    f"    {d['item_id']}: {d.get('title') or '未命名'}，"
-                    f"价格 {d.get('price')}，目标价 {d.get('target_price')}，"
-                    f"预计可省 {d.get('saving')}，{d['status_label']}"
-                )
-    head = "（AI 摘要不可用，以下为数据库直查结果）" if degraded else ""
-    return ("\n".join(lines) + (("\n" + head) if head else "")) if lines else "没有查到相关数据。"
+        rows = r["data"] if isinstance(r["data"], list) else []
+        for d in rows[:3]:
+            row_text = _format_template_row(d)
+            if row_text:
+                lines.append(row_text)
+    if not lines:
+        return "没有查到相关数据。"
+    body = "\n".join(lines)
+    if degraded:
+        return f"{body}\n（AI 摘要不可用，以下为数据库直查结果）"
+    return body
 
 
 @dataclass

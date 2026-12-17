@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Alert, Button, Card, Col, Empty, Row, Skeleton, Space, Statistic, Tag, Typography, message } from 'antd'
 import { DownloadOutlined, ReloadOutlined, RightOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
@@ -9,6 +9,32 @@ const { Text, Title } = Typography
 
 function money(value: number): string {
   return `¥${Number(value || 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`
+}
+
+type RecommendedItem = BriefingToday['recommended'][number]
+
+function RecommendedRow({ item, onOpen }: {
+  readonly item: RecommendedItem
+  readonly onOpen: (itemId: string) => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(item.item_id)}
+      style={{
+        display: 'flex', alignItems: 'center', gap: 12, width: '100%',
+        padding: '8px 0', border: 'none', borderBottom: '1px solid #f0f0f0',
+        background: 'transparent', cursor: 'pointer', textAlign: 'left',
+      }}
+    >
+      <Text strong style={{ flex: 1, minWidth: 0 }} ellipsis>{item.title}</Text>
+      <Text>当前 {money(item.price)}</Text>
+      <Text type="secondary">目标 {money(item.target_price ?? 0)}</Text>
+      <Tag color="green">可省 {money(item.estimated_saving)}</Tag>
+      <Tag color="blue">评分 {item.score}</Tag>
+      <RightOutlined />
+    </button>
+  )
 }
 
 /**
@@ -54,6 +80,10 @@ export default function BriefingCard() {
     }
   }, [data?.date])
 
+  const openOpportunity = useCallback((itemId: string) => {
+    navigate(`/opportunities?item_id=${encodeURIComponent(itemId)}`)
+  }, [navigate])
+
   const metrics = data?.metrics
   const items = [
     { key: 'new', label: '新增机会', value: metrics?.new_opportunities ?? 0 },
@@ -62,6 +92,73 @@ export default function BriefingCard() {
     { key: 'risk', label: '风险拦截', value: metrics?.risk_blocked_today ?? 0 },
     { key: 'savings', label: '预计可省', value: metrics?.estimated_savings ?? 0, money: true },
   ]
+
+  let body: ReactNode = null
+  if (error) {
+    body = (
+      <Alert
+        type="error"
+        showIcon
+        message="今日简报加载失败"
+        description={error}
+        action={<Button size="small" onClick={load}>重试</Button>}
+      />
+    )
+  } else if (loading && !data) {
+    body = <Skeleton active paragraph={{ rows: 3 }} />
+  } else if (data) {
+    body = (
+      <>
+        <Title level={4} style={{ marginTop: 0 }} data-testid="briefing-headline">
+          {data.headline}
+        </Title>
+        <Row gutter={[12, 12]}>
+          {items.map((item) => (
+            <Col key={item.key} xs={12} sm={8} md={8} lg={4} xl={4}>
+              <Card size="small" data-testid={`briefing-metric-${item.key}`}>
+                <Statistic
+                  title={item.label}
+                  value={item.value}
+                  precision={item.money ? 2 : 0}
+                  prefix={item.money ? '¥' : undefined}
+                  valueStyle={item.key === 'risk' && item.value > 0 ? { color: '#cf1322' } : undefined}
+                />
+              </Card>
+            </Col>
+          ))}
+        </Row>
+
+        {data.empty ? (
+          <Empty
+            style={{ marginTop: 16 }}
+            description={(
+              <Space direction="vertical" size={2}>
+                <Text strong>{data.empty_state?.title || '今天还没有机会数据'}</Text>
+                <Text type="secondary">{data.empty_state?.description}</Text>
+              </Space>
+            )}
+          >
+            <Button type="primary" onClick={() => navigate(data.empty_state?.action.route || '/tasks')}>
+              {data.empty_state?.action.label || '去建第一个任务'}
+            </Button>
+          </Empty>
+        ) : (
+          <div style={{ marginTop: 16 }} data-testid="briefing-recommended">
+            <Text strong>建议优先处理</Text>
+            {data.recommended.length === 0 ? (
+              <Text type="secondary" style={{ marginLeft: 8 }}>暂无建议项</Text>
+            ) : (
+              <div style={{ marginTop: 8 }}>
+                {data.recommended.map((item) => (
+                  <RecommendedRow key={item.item_id} item={item} onOpen={openOpportunity} />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </>
+    )
+  }
 
   return (
     <Card
@@ -96,89 +193,7 @@ export default function BriefingCard() {
         </Space>
       )}
     >
-      {error ? (
-        <Alert
-          type="error"
-          showIcon
-          message="今日简报加载失败"
-          description={error}
-          action={<Button size="small" onClick={load}>重试</Button>}
-        />
-      ) : loading && !data ? (
-        <Skeleton active paragraph={{ rows: 3 }} />
-      ) : data ? (
-        <>
-          <Title level={4} style={{ marginTop: 0 }} data-testid="briefing-headline">
-            {data.headline}
-          </Title>
-          <Row gutter={[12, 12]}>
-            {items.map((item) => (
-              <Col key={item.key} xs={12} sm={8} md={8} lg={4} xl={4}>
-                <Card size="small" data-testid={`briefing-metric-${item.key}`}>
-                  <Statistic
-                    title={item.label}
-                    value={item.value}
-                    precision={item.money ? 2 : 0}
-                    prefix={item.money ? '¥' : undefined}
-                    valueStyle={item.key === 'risk' && item.value > 0 ? { color: '#cf1322' } : undefined}
-                  />
-                </Card>
-              </Col>
-            ))}
-          </Row>
-
-          {data.empty ? (
-            <Empty
-              style={{ marginTop: 16 }}
-              description={(
-                <Space direction="vertical" size={2}>
-                  <Text strong>{data.empty_state?.title || '今天还没有机会数据'}</Text>
-                  <Text type="secondary">{data.empty_state?.description}</Text>
-                </Space>
-              )}
-            >
-              <Button type="primary" onClick={() => navigate(data.empty_state?.action.route || '/tasks')}>
-                {data.empty_state?.action.label || '去建第一个任务'}
-              </Button>
-            </Empty>
-          ) : (
-            <div style={{ marginTop: 16 }} data-testid="briefing-recommended">
-              <Text strong>建议优先处理</Text>
-              {data.recommended.length === 0 ? (
-                <Text type="secondary" style={{ marginLeft: 8 }}>暂无建议项</Text>
-              ) : (
-                <div style={{ marginTop: 8 }}>
-                  {data.recommended.map((item) => (
-                    <div
-                      key={item.item_id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => navigate(`/opportunities?item_id=${encodeURIComponent(item.item_id)}`)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
-                          navigate(`/opportunities?item_id=${encodeURIComponent(item.item_id)}`)
-                        }
-                      }}
-                      style={{
-                        display: 'flex', alignItems: 'center', gap: 12,
-                        padding: '8px 0', borderBottom: '1px solid #f0f0f0', cursor: 'pointer',
-                      }}
-                    >
-                      <Text strong style={{ flex: 1, minWidth: 0 }} ellipsis>{item.title}</Text>
-                      <Text>当前 {money(item.price)}</Text>
-                      <Text type="secondary">目标 {money(item.target_price ?? 0)}</Text>
-                      <Tag color="green">可省 {money(item.estimated_saving)}</Tag>
-                      <Tag color="blue">评分 {item.score}</Tag>
-                      <RightOutlined />
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </>
-      ) : null}
+      {body}
     </Card>
   )
 }

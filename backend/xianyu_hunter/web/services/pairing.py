@@ -240,7 +240,7 @@ class PairingService:
                 ), {"thash": token_hash}).fetchone()
                 if row is None:
                     return None
-                # 严格形状校验：认证旁路宁拒勿错放（非预期类型 = 数据/连接异常）
+                # 严格形状校验：认证旁路宁拒勿错放（非预期类型视为数据/连接异常）
                 if not isinstance(row[0], str) or not isinstance(row[1], int):
                     return None
                 info = {"user_id": row[0], "device_id": int(row[1]),

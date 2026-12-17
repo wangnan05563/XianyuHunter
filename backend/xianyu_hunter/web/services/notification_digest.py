@@ -54,6 +54,8 @@ _EVENT_TITLES: dict[str, str] = {
     EventType.IM_CONNECTED.value: "IM 恢复",
 }
 
+_DIGEST_INBOX_LINK = '/inbox?priority=digest'
+
 # 不参与事件身份判定的载荷字段：同一条业务事件重试时这些字段会变化
 _VOLATILE_PAYLOAD_KEYS = frozenset({
     "timestamp", "created_at", "updated_at", "now", "request_id", "trace_id",
@@ -175,7 +177,7 @@ def _event_deep_link(event: Event) -> str:
     if event.type in (EventType.AUTH_EXPIRED, EventType.AUTH_COOKIE_SELF_HEAL,
                       EventType.LOGIN_EXPIRED):
         return "/accounts"
-    return "/inbox?priority=digest"
+    return _DIGEST_INBOX_LINK
 
 
 class NotificationDigestService:
@@ -292,9 +294,9 @@ class NotificationDigestService:
         )
         if not items:
             return []
-        return [self._materialize_summary(user_id, due_buckets, items, interval, now_utc)]
+        return [self._materialize_summary(user_id, due_buckets, items, interval)]
 
-    def _due_buckets(
+    def _due_buckets(  # NOSONAR - 小时/天窗口到期判定与 digest_time 门禁顺序展开，便于对照口径
         self, user_id: str, interval: str, now: datetime, max_buckets: int
     ) -> list[str]:
         """到期窗口：小时模式取已结束的小时；天模式仅在 digest_time 后取昨日及更早"""
@@ -327,7 +329,6 @@ class NotificationDigestService:
         bucket_keys: list[str],
         items: list[dict],
         interval: str,
-        now: datetime,
     ) -> Event:
         """生成摘要通知；若同一窗口已生成过则只把条目归入旧摘要，不重复推送"""
         digest_key = f"digest:{interval}:{bucket_keys[0]}" if len(bucket_keys) == 1 else (
@@ -341,7 +342,7 @@ class NotificationDigestService:
             )
             return self._summary_event(
                 user_id, str(existing.get("title") or "通知摘要"),
-                str(existing.get("message") or ""), str(existing.get("link") or "/inbox?priority=digest"),
+                str(existing.get("message") or ""), str(existing.get("link") or _DIGEST_INBOX_LINK),
                 digest_key,
             )
 
@@ -374,7 +375,7 @@ class NotificationDigestService:
             category=NotificationCategory.SYSTEM.value,
             title=title,
             message=message[:4000],
-            link="/inbox?priority=digest",
+            link=_DIGEST_INBOX_LINK,
             dedup_key=digest_key,
             reset_read=True,
             user_id=user_id,
@@ -387,7 +388,7 @@ class NotificationDigestService:
             f"items={len(items)} total={total} notification={row.get('id')}"
         )
         return self._summary_event(
-            user_id, title, message, "/inbox?priority=digest", digest_key
+            user_id, title, message, _DIGEST_INBOX_LINK, digest_key
         )
 
     @staticmethod

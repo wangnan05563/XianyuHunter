@@ -41,7 +41,7 @@ export default function RehearsalPanel({ itemId }: Props) {
     return () => { active = false }
   }, [itemId])
 
-  useEffect(() => () => { if (poller.current) window.clearInterval(poller.current) }, [])
+  useEffect(() => () => { if (poller.current) globalThis.clearInterval(poller.current) }, [])
 
   const startRehearsal = async () => {
     setError(null)
@@ -49,20 +49,20 @@ export default function RehearsalPanel({ itemId }: Props) {
     try {
       const { report_id: reportId } = await rehearsalApi.triggerItem(itemId)
       const deadline = Date.now() + 120_000
-      poller.current = window.setInterval(async () => {
+      poller.current = globalThis.setInterval(async () => {
         try {
           const latest = await rehearsalApi.get(reportId)
           if (latest?.steps?.length) {
             setReport(latest)
             setRunning(false)
-            if (poller.current) window.clearInterval(poller.current)
+            if (poller.current) globalThis.clearInterval(poller.current)
             poller.current = null
           }
         } catch {
           if (Date.now() > deadline) {
             setRunning(false)
             setError('演练超时未出报告，请稍后在事件时间线查看')
-            if (poller.current) window.clearInterval(poller.current)
+            if (poller.current) globalThis.clearInterval(poller.current)
             poller.current = null
           }
         }

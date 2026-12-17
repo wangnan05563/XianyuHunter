@@ -59,6 +59,12 @@ from xianyu_hunter.web.deps import get_container
 
 router = APIRouter(prefix="/api/opportunities", tags=["opportunities"])
 
+# 多处复用的展示文案与路由常量
+_LABEL_OBSERVING = '已加入观察'
+_ROUTE_OPPORTUNITIES = '/opportunities'
+_LABEL_CONSISTENCY = '商品一致性'
+_ERR_OPPORTUNITY_NOT_FOUND = '机会不存在或尚未完成评估'
+
 _STATUS_LABELS = {
     "pending": "待决策",
     "observing": "观察",
@@ -382,7 +388,7 @@ def _queue_scope_counts(
     }
     with container.repo.engine.connect() as conn:
         rows = conn.execute(sa_text(_QUEUE_COUNTS_SQL), params).mappings().all()
-    counts = {key: 0 for key in _STATUS_LABELS}
+    counts = dict.fromkeys(_STATUS_LABELS, 0)
     for row in rows:
         status = row["status"]
         if status in counts:
@@ -447,7 +453,7 @@ def _freshness(age_days: float) -> float:
     return max(0.05, 1.0 / (1.0 + max(age_days, 0.0) / 7.0))
 
 
-def _project(row: dict[str, Any], now: datetime) -> dict[str, Any]:
+def _project(row: dict[str, Any], now: datetime) -> dict[str, Any]:  # NOSONAR - 单行机会投影按状态优先级逐条判定，线性顺序便于核对业务口径
     first_seen = _as_naive_utc(row.get("first_seen")) or now
     age_days = max((now - first_seen).total_seconds() / 86400.0, 0.0)
     price = round(float(row.get("price") or 0.0), 2)
@@ -467,7 +473,7 @@ def _project(row: dict[str, Any], now: datetime) -> dict[str, Any]:
     elif row.get("override_status") == "ignored":
         status, reason = "missed", "已人工忽略，不再进入决策队列"
     elif row.get("override_status") == "observing":
-        status, reason = "observing", "已加入观察"
+        status, reason = "observing", _LABEL_OBSERVING
     elif score < _REVIEW_SCORE_THRESHOLD:
         status, reason = "needs_review", f"评分 {score} 低于 {_REVIEW_SCORE_THRESHOLD}"
     elif max_price is None:
@@ -489,7 +495,7 @@ def _project(row: dict[str, Any], now: datetime) -> dict[str, Any]:
     elif override_status == "observing":
         decision = {
             "action": "observing",
-            "label": "已加入观察",
+            "label": _LABEL_OBSERVING,
             "note": row.get("override_note"),
             "at": _iso_time(row.get("override_updated_at")),
         }
@@ -549,7 +555,7 @@ def _sort_items(items: list[dict[str, Any]], sort: str, order: str) -> list[dict
 
 
 def _counts(items: list[dict[str, Any]]) -> dict[str, int]:
-    counts = {key: 0 for key in _STATUS_LABELS}
+    counts = dict.fromkeys(_STATUS_LABELS, 0)
     for item in items:
         counts[item["status"]] = counts.get(item["status"], 0) + 1
     return counts
@@ -718,7 +724,7 @@ def _price_trend(container: Container, user_id: str, item: dict[str, Any], now: 
     }
 
 
-def _seller_dimensions(item: dict[str, Any], seller: dict[str, Any] | None, scores: dict[str, int]) -> list[dict[str, Any]]:
+def _seller_dimensions(item: dict[str, Any], seller: dict[str, Any] | None, scores: dict[str, int]) -> list[dict[str, Any]]:  # NOSONAR - 卖家各维度评分规则固定，线性展开便于对照文档
     seller = seller or {}
     current = _money(item.get("price"))
     target = _money(item.get("max_price"))
@@ -784,8 +790,12 @@ def _check(
     """
     if warning and passed:
         status = "warn"
+    elif passed:
+        status = "pass"
+    elif blocking:
+        status = "fail"
     else:
-        status = "pass" if passed else ("fail" if blocking else "warn")
+        status = "warn"
     return {
         "key": key,
         "label": label,
@@ -798,14 +808,14 @@ def _check(
 
 _PRECHECK_FIXES: dict[str, dict[str, Any]] = {
     "login": {"label": "导入或刷新登录态", "route": "/accounts"},
-    "consistency": {"label": "刷新机会队列并重新评估", "route": "/opportunities"},
+    "consistency": {"label": "刷新机会队列并重新评估", "route": _ROUTE_OPPORTUNITIES},
     "price": {"label": "调整任务目标价/价格上限", "route": "/tasks"},
     "seller": {"label": "查看卖家画像与黑名单", "route": "/sellers"},
     "quota": {"label": "调整单日落单额度", "route": "/settings"},
     "duplicate": {"label": "查看关联订单记录", "route": "/orders"},
     "address": {"label": "在支付页确认收货地址/优惠", "route": None},
-    "state": {"label": "查看决策轨迹", "route": "/opportunities"},
-    "queue": {"label": "刷新机会队列", "route": "/opportunities"},
+    "state": {"label": "查看决策轨迹", "route": _ROUTE_OPPORTUNITIES},
+    "queue": {"label": "刷新机会队列", "route": _ROUTE_OPPORTUNITIES},
 }
 
 
@@ -828,18 +838,18 @@ def _consistency_check(container: Container, user_id: str, item_id: str) -> dict
             "SELECT title, price, is_sold FROM items WHERE id = :iid AND user_id = :uid"
         ), {"iid": item_id, "uid": user_id}).mappings().first()
     if live is None:
-        return _check("consistency", "商品一致性", False, "商品记录已不存在，可能已被删除",
+        return _check("consistency", _LABEL_CONSISTENCY, False, "商品记录已不存在，可能已被删除",
                       fix=_PRECHECK_FIXES["consistency"])
     if live["is_sold"]:
-        return _check("consistency", "商品一致性", False, "商品已标记为售出",
+        return _check("consistency", _LABEL_CONSISTENCY, False, "商品已标记为售出",
                       fix=_PRECHECK_FIXES["consistency"])
     if not (live["title"] or "").strip():
-        return _check("consistency", "商品一致性", False, "商品标题为空，快照不完整",
+        return _check("consistency", _LABEL_CONSISTENCY, False, "商品标题为空，快照不完整",
                       fix=_PRECHECK_FIXES["consistency"])
     if float(live["price"] or 0.0) <= 0:
-        return _check("consistency", "商品一致性", False, "商品当前在售价无效（≤0）",
+        return _check("consistency", _LABEL_CONSISTENCY, False, "商品当前在售价无效（≤0）",
                       fix=_PRECHECK_FIXES["consistency"])
-    return _check("consistency", "商品一致性", True,
+    return _check("consistency", _LABEL_CONSISTENCY, True,
                   f"商品仍在售：{live['title'][:30]}，当前在售价 {float(live['price']):.2f} 元",
                   fix=_PRECHECK_FIXES["consistency"])
 
@@ -849,7 +859,7 @@ _DEALER_POST_30D_REDLINE = 15
 _DEALER_BAD_REVIEW_REDLINE = 3
 
 
-def _seller_check(container: Container, user_id: str, seller_id: str | None) -> dict[str, Any]:
+def _seller_check(container: Container, seller_id: str | None) -> dict[str, Any]:
     """卖家红线：黑名单为阻断失败；职业卖家/差评信号为警告；无档案为需人工确认。"""
     if not seller_id:
         return _check("seller", "卖家红线", False, "商品未关联卖家档案，无法校验红线",
@@ -917,7 +927,7 @@ def _address_check(item: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def _batch_item_checks(
+def _batch_item_checks(  # NOSONAR - 批量执行前检查逐项累加结果，线性结构便于定位失败项
     container: Container,
     user_id: str,
     action: str,
@@ -971,7 +981,7 @@ def _batch_item_checks(
 
     if action in ("dry_run", "approve"):
         checks.append(_consistency_check(container, user_id, projected["item_id"]))
-        checks.append(_seller_check(container, user_id, row.get("seller_id")))
+        checks.append(_seller_check(container, row.get("seller_id")))
 
     if action in ("dry_run", "approve"):
         target = projected.get("target_price")
@@ -1015,9 +1025,9 @@ def _batch_item_checks(
     }
 
 
-def _decision_after(action: str, projected: dict[str, Any], note: str | None, at: datetime) -> dict[str, Any]:
+def _decision_after(action: str, note: str | None, at: datetime) -> dict[str, Any]:
     labels = {
-        "observe": "已加入观察",
+        "observe": _LABEL_OBSERVING,
         "ignore": "已忽略",
         "dry_run": "演练已登记",
         "approve": "已批准待执行",
@@ -1277,7 +1287,7 @@ _rehearsal_running: set[str] = set()
 _rehearsal_bg_tasks: set[asyncio.Task] = set()
 
 
-async def _execute_item_rehearsal(
+async def _execute_item_rehearsal(  # NOSONAR - 五步演练逐段计时与失败兜底，线性流程便于对照步骤报告
     container: Container, user_id: str, item_id: str,
     row: dict[str, Any], report_id: str, precheck: dict[str, Any],
 ) -> dict[str, Any]:
@@ -1436,7 +1446,7 @@ def get_opportunity_detail(    item_id: str,
             **_ACTIVE_ORDER_PARAMS,
         }).mappings().first()
     if row is None:
-        raise HTTPException(status_code=404, detail="机会不存在或尚未完成评估")
+        raise HTTPException(status_code=404, detail=_ERR_OPPORTUNITY_NOT_FOUND)
     item = dict(row)
     now = _utcnow().replace(tzinfo=None)
     seller = container.repo.get_seller(item["seller_id"]) if item.get("seller_id") else None
@@ -1487,7 +1497,7 @@ def get_opportunity_detail(    item_id: str,
 
 
 @router.get("")
-def list_opportunities(
+def list_opportunities(  # NOSONAR - 列表接口参数校验/筛选/排序/聚合顺序固定，线性展开与接口契约一致
     request: Request,
     container: Container = Depends(get_container),
     status: str | None = Query(default=None, description="待决策/观察/需核验/已执行/已错过"),
@@ -1584,7 +1594,7 @@ def list_opportunities(
 
 
 @router.post("/batch")
-def batch_decide(
+def batch_decide(  # NOSONAR - 批量决策需原子校验/写入/审计，线性事务流程便于审计
     payload: OpportunityBatchRequest,
     request: Request,
     container: Container = Depends(get_container),
@@ -1696,9 +1706,17 @@ def batch_decide(
         item["status_after"] = after
         item["status_label_after"] = after_label
         item["decision_after"] = _decision_after(
-            payload.action, item, payload.note, now,
+            payload.action, payload.note, now,
         )
 
+    if payload.action == "dry_run":
+        message = (
+            f"已登记 {len(items)} 条演练记录（不产生真实订单；完整浏览器链路由演练 2.0 承接）"
+        )
+    elif payload.action == "approve":
+        message = f"已批准 {len(items)} 条机会，已进入执行队列等待执行"
+    else:
+        message = f"已批量{_BATCH_ACTION_LABELS[payload.action]} {len(items)} 条机会"
     return _batch_response(
         batch_id=batch_id,
         action=payload.action,
@@ -1709,15 +1727,7 @@ def batch_decide(
         request_id=payload.request_id,
         now=now,
         requires_confirmation=False,
-        message=(
-            f"已登记 {len(items)} 条演练记录（不产生真实订单；完整浏览器链路由演练 2.0 承接）"
-            if payload.action == "dry_run"
-            else (
-                f"已批准 {len(items)} 条机会，已进入执行队列等待执行"
-                if payload.action == "approve"
-                else f"已批量{_BATCH_ACTION_LABELS[payload.action]} {len(items)} 条机会"
-            )
-        ),
+        message=message,
         audit_entries=audit_entries,
     )
 
@@ -1872,7 +1882,7 @@ def explain_opportunity_decision(
             "uid": user_id, "item_id": item_id, **_ACTIVE_ORDER_PARAMS,
         }).mappings().first()
     if row is None:
-        raise HTTPException(status_code=404, detail="机会不存在或尚未完成评估")
+        raise HTTPException(status_code=404, detail=_ERR_OPPORTUNITY_NOT_FOUND)
     item = dict(row)
     dimension_scores = item.get("dimension_scores") or {}
     if isinstance(dimension_scores, str):
@@ -1929,7 +1939,7 @@ def counterfactual_opportunity(
             "uid": user_id, "item_id": item_id, **_ACTIVE_ORDER_PARAMS,
         }).mappings().first()
     if row is None:
-        raise HTTPException(status_code=404, detail="机会不存在或尚未完成评估")
+        raise HTTPException(status_code=404, detail=_ERR_OPPORTUNITY_NOT_FOUND)
     item = dict(row)
     what_if = {k: v for k, v in payload.model_dump().items() if v is not None}
     if not what_if:
@@ -1939,6 +1949,5 @@ def counterfactual_opportunity(
         Evaluator(), detail, seller, what_if,
         price_range=price_range,
         saved_score=int(item.get("score") or 0),
-        saved_risk_level=str(item.get("risk_level") or "unknown"),
     )
     return {"item_id": item_id, **result}

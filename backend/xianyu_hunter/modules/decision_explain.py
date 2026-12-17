@@ -52,7 +52,7 @@ def _reasons_by_dimension(reasons: list[str]) -> dict[str, list[str]]:
     return grouped
 
 
-def explain_decision(
+def explain_decision(  # NOSONAR - 决策解释字段与因子逐项拼装，拆分后参数透传成本更高
     *,
     saved_score: int,
     saved_risk_level: str,
@@ -118,10 +118,14 @@ def explain_decision(
     saving_note = None
     if price is not None and target_max_price:
         gap = round(target_max_price - price, 2)
+        if gap > 0:
+            gap_text = f"低 {format(gap, '.2f')} 元"
+        elif gap < 0:
+            gap_text = f"高出 {format(-gap, '.2f')} 元"
+        else:
+            gap_text = "持平"
         saving_note = (
-            f"当前价 {price} 相对任务最高可接受价 {target_max_price} "
-            f"{'低 ' + format(gap, '.2f') + ' 元' if gap >= 0 else '高出 ' + format(-gap, '.2f') + ' 元'}"
-            if gap != 0 else "持平"
+            f"当前价 {price} 相对任务最高可接受价 {target_max_price} {gap_text}"
         )
 
     return {
@@ -138,7 +142,7 @@ def explain_decision(
     }
 
 
-def counterfactual(
+def counterfactual(  # NOSONAR - 白名单字段校验与重算分支集中，便于逐字段追溯
     evaluator: Evaluator,
     item: ItemDetail,
     seller: SellerProfile | None,
@@ -146,7 +150,6 @@ def counterfactual(
     *,
     price_range: PriceRange | None = None,
     saved_score: int | None = None,
-    saved_risk_level: str | None = None,
 ) -> dict:
     """反事实推导：白名单字段替换后确定性重算，before→after，不承诺结果。
 

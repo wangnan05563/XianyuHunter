@@ -87,7 +87,7 @@ def decrypt_payload(envelope: Any) -> Any | None:
     try:
         plaintext = Fernet(key).decrypt(envelope["data"].encode("ascii"))
         return json.loads(plaintext.decode("utf-8"))
-    except (InvalidToken, ValueError, UnicodeDecodeError, json.JSONDecodeError):
+    except (InvalidToken, ValueError):
         logger.error("Cookie 档案解密失败：密文损坏或数据密钥不匹配")
         return None
     except Exception:

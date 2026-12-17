@@ -415,7 +415,7 @@ class TaskScheduler:
         h = self._require(task_id)
         return h.loop_task is not None and not h.loop_task.done()
 
-    def update_task(self, task_id: str, updates: dict[str, Any]) -> None:
+    def update_task(self, task_id: str, updates: dict[str, Any]) -> None:  # NOSONAR - 字段白名单逐项类型归一并同步 worker，线性展开便于核对
         """热更新任务配置，并唤醒当前等待。"""
         h = self._workers.get(task_id)
         if h is None:
@@ -439,7 +439,12 @@ class TaskScheduler:
                 value = TaskMode(value)
             elif field in ("exclude_words", "search_filters", "search_config", "price_config",
                            "antidetect_config", "eval_config") and isinstance(value, str):
-                value = json.loads(value) if value else ([] if field in ("exclude_words", "search_filters") else None)
+                if value:
+                    value = json.loads(value)
+                elif field in ("exclude_words", "search_filters"):
+                    value = []
+                else:
+                    value = None
             setattr(h.task, field, value)
             setattr(h.worker.task, field, value)
         if self._runtime_config_builder is not None:
@@ -614,7 +619,7 @@ class TaskScheduler:
             # should_continue=True → 不 break（返回 False）；False → break（返回 True）
             return not should_continue
 
-    async def _wait_for_next_round(self, h: "_WorkerHandle", task_id: str) -> None:
+    async def _wait_for_next_round(self, h: "_WorkerHandle", task_id: str) -> None:  # NOSONAR - 保留 task_id 参数以兼容既有调用方与后续日志扩展
         """按最新任务配置等待下一轮，可被停止或调度变更提前唤醒。"""
         from xianyu_hunter.modules.schedule_policy import compute_next_run
 

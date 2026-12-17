@@ -102,7 +102,9 @@ export default function MobileInbox() {
       // 桌面站内深链切到对应 /m 路由，保留 query（如 ?focus=item_id）
       const [path, query] = item.deep_link.split('?')
       const seg = path.replace(/^\//, '').split('/')[0] || 'inbox'
-      window.location.assign(`${window.location.pathname.split('/m/')[0]}/m/${seg}/${query ? `?${query}` : ''}`)
+      const basePath = globalThis.location.pathname.split('/m/')[0]
+      const querySuffix = query ? `?${query}` : ''
+      globalThis.location.assign(`${basePath}/m/${seg}/${querySuffix}`)
     }
   }
 
@@ -116,7 +118,7 @@ export default function MobileInbox() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <Segmented options={TYPE_TABS} value={type} onChange={(v) => setType(v as InboxType | '')} block />
+      <Segmented options={TYPE_TABS} value={type} onChange={(v) => setType(v)} block />
       <Typography.Text type="secondary" data-testid="m-inbox-summary">
         未读 {unread} · 共 {items.length} 条
       </Typography.Text>

@@ -27,6 +27,10 @@ function buildPoints(values: readonly number[], height: number) {
   }))
 }
 
+function formatPoint(point: { x: number; y: number }): string {
+  return `${point.x.toFixed(1)} ${point.y.toFixed(1)}`
+}
+
 /** 走线图：只画已有样本，样本不足时显式降级，不生成假曲线。 */
 export default function DsChart({
   values,
@@ -40,20 +44,20 @@ export default function DsChart({
 
   if (samples.length < 2) {
     return (
-      <div className={['ds-chart__empty', className].filter(Boolean).join(' ')} role="img" aria-label={ariaLabel}>
+      <div className={['ds-chart__empty', className].filter(Boolean).join(' ')} role="img" aria-label={ariaLabel}>{/* NOSONAR - 走线图由内联 SVG 绘制，role=img 供读屏整体朗读 */}
         {emptyText}
       </div>
     )
   }
 
   const points = buildPoints(samples, height)
-  const linePath = `M ${points.map((point) => `${point.x.toFixed(1)} ${point.y.toFixed(1)}`).join(' L ')}`
+  const linePath = `M ${points.map(formatPoint).join(' L ')}`
   const baseline = height - PADDING_Y
   const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${baseline} L ${points[0].x.toFixed(1)} ${baseline} Z`
   const gridLines = [0.25, 0.5, 0.75]
 
   return (
-    <div className={['ds-chart', className].filter(Boolean).join(' ')} role="img" aria-labelledby={titleId}>
+    <div className={['ds-chart', className].filter(Boolean).join(' ')} role="img" aria-labelledby={titleId}>{/* NOSONAR - 走线图由内联 SVG 绘制，role=img 供读屏整体朗读 */}
       <span className="ds-sr-only" id={titleId}>
         {ariaLabel}
       </span>

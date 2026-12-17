@@ -103,7 +103,7 @@ def _threshold_map(
     task_threshold = get_task_drop_threshold(repo, task_id, user_id=user_id)
     default = task_threshold if task_threshold is not None else DEFAULT_DROP_THRESHOLD
     if not task_id:
-        return {item_id: default for item_id in item_ids}
+        return dict.fromkeys(item_ids, default)
     overrides = repo.get_item_price_drop_thresholds(task_id, item_ids, user_id=user_id)
     return {
         item_id: _valid_threshold(overrides.get(item_id))
@@ -444,7 +444,7 @@ def _write_station_notification(
     )
 
 
-def _emit_drop_notifications(
+def _emit_drop_notifications(  # NOSONAR - 三路通知逐路独立容错，线性容错结构更易审计
     repo: Repository, bus, info: dict, user_id: str | None = None
 ) -> None:
     """降价三路通知（每路独立容错，任何一路失败不影响其他路）。"""

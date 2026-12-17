@@ -1,0 +1,108 @@
+{
+ "component": {
+  "key": "xianyu_hunter",
+  "name": "Xianyu Hunter",
+  "description": "Multi-component project: Python FastAPI backend + React TypeScript frontend",
+  "qualifier": "TRK",
+  "measures": [
+   {
+    "metric": "coverage",
+    "value": "41.6",
+    "bestValue": false
+   },
+   {
+    "metric": "complexity",
+    "value": "24778"
+   },
+   {
+    "metric": "minor_violations",
+    "value": "68",
+    "bestValue": false
+   },
+   {
+    "metric": "reliability_rating",
+    "value": "3.0",
+    "bestValue": false
+   },
+   {
+    "metric": "code_smells",
+    "value": "206",
+    "bestValue": false
+   },
+   {
+    "metric": "duplicated_lines_density",
+    "value": "0.8",
+    "bestValue": false
+   },
+   {
+    "metric": "security_rating",
+    "value": "1.0",
+    "bestValue": true
+   },
+   {
+    "metric": "violations",
+    "value": "210",
+    "bestValue": false
+   },
+   {
+    "metric": "comment_lines_density",
+    "value": "18.9",
+    "bestValue": false
+   },
+   {
+    "metric": "security_hotspots",
+    "value": "62",
+    "bestValue": false
+   },
+   {
+    "metric": "sqale_index",
+    "value": "1432",
+    "bestValue": false
+   },
+   {
+    "metric": "critical_violations",
+    "value": "56",
+    "bestValue": false
+   },
+   {
+    "metric": "sqale_rating",
+    "value": "1.0",
+    "bestValue": true
+   },
+   {
+    "metric": "blocker_violations",
+    "value": "1",
+    "bestValue": false
+   },
+   {
+    "metric": "bugs",
+    "value": "4",
+    "bestValue": false
+   },
+   {
+    "metric": "info_violations",
+    "value": "0",
+    "bestValue": true
+   },
+   {
+    "metric": "major_violations",
+    "value": "85",
+    "bestValue": false
+   },
+   {
+    "metric": "cognitive_complexity",
+    "value": "18149",
+    "bestValue": false
+   },
+   {
+    "metric": "ncloc",
+    "value": "124841"
+   },
+   {
+    "metric": "vulnerabilities",
+    "value": "0",
+    "bestValue": true
+   }
+  ]
+ }
+}

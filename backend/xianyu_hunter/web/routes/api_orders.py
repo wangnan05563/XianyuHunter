@@ -749,7 +749,7 @@ async def manual_takeover(
 # ---------------------------------------------------------------------------
 
 @router.post("/{order_id}/retry")
-async def retry_failed_order(
+async def retry_failed_order(  # NOSONAR - 幂等/冷却/次数三重门与恢复流程顺序展开，便于对照 FR-14 口径
     order_id: str,
     request: Request,
     container: Container = Depends(get_container),

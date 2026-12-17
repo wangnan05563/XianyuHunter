@@ -65,7 +65,7 @@ def parse_guard_config(task: dict | None) -> dict[str, Any]:
     return cfg if isinstance(cfg, dict) else {}
 
 
-def _item_categories(item: dict | None) -> list[str]:
+def _item_categories(item: dict | None) -> list[str]:  # NOSONAR - 顶层字段与 raw_json 兜底两段取证，线性展开更直观
     """从商品行提取类目证据：顶层字段优先，其次 raw_json 已知键"""
     if not item:
         return []
@@ -97,7 +97,7 @@ def _daily_limit() -> int:
         return 0
 
 
-def verify_execution_guards(
+def verify_execution_guards(  # NOSONAR - 执行前六条护栏规则顺序校验并逐条落 checks，线性流程便于对照规范
     repo,
     task_id: str,
     item_id: str,

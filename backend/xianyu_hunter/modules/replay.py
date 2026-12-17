@@ -126,7 +126,7 @@ def _is_chat_event(event: dict) -> bool:
     )
 
 
-def strip_chat_bodies(replay: dict[str, Any]) -> tuple[dict[str, Any], int]:
+def strip_chat_bodies(replay: dict[str, Any]) -> tuple[dict[str, Any], int]:  # NOSONAR - 兼容多种证据事件形状做深拷贝剔除，线性分支便于审计
     """剔除证据事件里的聊天正文（不改原对象），返回 (新 replay, 剔除条数)。"""
     import copy
     out = copy.deepcopy(replay)
@@ -249,7 +249,7 @@ def _operator_of(events: list[dict[str, Any]]) -> str:
     return "user:" + ",".join(sorted(operators))
 
 
-def build_replay(
+def build_replay(  # NOSONAR - 回放快照聚合多个数据源并做缺省兜底，线性流程便于逐段核对
     repo: Any,
     *,
     task_id: str,

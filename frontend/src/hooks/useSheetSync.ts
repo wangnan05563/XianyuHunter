@@ -28,13 +28,13 @@ import { openSheetWithNotification } from '../components/SheetWorkspace/sheetNot
 export function useSheetSync(): void {
   const location = useLocation()
   const navigate = useNavigate()
-  const sheets = useSheetStore((s) => s.sheets)
-  const activeId = useSheetStore((s) => s.activeId)
-
   useEffect(() => {
     // 保留 query string：confirm-buy 等外部通知回链页面依赖 ?task_id=xxx&item_id=yyy
     // 若只取 pathname，sheet 打开后 URL 丢失 query，组件读不到参数
     const path = location.pathname + location.search
+    // 从 store 现取快照而非订阅 sheets/activeId：栈→URL 更新会先改 store 再异步改路由，
+    // 若 effect 依赖这两者，会在路由尚未变化时拿旧 location 反向同步，把刚激活的 sheet 弹回去。
+    const { sheets, activeId } = useSheetStore.getState()
     const activeSheet = sheets.find((s) => s.id === activeId)
     // 防循环：当前激活 sheet 的 path 已等于 URL 则不操作
     if (activeSheet?.path === path) return
@@ -43,5 +43,5 @@ export function useSheetSync(): void {
     if (!result.ok && activeSheet) {
       navigate(activeSheet.path, { replace: true })
     }
-  }, [location.pathname, location.search, sheets, activeId, navigate])
+  }, [location.pathname, location.search, navigate])
 }

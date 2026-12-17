@@ -23,6 +23,8 @@ NOTIFICATION_LEVEL_FILES = {
     "domain/notification.py",
     "infra/repo_notifications.py",
     "web/routes/api_notifications.py",
+    "modules/risk_guard.py",
+    "web/services/circuit_alert.py",
 }
 
 LEGACY_WRITE = re.compile(r"level\s*[=:]\s*[\"'](warn|err)[\"']")

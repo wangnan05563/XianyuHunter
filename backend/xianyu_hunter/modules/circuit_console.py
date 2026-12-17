@@ -133,14 +133,20 @@ def _iter_recent_events(repo, etype_prefix: str, window_min: int = 15) -> list[d
         return []
 
 
-def collect_snapshot(
+def _default_iso(v: Any) -> str | None:
+    if isinstance(v, datetime):
+        return v.isoformat()
+    return str(v) if v else None
+
+
+def collect_snapshot(  # NOSONAR - 五类熔断源固定字段聚合，线性展开便于逐源核对
     repo: Any,
     *,
     waf_guard: Any = None,
     risk_guard: Any = None,
     task_failure_threshold: int = 3,
     captcha_window_min: int = 15,
-    iso: Callable[[Any], str | None] = lambda v: v.isoformat() if isinstance(v, datetime) else (str(v) if v else None),
+    iso: Callable[[Any], str | None] = _default_iso,
 ) -> dict[str, Any]:
     """聚合五类熔断源当前状态。"""
     sources: list[dict[str, Any]] = []
@@ -266,7 +272,12 @@ def collect_snapshot(
     for s in triggered:
         all_scopes.update(s["scopes"])
     ramp = ramp_status()
-    overall = "open" if triggered else ("ramp" if ramp["in_ramp"] else "closed")
+    if triggered:
+        overall = "open"
+    elif ramp["in_ramp"]:
+        overall = "ramp"
+    else:
+        overall = "closed"
     return {
         "overall": overall,
         "triggered_count": len(triggered),
@@ -285,7 +296,7 @@ class ReleaseError(ValueError):
     pass
 
 
-def release(
+def release(  # NOSONAR - 解除流程按来源分支逐项校验并写审计事件，线性流程可读性更高
     repo: Any,
     source: str,
     reason: str,

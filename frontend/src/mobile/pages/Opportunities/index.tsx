@@ -71,7 +71,10 @@ export default function MobileOpportunities() {
     setBusyId(item.item_id)
     try {
       await opportunityApi.batch(action, [item.item_id], { confirm: true })
-      message.success(action === 'approve' ? '已通过审批' : action === 'ignore' ? '已忽略' : '演练已登记')
+      let successMessage = '演练已登记'
+      if (action === 'approve') successMessage = '已通过审批'
+      else if (action === 'ignore') successMessage = '已忽略'
+      message.success(successMessage)
       await load()
     } catch (e) {
       message.error(String((e as Error)?.message || e))
@@ -92,8 +95,8 @@ export default function MobileOpportunities() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <Segmented options={STATUS_TABS} value={status} onChange={(v) => setStatus(v as OpportunityStatus | '')} block />
-      <Segmented options={SORT_TABS} value={sort} onChange={(v) => setSort(v as OpportunitySort)} block />
+      <Segmented options={STATUS_TABS} value={status} onChange={(v) => setStatus(v)} block />
+      <Segmented options={SORT_TABS} value={sort} onChange={(v) => setSort(v)} block />
       <Typography.Text type="secondary">共 {total} 个机会 · 按{SORT_TABS.find((s) => s.value === sort)?.label}排序</Typography.Text>
       {items.length === 0 && <Empty description="暂无机会卡" />}
       {items.map((item) => (

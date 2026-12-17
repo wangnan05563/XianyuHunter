@@ -12,7 +12,7 @@ export interface DsStatusProps {
 export default function DsStatus({ tone, children, className }: DsStatusProps) {
   return (
     <span
-      className={['ds-status', tone !== 'neutral' ? `ds-status--${tone}` : '', className]
+      className={['ds-status', tone === 'neutral' ? '' : `ds-status--${tone}`, className]
         .filter(Boolean)
         .join(' ')}
       data-ds-component="status"

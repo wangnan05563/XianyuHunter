@@ -27,7 +27,22 @@ import { formatDateTime } from '../utils/timeFormat'
 
 const { Text, Paragraph } = Typography
 
-function SourceChip({ source }: { source: CopilotSource }) {
+function formatCellValue(v: unknown): string {
+  if (v === null || v === undefined) return '—'
+  if (typeof v === 'object') return JSON.stringify(v)
+  if (typeof v === 'string') return v
+  return String(v as number | boolean | bigint | symbol)
+}
+
+function formatDetailValue(value: unknown): string {
+  if (Array.isArray(value)) return `${value.length} 条`
+  if (value === null || value === undefined) return '—'
+  if (typeof value === 'object') return JSON.stringify(value)
+  if (typeof value === 'string') return value
+  return String(value as number | boolean | bigint | symbol)
+}
+
+function SourceChip({ source }: { readonly source: CopilotSource }) {
   return (
     <Tooltip
       title={`表名：${source.table}｜范围：${source.scope}｜行数：${source.rows}｜查询时间：${formatDateTime(source.queried_at)}`}
@@ -42,15 +57,14 @@ function SourceChip({ source }: { source: CopilotSource }) {
   )
 }
 
-function DetailTable({ data }: { data: CopilotDetail }) {
+function DetailTable({ data }: { readonly data: CopilotDetail }) {
   if (Array.isArray(data)) {
     if (!data.length) return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无明细行" />
     const columns = Object.keys(data[0]).map((key) => ({
       title: key,
       dataIndex: key,
       ellipsis: true,
-      render: (v: unknown) =>
-        v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v),
+      render: (v: unknown) => formatCellValue(v),
     }))
     return (
       <Table
@@ -68,7 +82,7 @@ function DetailTable({ data }: { data: CopilotDetail }) {
       <Descriptions size="small" column={1} bordered>
         {Object.entries(data).map(([key, value]) => (
           <Descriptions.Item key={key} label={key}>
-            {Array.isArray(value) ? `${value.length} 条` : typeof value === 'object' && value ? JSON.stringify(value) : String(value ?? '—')}
+            {formatDetailValue(value)}
           </Descriptions.Item>
         ))}
       </Descriptions>
@@ -81,8 +95,8 @@ export default function CopilotDrawer({
   open,
   onClose,
 }: {
-  open: boolean
-  onClose: () => void
+  readonly open: boolean
+  readonly onClose: () => void
 }) {
   const { message } = App.useApp()
   const [question, setQuestion] = useState('')

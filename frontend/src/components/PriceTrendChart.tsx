@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert, Button, Empty, InputNumber, Space, Spin, Tag } from 'antd'
 import ReactECharts, { type EChartOption } from '@/components/charts/EChart'
 import PriceBenchmarkCard from './PriceBenchmarkCard'
@@ -91,10 +91,10 @@ export default function PriceTrendChart({
 
   useEffect(() => {
     if (!autoFocusAlert || !taskId) return
-    const timer = window.setTimeout(() => {
+    const timer = globalThis.setTimeout(() => {
       alertSettingsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
     }, 0)
-    return () => window.clearTimeout(timer)
+    return () => globalThis.clearTimeout(timer)
   }, [autoFocusAlert, itemId, taskId])
 
   useEffect(() => {
@@ -241,6 +241,87 @@ export default function PriceTrendChart({
     return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="缺少商品 ID" style={{ padding: 16 }} />
   }
 
+  const sourceColor = (source: PriceAlertConfig['source']): string => {
+    if (source === 'item') return 'blue'
+    if (source === 'task') return 'green'
+    return 'default'
+  }
+
+  let alertPanel: ReactNode = null
+  if (alertConfigError) {
+    alertPanel = (
+      <Alert
+        type="error"
+        showIcon
+        message={alertConfigError}
+        action={<Button size="small" onClick={() => setAlertConfigReload((value) => value + 1)}>重试</Button>}
+      />
+    )
+  } else if (alertConfig) {
+    alertPanel = (
+      <>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, marginBottom: 10 }}>
+          <div>
+            <div style={{ fontSize: 12, color: '#666' }}>任务阈值</div>
+            <div style={{ fontWeight: 600 }}>{formatThreshold(alertConfig.task_threshold)}</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 12, color: '#666' }}>当前生效阈值</div>
+            <div style={{ fontWeight: 600 }}>{formatThreshold(alertConfig.effective_threshold)}</div>
+          </div>
+          <div>
+            <div style={{ fontSize: 12, color: '#666' }}>继承来源</div>
+            <Tag color={sourceColor(alertConfig.source)}>
+              {ALERT_SOURCE_LABELS[alertConfig.source]}
+            </Tag>
+          </div>
+        </div>
+
+        <Space.Compact style={{ width: 180 }}>
+          <InputNumber
+            aria-label="商品降价阈值（百分比）"
+            min={0}
+            max={99.99}
+            step={0.1}
+            value={thresholdInput}
+            disabled={alertConfigLoading || alertSaving}
+            placeholder={`沿用任务阈值（${formatThreshold(alertConfig.task_threshold)}）`}
+            onChange={(value) => {
+              setThresholdInput(value)
+              setThresholdError(null)
+              setAlertSaveError(null)
+              setAlertSaveSuccess(null)
+            }}
+            style={{ width: '100%' }}
+          />
+          <div className="ant-input-number-group-addon" style={{ display: 'flex', alignItems: 'center', padding: '0 11px', background: 'var(--xh-bg-spotlight, rgba(0,0,0,0.06))', border: '1px solid var(--xh-border-color, #d9d9d9)', borderLeft: 'none', borderRadius: '0 6px 6px 0' }}>
+            %
+          </div>
+        </Space.Compact>
+
+        <Space wrap style={{ marginTop: 8 }}>
+          <Button type="primary" size="small" loading={alertSaving} disabled={alertConfigLoading} onClick={() => void persistAlertThreshold(thresholdInput)}>
+            保存提醒
+          </Button>
+          <Button
+            size="small"
+            loading={alertSaving}
+            disabled={alertConfigLoading || alertConfig.item_threshold == null}
+            onClick={() => void persistAlertThreshold(null)}
+          >
+            沿用任务阈值
+          </Button>
+        </Space>
+
+        {thresholdError && <Alert type="error" showIcon message={thresholdError} style={{ marginTop: 8 }} />}
+        {alertSaveError && <Alert type="error" showIcon message={alertSaveError} style={{ marginTop: 8 }} />}
+        {alertSaveSuccess && <Alert type="success" showIcon message={alertSaveSuccess} style={{ marginTop: 8 }} />}
+      </>
+    )
+  } else if (!alertConfigLoading) {
+    alertPanel = <Alert type="info" showIcon message="暂无降价提醒配置" />
+  }
+
   const metrics = data ? [
     { label: '当前采集价', value: formatPrice(data.current_price?.price) },
     { label: '区间最低', value: formatPrice(data.range_low?.price) },
@@ -284,75 +365,7 @@ export default function PriceTrendChart({
             {alertConfigLoading && <Space size={6}><Spin size="small" /><span style={{ fontSize: 12, color: '#666' }}>加载中…</span></Space>}
           </div>
 
-          {alertConfigError ? (
-            <Alert
-              type="error"
-              showIcon
-              message={alertConfigError}
-              action={<Button size="small" onClick={() => setAlertConfigReload((value) => value + 1)}>重试</Button>}
-            />
-          ) : alertConfig ? (
-            <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 8, marginBottom: 10 }}>
-                <div>
-                  <div style={{ fontSize: 12, color: '#666' }}>任务阈值</div>
-                  <div style={{ fontWeight: 600 }}>{formatThreshold(alertConfig.task_threshold)}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: 12, color: '#666' }}>当前生效阈值</div>
-                  <div style={{ fontWeight: 600 }}>{formatThreshold(alertConfig.effective_threshold)}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: 12, color: '#666' }}>继承来源</div>
-                  <Tag color={alertConfig.source === 'item' ? 'blue' : alertConfig.source === 'task' ? 'green' : 'default'}>
-                    {ALERT_SOURCE_LABELS[alertConfig.source]}
-                  </Tag>
-                </div>
-              </div>
-
-              <Space.Compact style={{ width: 180 }}>
-                <InputNumber
-                  aria-label="商品降价阈值（百分比）"
-                  min={0}
-                  max={99.99}
-                  step={0.1}
-                  value={thresholdInput}
-                  disabled={alertConfigLoading || alertSaving}
-                  placeholder={`沿用任务阈值（${formatThreshold(alertConfig.task_threshold)}）`}
-                  onChange={(value) => {
-                    setThresholdInput(value)
-                    setThresholdError(null)
-                    setAlertSaveError(null)
-                    setAlertSaveSuccess(null)
-                  }}
-                  style={{ width: '100%' }}
-                />
-                <div className="ant-input-number-group-addon" style={{ display: 'flex', alignItems: 'center', padding: '0 11px', background: 'var(--xh-bg-spotlight, rgba(0,0,0,0.06))', border: '1px solid var(--xh-border-color, #d9d9d9)', borderLeft: 'none', borderRadius: '0 6px 6px 0' }}>
-                  %
-                </div>
-              </Space.Compact>
-
-              <Space wrap style={{ marginTop: 8 }}>
-                <Button type="primary" size="small" loading={alertSaving} disabled={alertConfigLoading} onClick={() => void persistAlertThreshold(thresholdInput)}>
-                  保存提醒
-                </Button>
-                <Button
-                  size="small"
-                  loading={alertSaving}
-                  disabled={alertConfigLoading || alertConfig.item_threshold == null}
-                  onClick={() => void persistAlertThreshold(null)}
-                >
-                  沿用任务阈值
-                </Button>
-              </Space>
-
-              {thresholdError && <Alert type="error" showIcon message={thresholdError} style={{ marginTop: 8 }} />}
-              {alertSaveError && <Alert type="error" showIcon message={alertSaveError} style={{ marginTop: 8 }} />}
-              {alertSaveSuccess && <Alert type="success" showIcon message={alertSaveSuccess} style={{ marginTop: 8 }} />}
-            </>
-          ) : alertConfigLoading ? null : (
-            <Alert type="info" showIcon message="暂无降价提醒配置" />
-          )}
+          {alertPanel}
         </div>
       )}
 

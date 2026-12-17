@@ -170,8 +170,10 @@ def test_acquire_returns_none_when_empty(pool: ProxyPool) -> None:
     assert pool.acquire() is None
 
 
-def test_acquire_round_robin_by_last_used_at(pool: ProxyPool) -> None:
+def test_acquire_round_robin_by_last_used_at(pool: ProxyPool, monkeypatch) -> None:
     """轮询策略：按 last_used_at 升序，NULL 视为最早"""
+    # 固定随机分支走 top[0]，验证最久未用（LRU）顺序本身
+    monkeypatch.setattr("xianyu_hunter.modules.proxy_pool.random.random", lambda: 0.0)
     ids = []
     for i in range(3):
         r = pool.add_proxy(f"http://h:{8080 + i}")
@@ -426,8 +428,13 @@ def test_get_stats_avg_latency(pool: ProxyPool) -> None:
 
 
 # ============== 并发安全 ==============
-def test_acquire_concurrent_no_duplicate(engine) -> None:
-    """多线程并发获取不应返回同一个代理（Lock 保证）"""
+def test_acquire_concurrent_no_duplicate(engine, monkeypatch) -> None:
+    """多线程并发获取不应返回同一个代理（Lock 保证）
+
+    固定随机分支走得分榜首（未使用的代理），避免 40% 加权随机分支在仅剩 1 个
+    未使用代理时抽中已用代理造成概率性误报；本用例验证的是并发互斥而非随机性。
+    """
+    monkeypatch.setattr("xianyu_hunter.modules.proxy_pool.random.random", lambda: 0.0)
     p = ProxyPool(engine)
     # 添加 5 个代理
     for i in range(5):

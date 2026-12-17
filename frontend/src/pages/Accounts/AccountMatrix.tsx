@@ -57,6 +57,27 @@ function healthColor(score: number): string {
   return '#ff4d4f'
 }
 
+function ExpandedHealthReasons({ health }: { readonly health: AccountMatrixRow['health'] }) {
+  return (
+    <Table
+      size="small"
+      rowKey="key"
+      pagination={false}
+      showHeader
+      dataSource={health.reasons}
+      columns={[
+        { title: '维度', dataIndex: 'label', key: 'label' },
+        {
+          title: '得分',
+          key: 'score',
+          render: (_: unknown, r: AccountMatrixRow['health']['reasons'][number]) => `${r.score}/${r.max}`,
+        },
+        { title: '原因', dataIndex: 'detail', key: 'detail' },
+      ]}
+    />
+  )
+}
+
 export default function AccountMatrix() {
   const [data, setData] = useState<AccountMatrixResult | null>(null)
   const [loading, setLoading] = useState(false)
@@ -110,14 +131,15 @@ export default function AccountMatrix() {
       sorter: (a, b) => a.health.score - b.health.score,
       render: (_, row) => (
         <Tooltip title="展开行查看各维度扣分原因">
-          <Progress
-            aria-label={`${row.nickname || row.user_id} 健康分`}
-            type="dashboard"
-            size={64}
-            percent={row.health.score}
-            strokeColor={healthColor(row.health.score)}
-            format={(p) => <span data-testid={`health-score-${row.user_id}`}>{p}</span>}
-          />
+          <span data-testid={`health-score-${row.user_id}`}>
+            <Progress
+              aria-label={`${row.nickname || row.user_id} 健康分`}
+              type="dashboard"
+              size={64}
+              percent={row.health.score}
+              strokeColor={healthColor(row.health.score)}
+            />
+          </span>
         </Tooltip>
       ),
     },
@@ -210,24 +232,7 @@ export default function AccountMatrix() {
         dataSource={data?.accounts ?? []}
         pagination={false}
         expandable={{
-          expandedRowRender: (row) => (
-            <Table
-              size="small"
-              rowKey="key"
-              pagination={false}
-              showHeader
-              dataSource={row.health.reasons}
-              columns={[
-                { title: '维度', dataIndex: 'label', key: 'label' },
-                {
-                  title: '得分',
-                  key: 'score',
-                  render: (_: unknown, r: AccountMatrixRow['health']['reasons'][number]) => `${r.score}/${r.max}`,
-                },
-                { title: '原因', dataIndex: 'detail', key: 'detail' },
-              ]}
-            />
-          ),
+          expandedRowRender: ExpandedHealthReasons,
         }}
       />
     </Card>

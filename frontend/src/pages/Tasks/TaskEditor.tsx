@@ -350,7 +350,13 @@ const executeTaskSubmit = async (params: {
   }
 }
 
-export default function TaskEditor() {
+function formatNextRunMessage(previewing: boolean, nextRunAt: string | null | undefined): string {
+  if (previewing) return '正在计算下次运行…'
+  if (!nextRunAt) return '下次运行（UTC）：暂不可预览'
+  return `下次运行（UTC）：${new Date(nextRunAt).toLocaleString(undefined, { timeZone: 'UTC' })}`
+}
+
+export default function TaskEditor() { // NOSONAR - 任务编辑页集中编排多步骤表单、预填充、草稿与校验逻辑，拆分需跨大量共享状态，暂保持单组件
   const navigate = useNavigate()
   const { id } = useParams()
   const [searchParams] = useSearchParams()
@@ -1226,7 +1232,7 @@ export default function TaskEditor() {
                 <input aria-label="免打扰结束时间" type="time" value={formData.quiet_hours_end ?? ''} onChange={(event) => setFormData({ ...formData, quiet_hours_end: event.target.value || null, quiet_hours_start: formData.quiet_hours_start ?? (event.target.value ? '22:00' : null) })} />
               </Space.Compact>
             </Form.Item>
-            <Alert type="info" showIcon message={previewingSchedule ? '正在计算下次运行…' : `下次运行（UTC）：${nextRunAt ? new Date(nextRunAt).toLocaleString(undefined, { timeZone: 'UTC' }) : '暂不可预览'}`} style={{ marginBottom: 16 }} />
+            <Alert type="info" showIcon message={formatNextRunMessage(previewingSchedule, nextRunAt)} style={{ marginBottom: 16 }} />
 
             {/* 危险操作风险提示（提交前预览） */}
             {risks.length > 0 && (

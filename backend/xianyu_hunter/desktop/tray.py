@@ -48,7 +48,7 @@ class DesktopTray:
         """
         try:
             import pystray
-        except ImportError as exc:  # 打包版缺依赖 = 不可用，不能静默降级
+        except ImportError as exc:  # 打包版缺依赖即不可用，不能静默降级
             raise TrayUnavailable("缺少系统托盘依赖 pystray，请重新安装完整版") from exc
 
         image = self._load_image()
@@ -70,7 +70,7 @@ class DesktopTray:
             raise
         except KeyboardInterrupt:
             raise
-        except BaseException as exc:  # noqa: BLE001 - 统一转为可展示的启动错误
+        except Exception as exc:  # noqa: BLE001 - 统一转为可展示的启动错误
             raise TrayUnavailable(f"系统托盘消息循环异常：{exc}") from exc
         finally:
             self._ready.set()

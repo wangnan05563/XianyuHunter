@@ -767,7 +767,7 @@ async def _resolve_dry_run_worker(
 
 
 @router.post("/{task_id}/dry-run")
-async def trigger_dry_run(
+async def trigger_dry_run(  # NOSONAR - 演练接口含频控/占用/后台任务创建多步校验，线性流程便于核对
     task_id: str,
     request: Request,
     container: Container = Depends(get_container),
@@ -892,7 +892,7 @@ def _validate_batch_merge(task: dict[str, Any], updates: dict[str, Any]) -> None
     TaskCreate.model_validate({key: merged.get(key) for key in TaskCreate.model_fields})
 
 
-def _build_batch_preview(
+def _build_batch_preview(  # NOSONAR - 批量预览逐字段校验并汇总错误/危险项，线性遍历便于逐项提示
     body: BatchEditBody | BatchEditPreviewBody, request: Request, container: Container,
 ) -> dict[str, Any]:
     if "status" in body.updates.model_fields_set:

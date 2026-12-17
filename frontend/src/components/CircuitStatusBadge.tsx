@@ -32,10 +32,10 @@ export function CircuitStatusBadge() {
         })
     }
     tick()
-    const timer = window.setInterval(tick, POLL_MS)
+    const timer = globalThis.setInterval(tick, POLL_MS)
     return () => {
       cancelled = true
-      window.clearInterval(timer)
+      globalThis.clearInterval(timer)
     }
   }, [])
 

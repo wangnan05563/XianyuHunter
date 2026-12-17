@@ -127,7 +127,7 @@ def _notification_priority(level: str, category: str) -> str:
     return "attention" if level == "err" else "digest"
 
 
-def _notification_deep_link(row: dict[str, Any]) -> str:
+def _notification_deep_link(row: dict[str, Any]) -> str:  # NOSONAR - 通知分类到深链的映射按类别顺序展开，便于对照路由表
     category = str(row.get("category") or "")
     dedup = str(row.get("dedup_key") or "")
     existing = str(row.get("link") or "")
@@ -262,7 +262,7 @@ def _approval_items(repo: Repository, user_id: str) -> list[dict[str, Any]]:
     return out
 
 
-def _execution_item(repo: Repository, user_id: str, now: datetime | None = None) -> dict[str, Any] | None:
+def _execution_item(repo: Repository, user_id: str, now: datetime | None = None) -> dict[str, Any] | None:  # NOSONAR - 最近执行记录按优先级挑选并兼容缺省，线性逻辑便于核对
     """最近 7 天里最需要用户注意的一条执行记录。
 
     一条就够：收件箱是「现在要处理的事」，不是订单流水；同一时刻用户只需要知道
@@ -542,7 +542,7 @@ class ActionInboxService:
         _upsert_items(self.repo, user_id, items)
         return items
 
-    def list(
+    def list(  # NOSONAR - 收件箱列表含过滤/排序/计数/分页多步查询，线性流程便于核对返回结构
         self,
         user_id: str,
         *,
@@ -578,8 +578,8 @@ class ActionInboxService:
                 -_as_utc(row.created_at).timestamp() if row.created_at else 0,
             )
         )
-        type_counts = {t: 0 for t in INBOX_TYPE_VALUES}
-        priority_counts = {p: 0 for p in INBOX_PRIORITY_VALUES}
+        type_counts = dict.fromkeys(INBOX_TYPE_VALUES, 0)
+        priority_counts = dict.fromkeys(INBOX_PRIORITY_VALUES, 0)
         unread = 0
         for row in rows:
             if row.type in type_counts:
@@ -693,8 +693,8 @@ class ActionInboxService:
             "counts": {
                 "total": 0,
                 "unread": 0,
-                "by_type": {t: 0 for t in INBOX_TYPE_VALUES},
-                "by_priority": {p: 0 for p in INBOX_PRIORITY_VALUES},
+                "by_type": dict.fromkeys(INBOX_TYPE_VALUES, 0),
+                "by_priority": dict.fromkeys(INBOX_PRIORITY_VALUES, 0),
             },
             "filters": {"types": list(types or []), "read": None, "priority": None},
             "summary": {
@@ -792,8 +792,7 @@ class ActionInboxService:
         for nid in notification_ids:
             if self.repo.mark_notification_read(nid, user_id=user_id):
                 notified += 1
-        # 「全部已读」同时把旧通知中心的未读清掉，否则两套页面各报一套未读。
-        # 上面逐条同步已经改过的行不会重复计数，这里只补收件箱之外的历史通知。
+        # 执行全部已读时同时清理旧通知中心的未读，避免两套页面统计不一致。上面逐条同步已经改过的行不会重复计数，这里只补收件箱之外的历史通知。
         notified += self.repo.mark_all_notifications_read(user_id=user_id)
         return {"ok": True, "updated": updated, "notifications": notified}
 

@@ -101,5 +101,5 @@ export const PROPOSAL_ERROR_FALLBACK: Record<number, string> = {
 export function pc(key: ProposalCopyKey, vars?: Record<string, string | number>): string {
   const template: string = PROPOSAL_COPY[key]
   if (!vars) return template
-  return template.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`))
+  return template.replaceAll(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`))
 }

@@ -26,6 +26,10 @@ def _resolve_user_id(request: Request) -> str | None:
     return getattr(request.state, "user_id", None) or "default"
 
 
+_ERR_TASK_NOT_FOUND = '任务不存在'
+_ERR_REPLAY_NOT_FOUND = '该链路暂无已落库回放'
+
+
 @router.post("/build")
 def build_replay(
     payload: dict[str, Any],
@@ -45,7 +49,7 @@ def build_replay(
         user_id=user_id,
     )
     if built is None:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail=_ERR_TASK_NOT_FOUND)
     replay.save_replay(container.repo, built)
     return {"replay": built, "intact": True}
 
@@ -63,7 +67,7 @@ def latest_replay(
     else:
         task = container.repo.get_task(task_id)
     if task is None:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail=_ERR_TASK_NOT_FOUND)
 
     import json as _json
     state = task.get("execution_state")
@@ -82,7 +86,7 @@ def latest_replay(
         container.repo, task_id=task_id, user_id=user_id
     )
     if built is None:
-        raise HTTPException(status_code=404, detail="任务不存在")
+        raise HTTPException(status_code=404, detail=_ERR_TASK_NOT_FOUND)
     return {"replay": built, "intact": replay.verify_digest(built), "source": "built"}
 
 
@@ -108,7 +112,7 @@ def get_replay(
     user_id = _resolve_user_id(request)
     stored = replay.load_replay_by_trace(container.repo, trace_id, user_id=user_id)
     if stored is None:
-        raise HTTPException(status_code=404, detail="该链路暂无已落库回放")
+        raise HTTPException(status_code=404, detail=_ERR_REPLAY_NOT_FOUND)
     return {"replay": stored, "intact": replay.verify_digest(stored)}
 
 
@@ -122,7 +126,7 @@ def preview_replay_bundle(
     user_id = _resolve_user_id(request)
     stored = replay.load_replay_by_trace(container.repo, trace_id, user_id=user_id)
     if stored is None:
-        raise HTTPException(status_code=404, detail="该链路暂无已落库回放")
+        raise HTTPException(status_code=404, detail=_ERR_REPLAY_NOT_FOUND)
     if not replay.verify_digest(stored):
         raise HTTPException(status_code=409, detail="回放摘要校验失败，内容疑似被篡改，禁止导出")
     return replay.bundle_preview(stored)
@@ -138,7 +142,7 @@ def download_replay_bundle(
     user_id = _resolve_user_id(request)
     stored = replay.load_replay_by_trace(container.repo, trace_id, user_id=user_id)
     if stored is None:
-        raise HTTPException(status_code=404, detail="该链路暂无已落库回放")
+        raise HTTPException(status_code=404, detail=_ERR_REPLAY_NOT_FOUND)
     if not replay.verify_digest(stored):
         raise HTTPException(status_code=409, detail="回放摘要校验失败，内容疑似被篡改，禁止导出")
     bundle = replay.build_bundle(stored)

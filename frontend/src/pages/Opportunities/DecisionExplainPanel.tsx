@@ -119,7 +119,7 @@ export default function DecisionExplainPanel({ itemId }: DecisionExplainPanelPro
               <span className="opp-detail-dim__label">{factor.label}</span>
               <strong>{factor.score === null ? '数据不足' : `${factor.score} 分`}</strong>
               <span className="opp-detail-dim__weight">
-                权重 {factor.weight}% · 加权贡献 {factor.contribution === null ? '—' : factor.contribution}
+                权重 {factor.weight}% · 加权贡献 {factor.contribution ?? '—'}
               </span>
             </summary>
             <ul className="opp-detail-dim__factors">

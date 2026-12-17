@@ -6,9 +6,9 @@ import type { BatchEditPreview, BatchFieldChange, TaskBatchUpdate } from '../../
 import { TASK_MODE, TASK_MODE_LABELS } from '../../constants/taskStatus'
 
 interface Props {
-  taskIds: string[]
-  onApplied: () => void
-  onCancel: () => void
+  readonly taskIds: string[]
+  readonly onApplied: () => void
+  readonly onCancel: () => void
 }
 
 const CONFIG_FIELDS = ['search_config', 'price_config', 'eval_config'] as const
@@ -34,7 +34,9 @@ function parseUpdates(values: Record<string, unknown>): TaskBatchUpdate {
     if (value === undefined || value === '') continue
     if ((CONFIG_FIELDS as readonly string[]).includes(field)) {
       try {
-        updates[field] = value === 'null' ? null : JSON.parse(String(value))
+        if (value === 'null') updates[field] = null
+        else if (typeof value === 'string') updates[field] = JSON.parse(value)
+        else updates[field] = value
       } catch {
         throw new Error(`${field} 必须是有效 JSON，清除覆盖请填写 null`)
       }
@@ -45,7 +47,7 @@ function parseUpdates(values: Record<string, unknown>): TaskBatchUpdate {
   return updates as TaskBatchUpdate
 }
 
-function ChangeTable({ changes }: { changes: BatchFieldChange[] }) {
+function ChangeTable({ changes }: { readonly changes: BatchFieldChange[] }) {
   return (
     <Table<BatchFieldChange>
       rowKey="field"
@@ -78,7 +80,7 @@ export default function TaskBatchEditModal({ taskIds, onApplied, onCancel }: Pro
   const [loading, setLoading] = useState(false)
 
   const changedTasks = useMemo(() => preview?.tasks.filter((task) => task.changes.length > 0) ?? [], [preview])
-  const canApply = Boolean(preview && preview.errors.length === 0 && changedTasks.length > 0)
+  const canApply = Boolean(preview?.errors.length === 0 && changedTasks.length > 0)
 
   const showPreview = async () => {
     let nextUpdates: TaskBatchUpdate
@@ -134,7 +136,19 @@ export default function TaskBatchEditModal({ taskIds, onApplied, onCancel }: Pro
       footer={null}
       destroyOnHidden
     >
-      {!preview ? (
+      {preview ? (
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          {preview.dangerous && <Alert type="warning" showIcon message="本次修改包含危险字段" description={`需确认：${preview.dangerous_fields.join('、')}。请逐任务核对下面的修改前后差异。`} />}
+          {preview.errors.length > 0 && <Alert type="error" showIcon message="以下任务未通过校验，整批不会写入" description={preview.errors.map((item) => `${item.id}: ${item.message}`).join('；')} />}
+          {changedTasks.length === 0 && preview.errors.length === 0 && <Empty description="所选任务的字段值没有变化" />}
+          <Collapse items={changedTasks.map((task) => ({
+            key: task.id,
+            label: `${task.name || task.keyword}（${task.id}）· ${task.changes.length} 项变化`,
+            children: <ChangeTable changes={task.changes} />,
+          }))} />
+          <Typography.Text type="secondary">只有全部任务通过校验后才会在同一个事务中写入；未修改字段保持原值。</Typography.Text>
+        </Space>
+      ) : (
         <Form form={form} layout="vertical" onValuesChange={() => setPreview(null)}>
           <Tabs items={[
             {
@@ -198,18 +212,6 @@ export default function TaskBatchEditModal({ taskIds, onApplied, onCancel }: Pro
             },
           ]} />
         </Form>
-      ) : (
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-          {preview.dangerous && <Alert type="warning" showIcon message="本次修改包含危险字段" description={`需确认：${preview.dangerous_fields.join('、')}。请逐任务核对下面的修改前后差异。`} />}
-          {preview.errors.length > 0 && <Alert type="error" showIcon message="以下任务未通过校验，整批不会写入" description={preview.errors.map((item) => `${item.id}: ${item.message}`).join('；')} />}
-          {changedTasks.length === 0 && preview.errors.length === 0 && <Empty description="所选任务的字段值没有变化" />}
-          <Collapse items={changedTasks.map((task) => ({
-            key: task.id,
-            label: `${task.name || task.keyword}（${task.id}）· ${task.changes.length} 项变化`,
-            children: <ChangeTable changes={task.changes} />,
-          }))} />
-          <Typography.Text type="secondary">只有全部任务通过校验后才会在同一个事务中写入；未修改字段保持原值。</Typography.Text>
-        </Space>
       )}
       <Space style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 20 }}>
         <Button onClick={onCancel} disabled={loading}>取消</Button>

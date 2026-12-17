@@ -9,7 +9,7 @@ export type ProposalStatus = 'pending' | 'expired' | 'executed' | 'confirmed' | 
 
 export interface ProposalDiffItem {
   path: string
-  op: 'add' | 'modify' | 'remove' | string
+  op: string
   old: string
   new: string
 }
@@ -26,10 +26,10 @@ export interface ProposalUndo {
 
 export interface Proposal {
   id: string
-  kind: ProposalKind | string
+  kind: string
   source: string
   title: string
-  status: ProposalStatus | string
+  status: string
   payload: Record<string, unknown>
   diff: ProposalDiffItem[]
   impact: string[]

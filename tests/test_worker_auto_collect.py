@@ -23,6 +23,19 @@ import pytest
 
 from xianyu_hunter.domain.evaluation import EvalResult, RiskLevel
 from xianyu_hunter.domain.item import ItemDetail, ItemSummary
+
+
+@pytest.fixture(autouse=True)
+def _reset_orchestrator_session_state():
+    """隔离全量套件中其他用例遗留的 TokenRenewer 失效标记，避免搜索阶段被整体跳过。"""
+    try:
+        from xianyu_hunter.modules import login_orchestrator as lo
+        renewer = getattr(lo.get_orchestrator(), "_token_renewer", None)
+        if renewer is not None:
+            renewer._last_renew_result = None
+    except Exception:
+        pass
+    yield
 from xianyu_hunter.domain.seller import SellerProfile
 from xianyu_hunter.domain.task import Task, TaskConfig, TaskMode
 from xianyu_hunter.infra.yaml_config import AppConfig, EvalConfig

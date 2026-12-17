@@ -9,13 +9,18 @@ import { useGlobalPause } from '../../contexts/GlobalPauseContext'
  * 用户可能停在任务页/总览页，如果采集已暂停而页面没有任何提示，
  * 会误以为“任务卡住/程序坏了”。提示条同时给出原因和恢复入口。
  */
+function formatPauseItem(item: { label: string; reason?: string | null }): string {
+  if (item.reason) return `${item.label}（${item.reason}）`
+  return item.label
+}
+
 export default function GlobalPauseBanner() {
   const { status } = useGlobalPause()
   if (!status?.any_paused) return null
 
   const paused = status.scopes.filter((item) => item.paused)
   const details = paused
-    .map((item) => `${item.label}${item.reason ? `（${item.reason}）` : ''}`)
+    .map(formatPauseItem)
     .join('；')
 
   return (

@@ -22,9 +22,10 @@ type PairStatus = (typeof PAIR_STATUS)[keyof typeof PAIR_STATUS]
 
 function deviceNameHint(): string {
   const ua = navigator.userAgent
-  const brand = /iPhone|iPad|iPod/i.test(ua) ? 'iPhone'
-    : /Android/i.test(ua) ? 'Android'
-      : /HarmonyOS/i.test(ua) ? '鸿蒙' : '浏览器'
+  let brand = '浏览器'
+  if (/iPhone|iPad|iPod/i.test(ua)) brand = 'iPhone'
+  else if (/Android/i.test(ua)) brand = 'Android'
+  else if (/HarmonyOS/i.test(ua)) brand = '鸿蒙'
   return `${brand} 移动端`
 }
 

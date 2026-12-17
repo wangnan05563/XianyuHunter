@@ -10,8 +10,14 @@ function formatPercent(value: number | null): string {
   return typeof value === 'number' ? `${value.toFixed(1)}%` : '—'
 }
 
+function tierColor(tier: PriceBenchmark['tier']): string {
+  if (tier === 'market') return 'green'
+  if (tier === 'reference') return 'orange'
+  return 'default'
+}
+
 export default function PriceBenchmarkCard({ benchmark }: { readonly benchmark: PriceBenchmark }) {
-  const tagColor = benchmark.tier === 'market' ? 'green' : benchmark.tier === 'reference' ? 'orange' : 'default'
+  const tagColor = tierColor(benchmark.tier)
   const metrics = [
     { label: `${benchmark.label}（中位价）`, value: formatPrice(benchmark.median_price) },
     { label: 'P25 – P75', value: `${formatPrice(benchmark.p25_price)} – ${formatPrice(benchmark.p75_price)}` },

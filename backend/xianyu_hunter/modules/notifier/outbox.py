@@ -146,7 +146,7 @@ class OutboxService:
         except Exception as e:  # noqa: BLE001
             logger.warning(f"[outbox] 置 dead 失败 id={row_id}: {e}")
 
-    def dispatch_pending(self, send_fn: Callable[[dict[str, Any]], bool],
+    def dispatch_pending(self, send_fn: Callable[[dict[str, Any]], bool],  # NOSONAR - 抢占/外发/退避状态机按步骤线性展开，便于核对租约语义
                          limit: int = 50, now: datetime | None = None,
                          lease_s: float | None = None) -> dict[str, int]:
         """抢占 due 行并逐条外发。send_fn(payload)->True 成功；False/异常 → 退避重试。

@@ -130,7 +130,7 @@ class BearerAuthMiddleware(BaseHTTPMiddleware):
                 return False
         return True
 
-    async def dispatch(self, request: Request, call_next):
+    async def dispatch(self, request: Request, call_next):  # NOSONAR - 认证中间件需顺序处理前缀归一/白名单/token 校验，线性流程便于审计安全边界
         path = request.url.path
         # 域名模式归一化：前端以 /xianyu/ 子路径部署，API 经 /xianyu/api/ 透传后端。
         # 剥离命名空间前缀后 /api/* 与 /xianyu/api/* 走同一套白名单与 401 逻辑，

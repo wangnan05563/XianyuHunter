@@ -12,7 +12,7 @@ export interface OpportunitySortFactors {
 }
 
 export interface OpportunityDecision {
-  action: 'observing' | 'approved' | 'ignored' | 'dry_run' | string
+  action: string
   label: string
   note: string | null
   at: string | null
@@ -253,7 +253,7 @@ export interface ExplainFactor {
 }
 
 export interface OpportunityExplanation {
-  verdict: 'recommended' | 'not_recommended' | string
+  verdict: string
   headline: string
   score: number
   risk_level: string

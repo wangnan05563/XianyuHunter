@@ -83,12 +83,27 @@ def _confidence(
         freshness_points = 0
     else:
         age_days = max(0.0, (now - updated_at).total_seconds() / 86_400)
-        freshness_points = 25 if age_days <= 7 else 20 if age_days <= 30 else 10
-    match_points = 20 if match_modes & {"same_task", "same_title"} else 12 if match_modes else 0
+        if age_days <= 7:
+            freshness_points = 25
+        elif age_days <= 30:
+            freshness_points = 20
+        else:
+            freshness_points = 10
+    if match_modes & {"same_task", "same_title"}:
+        match_points = 20
+    elif match_modes:
+        match_points = 12
+    else:
+        match_points = 0
     score = min(100, sample_points + freshness_points + match_points)
     if sample_count < MIN_MARKET_SAMPLES:
         score = min(score, 49)
-    label = "高" if score >= 75 else "中" if score >= 50 else "低"
+    if score >= 75:
+        label = "高"
+    elif score >= 50:
+        label = "中"
+    else:
+        label = "低"
     return {
         "score": score,
         "label": label,
@@ -120,7 +135,7 @@ class MarketBenchmarkService:
     def __init__(self, repo: Repository):
         self.repo = repo
 
-    def build(
+    def build(  # NOSONAR - 基准构建流水线按样本过滤/离群值/分位数顺序展开，便于审计口径
         self,
         item_id: str,
         *,
@@ -130,8 +145,12 @@ class MarketBenchmarkService:
         current_price: float | None = None,
     ) -> dict[str, Any]:
         item = self.repo.get_item(item_id, user_id=user_id)
-        current_title = item.get("title", "") if item else ""
-        current_task_id = item.get("task_id") if item else task.get("id") if task else None
+        if item:
+            current_title = item.get("title", "")
+            current_task_id = item.get("task_id")
+        else:
+            current_title = ""
+            current_task_id = task.get("id") if task else None
         if task is None and current_task_id:
             task = self.repo.get_task(current_task_id, user_id=user_id)
         task_keyword = task.get("keyword") if task else None

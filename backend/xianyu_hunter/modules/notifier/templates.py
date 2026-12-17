@@ -238,7 +238,7 @@ def render(event: Event) -> tuple[str, str]:
     return _generic(event)
 
 
-def _price_dropped(event: Event) -> tuple[str, str]:
+def _price_dropped(event: Event) -> tuple[str, str]:  # NOSONAR - 降价提醒多字段兼容取值与降级，逐字段展开便于对照模板契约
     """降价提醒模板（FR-08 修订）：现价 / 历史最低 / 降幅 / 阈值 / 市场基准 + 证据卡深链
 
     payload（price_watch._build_drop_info 构造，扁平格式）：

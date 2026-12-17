@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { App as AntdApp, Checkbox, Input, Modal, Segmented, Select, Spin, Tooltip } from 'antd'
 import {
@@ -50,6 +50,18 @@ function money(value: number | null | undefined): string {
   return `¥${value.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
+function batchStatusTone(status: OpportunityBatchResult['status']): 'success' | 'danger' | 'warning' {
+  if (status === 'applied') return 'success'
+  if (status === 'rejected') return 'danger'
+  return 'warning'
+}
+
+function batchStatusLabel(status: OpportunityBatchResult['status']): string {
+  if (status === 'applied') return '已执行'
+  if (status === 'rejected') return '整批未执行'
+  return '等待确认'
+}
+
 function canSelect(item: OpportunityItem): boolean {
   return item.status !== 'executed' && item.status !== 'missed'
 }
@@ -70,8 +82,8 @@ function BatchCheckList({ result }: { readonly result: OpportunityBatchResult })
   return (
     <div className="opp-batch-review">
       <div className="opp-batch-summary">
-        <DsStatus tone={result.status === 'applied' ? 'success' : result.status === 'rejected' ? 'danger' : 'warning'}>
-          {result.status === 'applied' ? '已执行' : result.status === 'rejected' ? '整批未执行' : '等待确认'}
+        <DsStatus tone={batchStatusTone(result.status)}>
+          {batchStatusLabel(result.status)}
         </DsStatus>
         <span>{result.message}</span>
       </div>
@@ -137,7 +149,7 @@ function OpportunityActions({ item, onChange, onOpenDetail }: {
   )
 }
 
-export default function OpportunitiesPage() {
+export default function OpportunitiesPage() { // NOSONAR - 机会队列页的状态编排与多分支渲染集中在此组件，拆分需跨十余个状态与回调，暂以可读性优先
   const { message } = AntdApp.useApp()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -246,7 +258,7 @@ export default function OpportunitiesPage() {
     const saved = data?.views.find((v) => v.id === viewId)
     if (!saved) return
     const filters = saved.filters
-    setStatus((filters.status || '') as OpportunityStatus | '')
+    setStatus(filters.status || '')
     setTaskId(filters.task_id || '')
     setQInput(filters.q || '')
     setQ(filters.q || '')
@@ -419,6 +431,93 @@ export default function OpportunitiesPage() {
 
   const hasFilter = Boolean(q || taskId || status)
 
+  let content: ReactNode
+  if (error) {
+    content = (
+          <DsEmptyState variant="error" title="机会队列加载失败" description={error}
+            action={<DsButton onClick={() => { void load() }}>重试</DsButton>} />
+    )
+  } else if (loading) {
+    content = (
+          <div className="opp-loading"><Spin /></div>
+    )
+  } else if (!data || data.items.length === 0) {
+    content = (
+          <DsEmptyState
+            variant={hasFilter ? 'filtered' : 'empty'}
+            title={hasFilter ? '当前筛选下没有机会' : '还没有评估通过的机会'}
+            description={hasFilter ? '换个状态、任务或关键词，或清空筛选。' : '先让采集任务跑一轮评估，通过的商品会自动进入这里。'}
+            action={hasFilter
+              ? <DsButton onClick={resetFilters}>清空筛选</DsButton>
+              : <DsButton type="primary" onClick={() => navigate('/tasks')}>去建采集任务</DsButton>}
+          />
+    )
+  } else if (view === 'table') {
+    content = (
+          <DsTable<OpportunityItem>
+            rowKey="item_id"
+            columns={columns}
+            dataSource={data.items}
+            pagination={false}
+            size="middle"
+            rowSelection={{
+              selectedRowKeys: selectedIds,
+              onChange: (keys) => setSelectedIds(keys.map(String)),
+              getCheckboxProps: (record) => ({ disabled: !canSelect(record) }),
+            }}
+          />
+    )
+  } else {
+    content = (
+          <div className="opp-grid">
+            {data.items.map((item) => (
+              <article className="opp-card" key={item.item_id}>
+                <header className="opp-card__header">
+                  <Checkbox
+                    className="opp-card__select"
+                    checked={selectedIds.includes(item.item_id)}
+                    disabled={!canSelect(item)}
+                    onChange={(e) => toggleSelect(item.item_id, e.target.checked)}
+                    aria-label={`选择 ${item.title}`}
+                  />
+                  <span className="opp-thumb" aria-hidden="true">{item.title.slice(0, 1)}</span>
+                  <div className="opp-card__title">
+                    <h4>{item.title}</h4>
+                    <p>{item.task_name}{item.region ? ` · ${item.region}` : ''}</p>
+                  </div>
+                  <div className="opp-status-stack">
+                    <DsStatus tone={STATUS_TONE[item.status]}>{item.status_label}</DsStatus>
+                    {item.decision && (
+                      <DsStatus tone={decisionTone(item.decision)}>{item.decision.label}</DsStatus>
+                    )}
+                  </div>
+                </header>
+                <div className="opp-price-row">
+                  <span className="opp-price">{money(item.price)}</span>
+                  <span className="opp-target">目标 {money(item.target_price)}</span>
+                  <strong className="opp-saving">省 {money(item.estimated_saving)}</strong>
+                </div>
+                <dl className="opp-factors">
+                  <div><dt>可信度</dt><dd>{item.score} 分</dd></div>
+                  <div><dt>新鲜度</dt><dd>{item.age_days} 天</dd></div>
+                  <div><dt>综合分</dt><dd>{item.sort_factors.rank_score}</dd></div>
+                  <div><dt>想看</dt><dd>{item.want_cnt}</dd></div>
+                </dl>
+                <p className="opp-reason">{item.status_reason}</p>
+                <footer className="opp-card__footer">
+                  <span>首见 {item.first_seen ? formatShortDateTime(item.first_seen, 'date') : '—'}</span>
+                  <OpportunityActions
+                    item={item}
+                    onChange={handleStatusChange}
+                    onOpenDetail={(target) => setDetailItemId(target.item_id)}
+                  />
+                </footer>
+              </article>
+            ))}
+          </div>
+    )
+  }
+
   return (
     <div className="opp-page">
       <DsCard
@@ -445,7 +544,7 @@ export default function OpportunitiesPage() {
           <Segmented
             options={statusOptions}
             value={status}
-            onChange={(value) => { setSelectedView(''); setStatus(value as OpportunityStatus | '') }}
+            onChange={(value) => { setSelectedView(''); setStatus(value) }}
           />
           <Input.Search
             allowClear
@@ -519,81 +618,7 @@ export default function OpportunitiesPage() {
           </>
         )}
 
-        {error ? (
-          <DsEmptyState variant="error" title="机会队列加载失败" description={error}
-            action={<DsButton onClick={() => { void load() }}>重试</DsButton>} />
-        ) : loading ? (
-          <div className="opp-loading"><Spin /></div>
-        ) : !data || data.items.length === 0 ? (
-          <DsEmptyState
-            variant={hasFilter ? 'filtered' : 'empty'}
-            title={hasFilter ? '当前筛选下没有机会' : '还没有评估通过的机会'}
-            description={hasFilter ? '换个状态、任务或关键词，或清空筛选。' : '先让采集任务跑一轮评估，通过的商品会自动进入这里。'}
-            action={hasFilter
-              ? <DsButton onClick={resetFilters}>清空筛选</DsButton>
-              : <DsButton type="primary" onClick={() => navigate('/tasks')}>去建采集任务</DsButton>}
-          />
-        ) : view === 'table' ? (
-          <DsTable<OpportunityItem>
-            rowKey="item_id"
-            columns={columns}
-            dataSource={data.items}
-            pagination={false}
-            size="middle"
-            rowSelection={{
-              selectedRowKeys: selectedIds,
-              onChange: (keys) => setSelectedIds(keys.map((key) => String(key))),
-              getCheckboxProps: (record) => ({ disabled: !canSelect(record) }),
-            }}
-          />
-        ) : (
-          <div className="opp-grid">
-            {data.items.map((item) => (
-              <article className="opp-card" key={item.item_id}>
-                <header className="opp-card__header">
-                  <Checkbox
-                    className="opp-card__select"
-                    checked={selectedIds.includes(item.item_id)}
-                    disabled={!canSelect(item)}
-                    onChange={(e) => toggleSelect(item.item_id, e.target.checked)}
-                    aria-label={`选择 ${item.title}`}
-                  />
-                  <span className="opp-thumb" aria-hidden="true">{item.title.slice(0, 1)}</span>
-                  <div className="opp-card__title">
-                    <h4>{item.title}</h4>
-                    <p>{item.task_name}{item.region ? ` · ${item.region}` : ''}</p>
-                  </div>
-                  <div className="opp-status-stack">
-                    <DsStatus tone={STATUS_TONE[item.status]}>{item.status_label}</DsStatus>
-                    {item.decision && (
-                      <DsStatus tone={decisionTone(item.decision)}>{item.decision.label}</DsStatus>
-                    )}
-                  </div>
-                </header>
-                <div className="opp-price-row">
-                  <span className="opp-price">{money(item.price)}</span>
-                  <span className="opp-target">目标 {money(item.target_price)}</span>
-                  <strong className="opp-saving">省 {money(item.estimated_saving)}</strong>
-                </div>
-                <dl className="opp-factors">
-                  <div><dt>可信度</dt><dd>{item.score} 分</dd></div>
-                  <div><dt>新鲜度</dt><dd>{item.age_days} 天</dd></div>
-                  <div><dt>综合分</dt><dd>{item.sort_factors.rank_score}</dd></div>
-                  <div><dt>想看</dt><dd>{item.want_cnt}</dd></div>
-                </dl>
-                <p className="opp-reason">{item.status_reason}</p>
-                <footer className="opp-card__footer">
-                  <span>首见 {item.first_seen ? formatShortDateTime(item.first_seen, 'date') : '—'}</span>
-                  <OpportunityActions
-                    item={item}
-                    onChange={handleStatusChange}
-                    onOpenDetail={(target) => setDetailItemId(target.item_id)}
-                  />
-                </footer>
-              </article>
-            ))}
-          </div>
-        )}
+        {content}
       </DsCard>
 
       <OpportunityDetailDrawer

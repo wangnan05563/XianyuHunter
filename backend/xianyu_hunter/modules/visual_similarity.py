@@ -116,7 +116,7 @@ class VisualSimilarityService:
         self._encoder_override = encoder
         self._infer_budget_s = infer_budget_s
         self._encoder: Encoder | None = encoder
-        self._unavailable_reason: str | None = None if encoder else None
+        self._unavailable_reason: str | None = None
         self._lock = threading.Lock()
         self._loaded = encoder is not None
 

@@ -46,8 +46,8 @@ export function GlobalPauseProvider({
   children,
   pollMs = 15_000,
 }: {
-  children: ReactNode
-  pollMs?: number
+  readonly children: ReactNode
+  readonly pollMs?: number
 }) {
   const [status, setStatus] = useState<RiskStatus | null>(null)
   const [loading, setLoading] = useState(true)
@@ -102,7 +102,7 @@ export function useGlobalPause(): GlobalPauseContextValue {
 
 /** 供纯函数/测试复用：把三通道状态压成一句用户文案。 */
 export function describePausedScopes(status: RiskStatus | null): string {
-  if (!status || !status.paused_scopes?.length) return '全局运行正常'
+  if (!status?.paused_scopes?.length) return '全局运行正常'
   const labels = status.scopes
     .filter((item) => item.paused)
     .map((item) => item.label)

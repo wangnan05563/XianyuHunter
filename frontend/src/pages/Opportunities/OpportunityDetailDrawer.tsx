@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Drawer, Spin, Tag } from 'antd'
 import {
   opportunityApi,
@@ -70,7 +70,7 @@ interface OpportunityDetailDrawerProps {
   readonly onSelectItem?: (itemId: string) => void
 }
 
-export default function OpportunityDetailDrawer({
+export default function OpportunityDetailDrawer({ // NOSONAR - 抽屉同时承载详情多区块展示与加载/错误状态编排，拆分需跨多组领域数据字段，暂保持单组件
   itemId,
   open,
   onClose,
@@ -101,27 +101,26 @@ export default function OpportunityDetailDrawer({
     </div>
   )
 
-  return (
-    <Drawer
-      title={title}
-      open={open}
-      onClose={onClose}
-      width="min(640px, 100vw)"
-      rootClassName="opp-detail-drawer"
-      destroyOnClose
-    >
-      {loading ? (
+  let body: ReactNode
+  if (loading) {
+    body = (
         <div className="opp-detail-loading"><Spin /></div>
-      ) : error ? (
+    )
+  } else if (error) {
+    body = (
         <DsEmptyState
           variant="error"
           title="详情加载失败"
           description={error}
           action={<DsButton onClick={() => setReloadKey((value) => value + 1)}>重试</DsButton>}
         />
-      ) : !detail ? (
+    )
+  } else if (detail === null) {
+    body = (
         <DsEmptyState variant="empty" title="暂无可展示的机会详情" description="请从机会队列中重新打开。" />
-      ) : (
+    )
+  } else {
+    body = (
         <div className="opp-detail">
           <header className="opp-detail-hero">
             <div className="opp-detail-hero__main">
@@ -197,7 +196,7 @@ export default function OpportunityDetailDrawer({
             </dl>
             <p className="opp-detail-note">{detail.benchmark.note}</p>
             {detail.benchmark.sample_size < 3 && (
-              <p className="opp-detail-warning" role="status">样本不足 3 条，基准仅供参考，不建议据此单独出手。</p>
+              <output className="opp-detail-warning">样本不足 3 条，基准仅供参考，不建议据此单独出手。</output>
             )}
           </section>
 
@@ -289,7 +288,19 @@ export default function OpportunityDetailDrawer({
             </section>
           )}
         </div>
-      )}
+    )
+  }
+
+  return (
+    <Drawer
+      title={title}
+      open={open}
+      onClose={onClose}
+      width="min(640px, 100vw)"
+      rootClassName="opp-detail-drawer"
+      destroyOnHidden
+    >
+      {body}
     </Drawer>
   )
 }

@@ -23,7 +23,7 @@ export function t(key: string, vars?: Record<string, string | number>, locale: L
   const value = lookup(messages[locale], key)
   if (typeof value !== 'string') return key
   if (!vars) return value
-  return value.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`))
+  return value.replaceAll(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`))
 }
 
-export { zhCN }
+export { zhCN } from './zh-CN'

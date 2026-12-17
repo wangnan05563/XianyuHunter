@@ -83,6 +83,54 @@ function actionButtonClass(action: InboxAction): string {
   return classes.join(' ')
 }
 
+function markItemRead(item: InboxItem, id: string): InboxItem {
+  return item.id === id ? { ...item, unread: false, read_at: new Date().toISOString() } : item
+}
+
+type InboxGroup = InboxListResponse['groups'][number]
+
+function markGroupItemRead(group: InboxGroup, id: string): InboxGroup {
+  const groupItems = group.items.map((item) => markItemRead(item, id))
+  return { ...group, items: groupItems, unread: groupItems.filter((item) => item.unread).length }
+}
+
+function ItemActionButtons({ item, acting, onAct, onReplay }: {
+  readonly item: InboxItem
+  readonly acting: string | null
+  readonly onAct: (item: InboxItem, action: InboxAction) => void
+  readonly onReplay: (taskId: string) => void
+}) {
+  const actions = item.actions ?? []
+  const replayTaskId = item.ref_type === 'task' ? item.ref_id : undefined
+  if (actions.length === 0 && !replayTaskId) return null
+  return (
+    <div className="inbox-row-actions" aria-label={`${item.title} 可执行动作`}>
+      {actions.map((action) => (
+        <button
+          key={action.action}
+          type="button"
+          className={actionButtonClass(action)}
+          title={action.enabled ? undefined : (action.disabled_reason ?? undefined)}
+          disabled={!action.enabled || acting === `${item.id}:${action.action}`}
+          onClick={() => onAct(item, action)}
+        >
+          {acting === `${item.id}:${action.action}` ? '处理中…' : action.label}
+        </button>
+      ))}
+      {replayTaskId ? (
+        <button
+          type="button"
+          className="inbox-action-button"
+          title="查看该任务最近一轮执行回放"
+          onClick={() => onReplay(replayTaskId)}
+        >
+          <HistoryOutlined /> 回放
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 export default function InboxPage() {
   const { message, modal } = AntdApp.useApp()
   const navigate = useNavigate()
@@ -129,15 +177,8 @@ export default function InboxPage() {
   const markReadLocally = (id: string) => {
     setData((prev) => {
       if (!prev) return prev
-      const items = prev.items.map((item) => (
-        item.id === id ? { ...item, unread: false, read_at: new Date().toISOString() } : item
-      ))
-      const groups = prev.groups.map((group) => {
-        const groupItems = group.items.map((item) => (
-          item.id === id ? { ...item, unread: false, read_at: new Date().toISOString() } : item
-        ))
-        return { ...group, items: groupItems, unread: groupItems.filter((item) => item.unread).length }
-      })
+      const items = prev.items.map((item) => markItemRead(item, id))
+      const groups = prev.groups.map((group) => markGroupItemRead(group, id))
       return {
         ...prev,
         items,
@@ -291,6 +332,10 @@ export default function InboxPage() {
     openConfirm(item, action, { requestId })
   }
 
+  const handleRowAction = (target: InboxItem, action: InboxAction) => {
+    void requestAct(target, action)
+  }
+
   const typeOptions = useMemo(() => (
     TYPE_OPTIONS.map((option) => ({
       ...option,
@@ -302,6 +347,76 @@ export default function InboxPage() {
 
   const selectedTypeLabel = typeOptions.find((option) => option.value === typeFilter)?.label ?? '全部'
   const isEmpty = !loading && (data?.groups.length ?? 0) === 0
+
+  let panelBody: ReactNode
+  if (error) {
+    panelBody = (
+            <div className="inbox-error">
+              <span>{error}</span>
+              <button type="button" className="inbox-text-button" onClick={() => void load()}>重试</button>
+            </div>
+    )
+  } else if (isEmpty) {
+    panelBody = (
+            <Empty
+              className="inbox-empty"
+              description={typeFilter === 'all' && !readFilter
+                ? '暂无需要处理的通知'
+                : `当前筛选「${selectedTypeLabel}」下没有通知`}
+            />
+    )
+  } else {
+    panelBody = (
+            <div className="inbox-groups">
+              {(data?.groups ?? []).map((group) => (
+                <section className="inbox-group" key={group.priority} aria-labelledby={`inbox-group-${group.priority}`}>
+                  <div className="inbox-group-head">
+                    <span id={`inbox-group-${group.priority}`} className={`inbox-group-label is-${group.priority}`}>
+                      {group.priority_label}
+                    </span>
+                    <span className="inbox-group-count">{group.unread} 未读 / {group.total}</span>
+                  </div>
+                  <ul className="inbox-list">
+                    {group.items.map((item) => (
+                      <li key={item.id}>
+                        <div className={`inbox-row-shell${item.unread ? ' is-unread' : ''}`}>
+                          <button
+                            type="button"
+                            className="inbox-row"
+                            onClick={() => void openItem(item)}
+                            aria-label={`${item.unread ? '未读：' : ''}${item.title}`}
+                          >
+                            <span className={`inbox-row-icon is-${TYPE_TONE[item.type]}`}>
+                              {TYPE_ICON[item.type]}
+                            </span>
+                            <span className="inbox-row-main">
+                              <span className="inbox-row-kicker">
+                                {item.unread ? <span className="inbox-unread-dot" aria-hidden="true" /> : null}
+                                {item.priority_label} · {item.type_label}
+                                <span className="inbox-source">{item.source_label}</span>
+                              </span>
+                              <strong className="inbox-row-title">{item.title}</strong>
+                              <span className="inbox-row-body">{item.body}</span>
+                              <span className="inbox-row-meta">
+                                <span>{formatDateTime(item.created_at)}</span>
+                                {item.age_minutes == null ? null : <span>· {minutesLabel(item.age_minutes)}前</span>}
+                              </span>
+                            </span>
+                            <span className="inbox-row-trailing">
+                              {item.read_at ? <Tag bordered={false}>已读</Tag> : <Tag color="red" bordered={false}>未读</Tag>}
+                              {item.deep_link ? <span className="inbox-deep-link">查看 →</span> : null}
+                            </span>
+                          </button>
+                          <ItemActionButtons item={item} acting={acting} onAct={handleRowAction} onReplay={setReplayTask} />
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+    )
+  }
 
   return (
     <div className="page-container inbox-page" data-testid="inbox-page">
@@ -345,7 +460,7 @@ export default function InboxPage() {
         </div>
       </div>
 
-      <Card className="inbox-panel" bodyStyle={{ padding: 0 }}>
+      <Card className="inbox-panel" styles={{ body: { padding: 0 } }}>
         <div className="inbox-panel-head">
           <div className="inbox-tabs" role="tablist" aria-label="通知类型筛选">
             {typeOptions.map((option) => (
@@ -390,93 +505,7 @@ export default function InboxPage() {
         </div>
 
         <Spin spinning={loading}>
-          {error ? (
-            <div className="inbox-error">
-              <span>{error}</span>
-              <button type="button" className="inbox-text-button" onClick={() => void load()}>重试</button>
-            </div>
-          ) : isEmpty ? (
-            <Empty
-              className="inbox-empty"
-              description={typeFilter === 'all' && !readFilter
-                ? '暂无需要处理的通知'
-                : `当前筛选「${selectedTypeLabel}」下没有通知`}
-            />
-          ) : (
-            <div className="inbox-groups">
-              {(data?.groups ?? []).map((group) => (
-                <section className="inbox-group" key={group.priority} aria-labelledby={`inbox-group-${group.priority}`}>
-                  <div className="inbox-group-head">
-                    <span id={`inbox-group-${group.priority}`} className={`inbox-group-label is-${group.priority}`}>
-                      {group.priority_label}
-                    </span>
-                    <span className="inbox-group-count">{group.unread} 未读 / {group.total}</span>
-                  </div>
-                  <ul className="inbox-list">
-                    {group.items.map((item) => (
-                      <li key={item.id}>
-                        <div className={`inbox-row-shell${item.unread ? ' is-unread' : ''}`}>
-                          <button
-                            type="button"
-                            className="inbox-row"
-                            onClick={() => void openItem(item)}
-                            aria-label={`${item.unread ? '未读：' : ''}${item.title}`}
-                          >
-                            <span className={`inbox-row-icon is-${TYPE_TONE[item.type]}`}>
-                              {TYPE_ICON[item.type]}
-                            </span>
-                            <span className="inbox-row-main">
-                              <span className="inbox-row-kicker">
-                                {item.unread ? <span className="inbox-unread-dot" aria-hidden="true" /> : null}
-                                {item.priority_label} · {item.type_label}
-                                <span className="inbox-source">{item.source_label}</span>
-                              </span>
-                              <strong className="inbox-row-title">{item.title}</strong>
-                              <span className="inbox-row-body">{item.body}</span>
-                              <span className="inbox-row-meta">
-                                <span>{formatDateTime(item.created_at)}</span>
-                                {item.age_minutes != null ? <span>· {minutesLabel(item.age_minutes)}前</span> : null}
-                              </span>
-                            </span>
-                            <span className="inbox-row-trailing">
-                              {item.read_at ? <Tag bordered={false}>已读</Tag> : <Tag color="red" bordered={false}>未读</Tag>}
-                              {item.deep_link ? <span className="inbox-deep-link">查看 →</span> : null}
-                            </span>
-                          </button>
-                          {(item.actions?.length ?? 0) > 0 || (item.ref_type === 'task' && item.ref_id) ? (
-                            <div className="inbox-row-actions" aria-label={`${item.title} 可执行动作`}>
-                              {(item.actions ?? []).map((action) => (
-                                <button
-                                  key={action.action}
-                                  type="button"
-                                  className={actionButtonClass(action)}
-                                  title={action.enabled ? undefined : (action.disabled_reason ?? undefined)}
-                                  disabled={!action.enabled || acting === `${item.id}:${action.action}`}
-                                  onClick={() => void requestAct(item, action)}
-                                >
-                                  {acting === `${item.id}:${action.action}` ? '处理中…' : action.label}
-                                </button>
-                              ))}
-                              {item.ref_type === 'task' && item.ref_id ? (
-                                <button
-                                  type="button"
-                                  className="inbox-action-button"
-                                  title="查看该任务最近一轮执行回放"
-                                  onClick={() => setReplayTask(item.ref_id)}
-                                >
-                                  <HistoryOutlined /> 回放
-                                </button>
-                              ) : null}
-                            </div>
-                          ) : null}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          )}
+          {panelBody}
         </Spin>
       </Card>
 

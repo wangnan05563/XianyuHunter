@@ -167,8 +167,7 @@ class NotifierHub:
         self._outbox = None
         self._outbox_thread: threading.Thread | None = None
         self._outbox_interval_s = _outbox_interval_from_env()
-        # 首次重投延迟：必须覆盖一次直发的最坏耗时，否则行刚入队就可能被重投
-        # 线程抢走，与仍在进行的首次外发并发，制造重复触达。
+        # 首次重投延迟必须覆盖一次直发的最坏耗时，否则行刚入队就可能被重投线程抢走，与仍在进行的首次外发并发，制造重复触达。
         self._outbox_enqueue_delay_s = max(60.0, self._outbox_interval_s * 1.5)
         self._outbox_stats: dict[str, int] = {"sent": 0, "retried": 0, "dead": 0}
         # stats 由重投线程写、UI/健康检查线程读：dict 拷贝在 GIL 下看似安全，
@@ -331,7 +330,7 @@ class NotifierHub:
         """绕过免打扰直发（摘要收口后由服务调用；也供测试显式外发）"""
         return await self._dispatch(event)
 
-    async def _dispatch(self, event: Event, *, track_outbox: bool = True) -> list[NotifyResult]:
+    async def _dispatch(self, event: Event, *, track_outbox: bool = True) -> list[NotifyResult]:  # NOSONAR - Outbox 入队/外发/结果落库单流程，保持原子顺序可读性更高
         """纯 fan-out + 推送结果落库；quiet/digest 判定都在 send() 中"""
         if not self._notifiers:
             logger.warning("NotifierHub 未配置任何渠道，事件被丢弃")

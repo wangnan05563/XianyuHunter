@@ -19,8 +19,8 @@ function stageMark(stage: TaskExecutionStage): string {
 }
 
 interface TaskExecutionStepperProps {
-  state?: TaskExecutionState | null
-  compact?: boolean
+  readonly state?: TaskExecutionState | null
+  readonly compact?: boolean
 }
 
 export function TaskExecutionStepper({ state, compact = false }: TaskExecutionStepperProps) {
@@ -33,26 +33,25 @@ export function TaskExecutionStepper({ state, compact = false }: TaskExecutionSt
   )
   return (
     <div className={`xh-task-execution${compact ? ' xh-task-execution--compact' : ''}`}>
-      <div className="xh-task-execution-steps" role="list" aria-label="任务执行阶段">
+      <ol className="xh-task-execution-steps" aria-label="任务执行阶段" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
         {state.stages.map((stage) => {
-          const detail = `${stage.label}：${stageStatusLabels[stage.status]}，耗时 ${formatMilliDuration(stage.duration_ms)}${stage.failure_reason ? `，失败原因：${stage.failure_reason}` : ''}`
+          const failureSuffix = stage.failure_reason ? `，失败原因：${stage.failure_reason}` : ''
+          const detail = `${stage.label}：${stageStatusLabels[stage.status]}，耗时 ${formatMilliDuration(stage.duration_ms)}${failureSuffix}`
           return (
             <Tooltip key={stage.key} title={detail}>
-              <div
+              <li
                 className={`xh-task-execution-step xh-task-execution-step--${stage.status}${state.current_stage === stage.key ? ' xh-task-execution-step--current' : ''}`}
-                role="listitem"
-                tabIndex={0}
                 aria-label={detail}
                 data-status={stage.status}
               >
                 <span className="xh-task-execution-mark" aria-hidden="true">{stageMark(stage)}</span>
                 <span className="xh-task-execution-label">{stage.label}</span>
                 <span className="xh-task-execution-duration">{formatMilliDuration(stage.duration_ms)}</span>
-              </div>
+              </li>
             </Tooltip>
           )
         })}
-      </div>
+      </ol>
       {failedStage && (
         <div className="xh-task-execution-failure" role="alert">
           {failedStage.label}失败：{failedStage.failure_reason || '未知原因'}

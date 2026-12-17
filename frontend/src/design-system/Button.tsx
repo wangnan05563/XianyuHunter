@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { Button, type ButtonProps } from 'antd'
 
-export interface DsButtonProps extends ButtonProps {
-  children?: ReactNode
+export type DsButtonProps = Readonly<ButtonProps> & {
+  readonly children?: ReactNode
 }
 
 /**

@@ -39,10 +39,10 @@ function bundleErrorMessage(err: unknown): string {
 }
 
 interface ReplayDrawerProps {
-  open: boolean
-  taskId: string | null
-  traceId?: string | null
-  onClose: () => void
+  readonly open: boolean
+  readonly taskId: string | null
+  readonly traceId?: string | null
+  readonly onClose: () => void
 }
 
 export default function ReplayDrawer({ open, taskId, traceId, onClose }: ReplayDrawerProps) {
@@ -59,12 +59,14 @@ export default function ReplayDrawer({ open, taskId, traceId, onClose }: ReplayD
     if (!taskId) return
     setLoading(true)
     try {
-      const view =
-        traceId && !forceBuild
-          ? await replayApi.get(traceId)
-          : forceBuild
-            ? await replayApi.build(taskId, traceId ?? undefined)
-            : await replayApi.latest(taskId)
+      let view
+      if (traceId && !forceBuild) {
+        view = await replayApi.get(traceId)
+      } else if (forceBuild) {
+        view = await replayApi.build(taskId, traceId ?? undefined)
+      } else {
+        view = await replayApi.latest(taskId)
+      }
       setData(view.replay)
       setIntact(view.intact)
     } catch (err) {

@@ -35,7 +35,7 @@ _LOCAL_HOSTS = frozenset({"127.0.0.1", "::1", "localhost", "testclient"})
 _SENSITIVE_PATTERNS = (
     re.compile(r"(?i)(authorization\s*[:=]\s*)(bearer\s+)?[^\s,;]+"),
     # Cookie 头通常包含多个 pair（空格分隔/分号结尾），必须整段掩掉，避免只掩第一个键。
-    re.compile(r"(?i)(cookie\s*[:=]\s*)(.+?)(?=\s+https?://|[\r\n]|$)"),
+    re.compile(r"(?i)(cookie\s*[:=]\s*)((?:(?!\s+https?://)[^\r\n])*)"),
     re.compile(r"(?i)((?:token|password|passwd|secret|api[_-]?key)\s*[:=]\s*)[^\s,;]+"),
     re.compile(r"(?i)([?&](?:token|password|secret|api[_-]?key)=)[^&\s]+"),
 )

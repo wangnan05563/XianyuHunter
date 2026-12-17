@@ -42,3 +42,6 @@
 *.onnx   binary
 *.whl    binary
 *.exe    binary
+
+# 要求锁文件固定 LF，测试会校验字节级行尾
+requirements-lock.txt text eol=lf

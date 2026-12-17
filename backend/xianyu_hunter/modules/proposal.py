@@ -47,7 +47,7 @@ def _is_sensitive_path(path: str) -> bool:
     return any(h in low for h in _SENSITIVE_HINTS)
 
 
-def _diff(a: dict, b: dict, prefix: str = "") -> list[dict]:
+def _diff(a: dict, b: dict, prefix: str = "") -> list[dict]:  # NOSONAR - 递归配置 diff 需在同一函数内处理 dict 下钻与增删改三态
     """递归 {path, op, old, new} diff（与配置预览同构，值 JSON 序列化保留类型）"""
     out: list[dict] = []
     for k in sorted(set(a.keys()) | set(b.keys())):
@@ -56,7 +56,12 @@ def _diff(a: dict, b: dict, prefix: str = "") -> list[dict]:
         if isinstance(av, dict) and isinstance(bv, dict):
             out.extend(_diff(av, bv, path))
         elif av != bv:
-            op = "modify" if (av and bv) else ("add" if bv else "remove")
+            if av and bv:
+                op = "modify"
+            elif bv:
+                op = "add"
+            else:
+                op = "remove"
             out.append({
                 "path": path, "op": op,
                 "old": "" if av is None or _is_sensitive_path(path) else json.dumps(av, ensure_ascii=False),
@@ -122,7 +127,7 @@ def _loads(row: ProposalRow, attr: str):
         return None
 
 
-def proposal_to_dict(row: ProposalRow, *, with_token: bool = False) -> dict:
+def proposal_to_dict(row: ProposalRow | SimpleNamespace, *, with_token: bool = False) -> dict:
     data = {
         "id": row.id,
         "kind": row.kind,

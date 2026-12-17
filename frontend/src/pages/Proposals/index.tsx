@@ -244,6 +244,10 @@ export default function ProposalsPage() {
   const effectiveExpired = detail?.status === PROPOSAL_STATUS.EXPIRED
     || (detail?.status === PROPOSAL_STATUS.PENDING && secondsLeft !== null && secondsLeft <= 0)
   const canAct = detail?.status === PROPOSAL_STATUS.PENDING && !effectiveExpired
+  let expiryText: string
+  if (secondsLeft === null) expiryText = pc('expiresUnknown')
+  else if (secondsLeft > 0) expiryText = pc('expiresIn', { seconds: secondsLeft })
+  else expiryText = pc('expiredHint')
 
   const openDetail = async (id: string) => {
     setDetailOpen(true)
@@ -515,11 +519,7 @@ export default function ProposalsPage() {
                       data-testid="proposal-confirm-token"
                     />
                     <Typography.Text type={secondsLeft !== null && secondsLeft <= 60 ? 'warning' : 'secondary'}>
-                      {secondsLeft === null
-                        ? pc('expiresUnknown')
-                        : secondsLeft > 0
-                          ? pc('expiresIn', { seconds: secondsLeft })
-                          : pc('expiredHint')}
+                      {expiryText}
                     </Typography.Text>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                       {pc('tokenHint')}

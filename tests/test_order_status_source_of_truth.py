@@ -216,6 +216,8 @@ def _scan_order_status_literals(root: _Path = _BACKEND_ROOT) -> list[str]:
 
     literals = set(ORDER_STATUS_VALUES)
     status_sql_re = re.compile(r"""status\s*(?:=|==|<>)\s*['"]([a-zA-Z_]+)['"]""")
+    # 只认真正操作 orders 表的 SQL；避免把 ORDER BY 等词误判为订单表
+    orders_table_re = re.compile(r"\b(?:from|join|update|into)\s+(?:main\.)?orders\b", re.I)
     violations: list[str] = []
 
     def add(path: _Path, lineno: int, rule: str, snippet: str) -> None:
@@ -255,7 +257,7 @@ def _scan_order_status_literals(root: _Path = _BACKEND_ROOT) -> list[str]:
             # R-SQL：字符串常量里的裸 SQL 点到 orders 表又写了状态字面值（全仓）
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 for m in status_sql_re.finditer(node.value):
-                    if m.group(1).lower() in literals and "order" in node.value.lower():
+                    if m.group(1).lower() in literals and orders_table_re.search(node.value):
                         add(py, getattr(node, "lineno", 0), "SQL", m.group(0))
 
             if not in_order_domain:
