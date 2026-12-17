@@ -437,8 +437,10 @@ def test_delete_proxy(client: TestClient) -> None:
     assert resp.status_code == 404
 
 
-def test_acquire_proxy_round_robin(client: TestClient) -> None:
+def test_acquire_proxy_round_robin(client: TestClient, monkeypatch) -> None:
     """轮换获取代理"""
+    # 固定随机分支走得分榜首（最久未用 / 未使用），避免加权随机在概率分支上抽中已用代理
+    monkeypatch.setattr("xianyu_hunter.modules.proxy_pool.random.random", lambda: 0.0)
     ids = []
     for i in range(3):
         resp = client.post(

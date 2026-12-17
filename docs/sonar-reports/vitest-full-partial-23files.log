@@ -1,0 +1,744 @@
+
+[1m[46m RUN [49m[22m [36mv3.2.4 [39m[90mD:/Code/XianyuHunter/frontend[39m
+
+ DEPRECATED  'basic' reporter is deprecated and will be removed in Vitest v3.
+Remove 'basic' from 'reporters' option. To match 'basic' reporter 100%, use configuration:
+{
+  "test": {
+    "reporters": [
+      [
+        "default",
+        {
+          "summary": false
+        }
+      ]
+    ]
+  }
+}
+stderr | src/components/layout/__tests__/UserMenu.unifiedHealth.test.tsx > UserMenu 统一健康结论面板（T01778 / PRD FR-C1-5） > healthy 时展示统一结论「登录态正常」与健康标签
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Chatbot/__tests__/chatbotConfigFailureStates.test.tsx > 客服配置页失败态（T02700） > 全部成功时没有任何错误态
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Chatbot/__tests__/chatbotConfigFailureStates.test.tsx > 客服配置页失败态（T02700） > 只有 FAQ 请求失败：错误态与「暂无 FAQ」互斥
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+Warning: `NaN` is an invalid value for the `height` css style property.
+    at textarea
+    at DomWrapper (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\SingleObserver\DomWrapper.js:21:34)
+    at SingleObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\SingleObserver\index.js:18:24)
+    at ResizeObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\index.js:24:24)
+    at D:\Code\XianyuHunter\frontend\node_modules\rc-textarea\lib\ResizableTextArea.js:30:22
+    at span
+    at D:\Code\XianyuHunter\frontend\node_modules\rc-input\lib\BaseInput.js:20:23
+    at D:\Code\XianyuHunter\frontend\node_modules\rc-textarea\lib\TextArea.js:27:27
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\input\TextArea.js:38:18
+    at div
+    at div
+    at Item (D:\Code\XianyuHunter\frontend\node_modules\antd\lib\space\Item.js:12:3)
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\space\index.js:44:39
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\rc-tabs\lib\TabPanelList\TabPane.js:14:25
+    at DomWrapper (D:\Code\XianyuHunter\frontend\node_modules\rc-motion\lib\DomWrapper.js:20:34)
+    at D:\Code\XianyuHunter\frontend\node_modules\rc-motion\lib\CSSMotion.js:42:32
+    at div
+    at div
+    at TabPanelList (D:\Code\XianyuHunter\frontend\node_modules\rc-tabs\lib\TabPanelList\index.js:22:18)
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\rc-tabs\lib\Tabs.js:40:18
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\tabs\index.js:35:7
+    at div
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\card\Card.js:53:18
+    at div
+    at ChatbotConfigPage (D:\Code\XianyuHunter\frontend\src\pages\Chatbot\Config.tsx:47:49)
+    at div
+    at App (D:\Code\XianyuHunter\frontend\node_modules\antd\lib\app\App.js:21:16)
+    at Router (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1203:17)
+    at MemoryRouter (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1097:7)
+
+stderr | src/pages/Chatbot/__tests__/chatbotConfigFailureStates.test.tsx > 客服配置页失败态（T02700） > 知识库状态失败 + 版本列表失败：各自区块分别声明，不共用一个空态
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx > ?status= 驱动状态筛选 > 带 ?status=failed&ref=o1 落地：请求带 status=failed，下拉显示「已失败」
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Chatbot/__tests__/chatbotConfigFailureStates.test.tsx > 客服配置页失败态（T02700） > 审计日志失败时重建记录同源失败，两处都不能写「暂无××」
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersTakeoverFailure.test.tsx > 接管失败透传原因（T02676） > 后端带 detail 时原样展示，不再只有「接管失败」
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx > ?status= 驱动状态筛选 > 带 ?status=failed&ref=o1 落地：请求带 status=failed，下拉显示「已失败」
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Chatbot/__tests__/chatbotConfigFailureStates.test.tsx > 客服配置页失败态（T02700） > 审计日志失败时重建记录同源失败，两处都不能写「暂无××」
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/components/layout/__tests__/UserMenu.unifiedHealth.test.tsx > UserMenu 统一健康结论面板（T01778 / PRD FR-C1-5） > 诊断详情抽屉逐源展示档案评估明细
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/components/layout/__tests__/UserMenu.unifiedHealth.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 9119[2mms[22m[39m
+   [33m[2m✓[22m[39m UserMenu 统一健康结论面板（T01778 / PRD FR-C1-5）[2m > [22mhealthy 时展示统一结论「登录态正常」与健康标签 [33m 3317[2mms[22m[39m
+   [33m[2m✓[22m[39m UserMenu 统一健康结论面板（T01778 / PRD FR-C1-5）[2m > [22mself_healed=true 时展示「已自动修复」徽标 [33m 1957[2mms[22m[39m
+   [33m[2m✓[22m[39m UserMenu 统一健康结论面板（T01778 / PRD FR-C1-5）[2m > [22minvalid 时展示失效结论、原因列表与修复引导按钮 [33m 1915[2mms[22m[39m
+   [33m[2m✓[22m[39m UserMenu 统一健康结论面板（T01778 / PRD FR-C1-5）[2m > [22m诊断详情抽屉逐源展示档案评估明细 [33m 1926[2mms[22m[39m
+stderr | src/pages/Orders/__tests__/ordersTakeoverFailure.test.tsx > 接管失败透传原因（T02676） > 后端带 detail 时原样展示，不再只有「接管失败」
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx > ?status= 驱动状态筛选 > 超时告警的 pending_pay 同样被读取（后端超时口径）
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/pages/Chatbot/__tests__/chatbotConfigFailureStates.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 8827[2mms[22m[39m
+   [33m[2m✓[22m[39m 客服配置页失败态（T02700）[2m > [22m全部成功时没有任何错误态 [33m 1856[2mms[22m[39m
+   [33m[2m✓[22m[39m 客服配置页失败态（T02700）[2m > [22m只有 FAQ 请求失败：错误态与「暂无 FAQ」互斥 [33m 1590[2mms[22m[39m
+   [33m[2m✓[22m[39m 客服配置页失败态（T02700）[2m > [22m知识库状态失败 + 版本列表失败：各自区块分别声明，不共用一个空态 [33m 1310[2mms[22m[39m
+   [33m[2m✓[22m[39m 客服配置页失败态（T02700）[2m > [22m审计日志失败时重建记录同源失败，两处都不能写「暂无××」 [33m 1964[2mms[22m[39m
+   [33m[2m✓[22m[39m 客服配置页失败态（T02700）[2m > [22m失败后重试成功，错误条消失 [33m 1891[2mms[22m[39m
+stderr | src/pages/Chatbot/__tests__/chatbotConfigFailureStates.test.tsx > 客服配置页失败态（T02700） > 失败后重试成功，错误条消失
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersTakeoverFailure.test.tsx > 接管失败透传原因（T02676） > 后端带 detail 时原样展示，不再只有「接管失败」
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx > ?status= 驱动状态筛选 > 脏 status 值降级为不筛选，不进入请求参数
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersTakeoverFailure.test.tsx > 接管失败透传原因（T02676） > 无 detail 或非字符串 detail 时给通用兜底文案，不弹 [object Object]
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx > ?status= 驱动状态筛选 > 无 ?status= 时保持原行为：不带筛选
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersTakeoverFailure.test.tsx > 接管失败透传原因（T02676） > 无 detail 或非字符串 detail 时给通用兜底文案，不弹 [object Object]
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx > 手动改状态筛选会回写 URL（T02831） > 选「已成功」后 URL 跟上 status=succeeded，且 ref 参数保留
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx > 手动改状态筛选会回写 URL（T02831） > 点 allowClear 清空筛选时删除 status 键，不留下 status=undefined
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/pages/Orders/__tests__/ordersTakeoverFailure.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 8192[2mms[22m[39m
+   [33m[2m✓[22m[39m 接管失败透传原因（T02676）[2m > [22m后端带 detail 时原样展示，不再只有「接管失败」 [33m 4547[2mms[22m[39m
+   [33m[2m✓[22m[39m 接管失败透传原因（T02676）[2m > [22m无 detail 或非字符串 detail 时给通用兜底文案，不弹 [object Object] [33m 1846[2mms[22m[39m
+   [33m[2m✓[22m[39m 接管失败透传原因（T02676）[2m > [22m网络层错误（无 response）同样落到兜底文案 [33m 1792[2mms[22m[39m
+stderr | src/pages/Orders/__tests__/ordersTakeoverFailure.test.tsx > 接管失败透传原因（T02676） > 网络层错误（无 response）同样落到兜底文案
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx > ?ref= 跨页定位（T02641） > 目标订单在第 3 页：按同一筛选与排序扫描后跳页、高亮并滚动
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersTakeoverFailure.test.tsx > 接管失败透传原因（T02676） > 网络层错误（无 response）同样落到兜底文案
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersTakeoverTimeout.test.tsx > 倒计时归零语义（T02675） > 已超时：显示说明条（仍可确认但风险自负），按钮保持可点
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx > ?ref= 跨页定位（T02641） > 目标订单在扫描的第 2 个 200 条分块：页码要叠加分块偏移
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersTakeoverTimeout.test.tsx > 倒计时归零语义（T02675） > 已超时：显示说明条（仍可确认但风险自负），按钮保持可点
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersTakeoverTimeout.test.tsx > 倒计时归零语义（T02675） > 已超时：显示说明条（仍可确认但风险自负），按钮保持可点
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Logs/__tests__/errorLogsUiFixes.test.tsx > 错误日志页 UI 修复 > 显示后端总条数与分页，翻页请求 offset=20
+Warning: findDOMNode is deprecated and will be removed in the next major release. Instead, add a ref directly to the element you want to reference. Learn more about using refs safely here: https://reactjs.org/link/strict-mode-find-node
+    at SingleObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\SingleObserver\index.js:18:24)
+    at ResizeObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\index.js:24:24)
+    at D:\Code\XianyuHunter\frontend\node_modules\@rc-component\trigger\lib\index.js:41:34
+    at Tooltip (D:\Code\XianyuHunter\frontend\node_modules\rc-tooltip\lib\Tooltip.js:23:32)
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\tooltip\index.js:37:18
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\popover\index.js:36:18
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\popconfirm\index.js:30:18
+    at div
+    at Item (D:\Code\XianyuHunter\frontend\node_modules\antd\lib\space\Item.js:12:3)
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\space\index.js:44:39
+    at div
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\card\Card.js:53:18
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\grid\col.js:40:13
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\grid\row.js:57:18
+    at div
+    at ErrorLogs (D:\Code\XianyuHunter\frontend\src\pages\Logs\ErrorLogs.tsx:59:58)
+    at Router (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1203:17)
+    at MemoryRouter (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1097:7)
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx > ?ref= 跨页定位（T02641） > 订单被状态筛选挡住：不扫页，直接说明原因；清除筛选后继续定位
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx > ?ref= 跨页定位（T02641） > 订单不存在或越权：单查失败即提示，不再扫页
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersTakeoverTimeout.test.tsx > 倒计时归零语义（T02675） > 未超时：不出现超时说明条
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersTakeoverTimeout.test.tsx > 倒计时归零语义（T02675） > 未超时：不出现超时说明条
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx > ?ref= 跨页定位（T02641） > 订单存在但不在扫描范围内：提示未能自动定位，并保留清除定位
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx > ?ref= 跨页定位（T02641） > 脏 ref 被白名单拒绝：不发起单查，按普通列表渲染
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/pages/Orders/__tests__/ordersAlertDeepLink.test.tsx [2m([22m[2m12 tests[22m[2m)[22m[33m 15088[2mms[22m[39m
+   [33m[2m✓[22m[39m ?status= 驱动状态筛选[2m > [22m带 ?status=failed&ref=o1 落地：请求带 status=failed，下拉显示「已失败」 [33m 2874[2mms[22m[39m
+   [33m[2m✓[22m[39m ?status= 驱动状态筛选[2m > [22m超时告警的 pending_pay 同样被读取（后端超时口径） [33m 645[2mms[22m[39m
+   [33m[2m✓[22m[39m ?status= 驱动状态筛选[2m > [22m脏 status 值降级为不筛选，不进入请求参数 [33m 487[2mms[22m[39m
+   [33m[2m✓[22m[39m ?status= 驱动状态筛选[2m > [22m无 ?status= 时保持原行为：不带筛选 [33m 473[2mms[22m[39m
+   [33m[2m✓[22m[39m 手动改状态筛选会回写 URL（T02831）[2m > [22m选「已成功」后 URL 跟上 status=succeeded，且 ref 参数保留 [33m 1096[2mms[22m[39m
+   [33m[2m✓[22m[39m 手动改状态筛选会回写 URL（T02831）[2m > [22m点 allowClear 清空筛选时删除 status 键，不留下 status=undefined [33m 876[2mms[22m[39m
+   [33m[2m✓[22m[39m ?ref= 跨页定位（T02641）[2m > [22m目标订单在第 3 页：按同一筛选与排序扫描后跳页、高亮并滚动 [33m 2040[2mms[22m[39m
+   [33m[2m✓[22m[39m ?ref= 跨页定位（T02641）[2m > [22m目标订单在扫描的第 2 个 200 条分块：页码要叠加分块偏移 [33m 1959[2mms[22m[39m
+   [33m[2m✓[22m[39m ?ref= 跨页定位（T02641）[2m > [22m订单被状态筛选挡住：不扫页，直接说明原因；清除筛选后继续定位 [33m 1896[2mms[22m[39m
+   [33m[2m✓[22m[39m ?ref= 跨页定位（T02641）[2m > [22m订单不存在或越权：单查失败即提示，不再扫页 [33m 755[2mms[22m[39m
+   [33m[2m✓[22m[39m ?ref= 跨页定位（T02641）[2m > [22m订单存在但不在扫描范围内：提示未能自动定位，并保留清除定位 [33m 1448[2mms[22m[39m
+   [33m[2m✓[22m[39m ?ref= 跨页定位（T02641）[2m > [22m脏 ref 被白名单拒绝：不发起单查，按普通列表渲染 [33m 533[2mms[22m[39m
+stderr | src/pages/Orders/__tests__/ordersTakeoverTimeout.test.tsx > 倒计时归零语义（T02675） > 超时后确认按钮仍能发请求（不因超时被禁用）
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersTakeoverTimeout.test.tsx > 倒计时归零语义（T02675） > 超时后确认按钮仍能发请求（不因超时被禁用）
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/pages/Orders/__tests__/ordersTakeoverTimeout.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 10210[2mms[22m[39m
+   [33m[2m✓[22m[39m 倒计时归零语义（T02675）[2m > [22m已超时：显示说明条（仍可确认但风险自负），按钮保持可点 [33m 5270[2mms[22m[39m
+   [33m[2m✓[22m[39m 倒计时归零语义（T02675）[2m > [22m未超时：不出现超时说明条 [33m 2185[2mms[22m[39m
+   [33m[2m✓[22m[39m 倒计时归零语义（T02675）[2m > [22m超时后确认按钮仍能发请求（不因超时被禁用） [33m 2749[2mms[22m[39m
+ [32m✓[39m src/pages/Logs/__tests__/errorLogsUiFixes.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 11227[2mms[22m[39m
+   [33m[2m✓[22m[39m 错误日志页 UI 修复[2m > [22m显示后端总条数与分页，翻页请求 offset=20 [33m 4832[2mms[22m[39m
+   [33m[2m✓[22m[39m 错误日志页 UI 修复[2m > [22m筛选无结果时显示「未找到匹配」并可清除筛选，不冒充暂无数据 [33m 1282[2mms[22m[39m
+   [33m[2m✓[22m[39m 错误日志页 UI 修复[2m > [22m列表加载失败显示页内失败区块并可重试，不用空数据冒充 [33m 1889[2mms[22m[39m
+   [33m[2m✓[22m[39m 错误日志页 UI 修复[2m > [22m批量清理失败时给出兜底提示 [33m 3220[2mms[22m[39m
+ [32m✓[39m src/mobile/__tests__/mobileNotificationsPaging.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 10190[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端通知分页（T02973 / 加载更多）[2m > [22m首屏按 20 条/页取数，并把后端 total 说清楚 [33m 2692[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端通知分页（T02973 / 加载更多）[2m > [22m点「加载更多」按已加载条数续取，追加而非替换 [33m 1436[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端通知分页（T02973 / 加载更多）[2m > [22m取完后不再发请求，按钮换成「没有更多了」 [33m 2215[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端通知分页（T02973 / 加载更多）[2m > [22m切换状态筛选回到第 1 页，且不带着已加载的旧窗口 [33m 1689[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端通知分页（T02973 / 加载更多）[2m > [22m单条操作后重取保持已加载窗口（limit 跟着已加载条数走） [33m 2151[2mms[22m[39m
+stderr | src/components/layout/__tests__/UserMenu.healthFailure.test.tsx > 健康面板失败态（T02700） > 两路都失败时给错误态与重试，不留「无法获取 Cookie 状态」的空态
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Orders/__tests__/ordersDryRunFilter.test.tsx > 演练单筛选（T02673） > 选「演练单」：请求带 type=dry_run 且不带 status，URL 写 ?type=dry_run
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Orders/__tests__/ordersDryRunFilter.test.tsx > 演练单筛选（T02673） > 选「演练单」：请求带 type=dry_run 且不带 status，URL 写 ?type=dry_run
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersDryRunFilter.test.tsx > 演练单筛选（T02673） > 带 ?type=dry_run 落地：下拉显示「演练单」，请求带 type 参数
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersDryRunFilter.test.tsx > 演练单筛选（T02673） > 从演练单切回普通状态：type 参数被清掉，status 正常回写
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/components/layout/__tests__/UserMenu.healthFailure.test.tsx > 健康面板失败态（T02700） > 诊断抽屉：取到结论但确实没有档案时，才给「无档案数据」空态
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersDryRunFilter.test.tsx > 演练单筛选（T02673） > 演练单视图下 allowClear 清空：两个参数都不再出现
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/components/layout/__tests__/UserMenu.healthFailure.test.tsx > 健康面板失败态（T02700） > 诊断抽屉开着时刷新失败：旧档案卡片要换成错误态，不能继续冒充本次诊断
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/pages/Orders/__tests__/ordersDryRunFilter.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 5501[2mms[22m[39m
+   [33m[2m✓[22m[39m 演练单筛选（T02673）[2m > [22m选「演练单」：请求带 type=dry_run 且不带 status，URL 写 ?type=dry_run [33m 3162[2mms[22m[39m
+   [33m[2m✓[22m[39m 演练单筛选（T02673）[2m > [22m带 ?type=dry_run 落地：下拉显示「演练单」，请求带 type 参数 [33m 587[2mms[22m[39m
+   [33m[2m✓[22m[39m 演练单筛选（T02673）[2m > [22m从演练单切回普通状态：type 参数被清掉，status 正常回写 [33m 898[2mms[22m[39m
+   [33m[2m✓[22m[39m 演练单筛选（T02673）[2m > [22m演练单视图下 allowClear 清空：两个参数都不再出现 [33m 850[2mms[22m[39m
+ [32m✓[39m src/components/layout/__tests__/UserMenu.healthFailure.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 9916[2mms[22m[39m
+   [33m[2m✓[22m[39m 健康面板失败态（T02700）[2m > [22m两路都失败时给错误态与重试，不留「无法获取 Cookie 状态」的空态 [33m 1511[2mms[22m[39m
+   [33m[2m✓[22m[39m 健康面板失败态（T02700）[2m > [22m健康结论属于「现状陈述」：刷新失败时不铺旧结论，只给重试 [33m 2099[2mms[22m[39m
+   [33m[2m✓[22m[39m 健康面板失败态（T02700）[2m > [22m重试成功后错误条消失、结论恢复 [33m 893[2mms[22m[39m
+   [33m[2m✓[22m[39m 健康面板失败态（T02700）[2m > [22m只有 legacy 明细失败时结论仍展示，但明细缺失要说明，Cookie 数改用统一结论汇总 [33m 435[2mms[22m[39m
+   [33m[2m✓[22m[39m 健康面板失败态（T02700）[2m > [22m刷新时只有 legacy 明细失败：上一轮的分层标记与 Cookie 数都要撤下 [33m 2048[2mms[22m[39m
+   [33m[2m✓[22m[39m 健康面板失败态（T02700）[2m > [22m诊断抽屉：结论没取到时不展示诊断入口也不给「无档案数据」空态 [33m 380[2mms[22m[39m
+   [33m[2m✓[22m[39m 健康面板失败态（T02700）[2m > [22m诊断抽屉：取到结论但确实没有档案时，才给「无档案数据」空态 [33m 486[2mms[22m[39m
+   [33m[2m✓[22m[39m 健康面板失败态（T02700）[2m > [22m诊断抽屉开着时刷新失败：旧档案卡片要换成错误态，不能继续冒充本次诊断 [33m 2061[2mms[22m[39m
+stderr | src/pages/Logs/__tests__/logsSearchTotals.test.tsx > 搜索总数与已展示条数分开 > 截断时显示「共 57 条，已展示 5 条」并提示缩小范围，toast 不再冒充总数
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Logs/__tests__/logsTimeRangeFilter.test.tsx > URL 恢复时间范围 > 搜索与 CSV 导出都带上 start/end，并显示当前生效范围
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+ [32m✓[39m src/pages/Logs/__tests__/logsSearchTotals.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 4889[2mms[22m[39m
+   [33m[2m✓[22m[39m 搜索总数与已展示条数分开[2m > [22m截断时显示「共 57 条，已展示 5 条」并提示缩小范围，toast 不再冒充总数 [33m 2751[2mms[22m[39m
+   [33m[2m✓[22m[39m 搜索总数与已展示条数分开[2m > [22m未截断时两者相等，不出现「结果已截断」提示 [33m 1062[2mms[22m[39m
+   [33m[2m✓[22m[39m 搜索总数与已展示条数分开[2m > [22m级别分布与 Top 标签标注统计范围是「已展示」 [33m 1072[2mms[22m[39m
+stderr | src/pages/Orders/__tests__/ordersSort.test.tsx > 时间列服务端排序（T02677） > 默认请求按 created_at desc（与后端原固定行为一致）
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Orders/__tests__/ordersSort.test.tsx > 时间列服务端排序（T02677） > 默认请求按 created_at desc（与后端原固定行为一致）
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersSort.test.tsx > 时间列服务端排序（T02677） > 点创建时间表头切升序：请求 sort_dir=asc
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersSort.test.tsx > 时间列服务端排序（T02677） > 确认时间列同样走服务端排序
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/pages/Logs/__tests__/logsTimeRangeFilter.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 7566[2mms[22m[39m
+   [33m[2m✓[22m[39m URL 恢复时间范围[2m > [22m搜索与 CSV 导出都带上 start/end，并显示当前生效范围 [33m 3162[2mms[22m[39m
+   [33m[2m✓[22m[39m URL 恢复时间范围[2m > [22m非法 URL 时间不传给后端，也不显示范围提示 [33m 975[2mms[22m[39m
+   [33m[2m✓[22m[39m 选择时间后回写 URL[2m > [22m手动输入起止时间后，URL 同步 start/end 且搜索参数一致 [33m 3425[2mms[22m[39m
+stderr | src/pages/Orders/__tests__/ordersSort.test.tsx > 时间列服务端排序（T02677） > 金额列不再是仅当前页的本地排序，也并入服务端
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersSort.test.tsx > 时间列服务端排序（T02677） > 排序变更后回到第 1 页
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersSort.test.tsx > 时间列服务端排序（T02677） > 排序生效后翻页：page 跟随且排序不丢，也不被误重置回第 1 页
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/pages/Orders/__tests__/ordersSort.test.tsx [2m([22m[2m6 tests[22m[2m)[22m[33m 11435[2mms[22m[39m
+   [33m[2m✓[22m[39m 时间列服务端排序（T02677）[2m > [22m默认请求按 created_at desc（与后端原固定行为一致） [33m 3286[2mms[22m[39m
+   [33m[2m✓[22m[39m 时间列服务端排序（T02677）[2m > [22m点创建时间表头切升序：请求 sort_dir=asc [33m 2081[2mms[22m[39m
+   [33m[2m✓[22m[39m 时间列服务端排序（T02677）[2m > [22m确认时间列同样走服务端排序 [33m 1558[2mms[22m[39m
+   [33m[2m✓[22m[39m 时间列服务端排序（T02677）[2m > [22m金额列不再是仅当前页的本地排序，也并入服务端 [33m 1319[2mms[22m[39m
+   [33m[2m✓[22m[39m 时间列服务端排序（T02677）[2m > [22m排序变更后回到第 1 页 [33m 1278[2mms[22m[39m
+   [33m[2m✓[22m[39m 时间列服务端排序（T02677）[2m > [22m排序生效后翻页：page 跟随且排序不丢，也不被误重置回第 1 页 [33m 1909[2mms[22m[39m
+stderr | src/pages/Logs/__tests__/logsLevelStopAndExport.test.tsx > 级别归一化展示（REQ-037） > 规范级别计入对应桶，Tag 取到红色而非恒灰
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Logs/__tests__/logsLevelStopAndExport.test.tsx > 导出参数拼合（REQ-039） > CSV 导出链接带当前筛选条件，LOG 导出保持全量文件
+Warning: An update to Logs inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+    at Logs (D:\Code\XianyuHunter\frontend\src\pages\Logs\Logs.tsx:47:55)
+    at Router (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1203:17)
+    at MemoryRouter (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1097:7)
+Warning: An update to Logs inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+    at Logs (D:\Code\XianyuHunter\frontend\src\pages\Logs\Logs.tsx:47:55)
+    at Router (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1203:17)
+    at MemoryRouter (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1097:7)
+
+stderr | src/pages/Logs/__tests__/logsLevelStopAndExport.test.tsx > 导出参数拼合（REQ-039） > CSV 导出链接带当前筛选条件，LOG 导出保持全量文件
+Warning: An update to Logs inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+    at Logs (D:\Code\XianyuHunter\frontend\src\pages\Logs\Logs.tsx:47:55)
+    at Router (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1203:17)
+    at MemoryRouter (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1097:7)
+
+stderr | src/pages/Logs/__tests__/logsLevelStopAndExport.test.tsx > 导出参数拼合（REQ-039） > CSV 导出链接带当前筛选条件，LOG 导出保持全量文件
+Warning: An update to Button inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\button\button.js:60:7
+    at D:\Code\XianyuHunter\frontend\node_modules\@rc-component\trigger\lib\TriggerWrapper.js:11:24
+    at DomWrapper (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\SingleObserver\DomWrapper.js:21:34)
+    at SingleObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\SingleObserver\index.js:18:24)
+    at ResizeObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\index.js:24:24)
+    at D:\Code\XianyuHunter\frontend\node_modules\@rc-component\trigger\lib\index.js:41:34
+    at Tooltip (D:\Code\XianyuHunter\frontend\node_modules\rc-tooltip\lib\Tooltip.js:23:32)
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\tooltip\index.js:37:18
+    at TipButton (D:\Code\XianyuHunter\frontend\src\components\TipButton.tsx:19:22)
+    at div
+    at div
+    at div
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\card\Card.js:53:18
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\grid\col.js:40:13
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\grid\row.js:57:18
+    at div
+    at Logs (D:\Code\XianyuHunter\frontend\src\pages\Logs\Logs.tsx:47:55)
+    at Router (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1203:17)
+    at MemoryRouter (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1097:7)
+
+ [32m✓[39m src/pages/Logs/__tests__/logsLevelStopAndExport.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 5500[2mms[22m[39m
+   [33m[2m✓[22m[39m 级别归一化展示（REQ-037）[2m > [22m规范级别计入对应桶，Tag 取到红色而非恒灰 [33m 2884[2mms[22m[39m
+   [33m[2m✓[22m[39m 级别归一化展示（REQ-037）[2m > [22m原始日志行的全称大写级别取色不受影响 [33m 436[2mms[22m[39m
+   [33m[2m✓[22m[39m 停止与暂停图标区分（REQ-038）[2m > [22m主开关用 StopOutlined，内层暂停仍是 PauseCircleOutlined [33m 1438[2mms[22m[39m
+   [33m[2m✓[22m[39m 导出参数拼合（REQ-039）[2m > [22mCSV 导出链接带当前筛选条件，LOG 导出保持全量文件 [33m 383[2mms[22m[39m
+   [33m[2m✓[22m[39m 导出参数拼合（REQ-039）[2m > [22m无筛选条件时只带 format 参数，不出现空值 query [33m 354[2mms[22m[39m
+stderr | src/pages/Logs/__tests__/logsFailureStates.test.tsx > 原始日志加载失败态 > 显示失败区块与后端 detail，不用「暂无日志」冒充，重试成功后恢复正常
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Dashboard/__tests__/alertRadarJump.test.tsx > 异常雷达逐条深链（T02828） > 失败订单带 status=failed，而不只是 ref
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+ [32m✓[39m src/pages/Dashboard/__tests__/alertRadarJump.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 2398[2mms[22m[39m
+   [33m[2m✓[22m[39m 异常雷达逐条深链（T02828）[2m > [22m失败订单带 status=failed，而不只是 ref [33m 1604[2mms[22m[39m
+ [32m✓[39m src/pages/Logs/__tests__/logsFailureStates.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 4943[2mms[22m[39m
+   [33m[2m✓[22m[39m 原始日志加载失败态[2m > [22m显示失败区块与后端 detail，不用「暂无日志」冒充，重试成功后恢复正常 [33m 2624[2mms[22m[39m
+   [33m[2m✓[22m[39m 原始日志加载失败态[2m > [22m有旧数据时失败区块说明下方是上一次成功结果 [33m 1092[2mms[22m[39m
+   [33m[2m✓[22m[39m 日志搜索失败态[2m > [22m显示失败区块与后端 detail，不用「输入条件后搜索」冒充，重试成功后出结果 [33m 1222[2mms[22m[39m
+stderr | src/pages/Evaluations/__tests__/evaluationsBrandFacets.test.tsx > 评估明细品牌候选（T02662） > 下拉使用全量 DISTINCT，当页之外、被价格/状态过滤掉的品牌也能选
+Warning: findDOMNode is deprecated and will be removed in the next major release. Instead, add a ref directly to the element you want to reference. Learn more about using refs safely here: https://reactjs.org/link/strict-mode-find-node
+    at SingleObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\SingleObserver\index.js:18:24)
+    at ResizeObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\index.js:24:24)
+    at D:\Code\XianyuHunter\frontend\node_modules\@rc-component\trigger\lib\index.js:41:34
+    at Tooltip (D:\Code\XianyuHunter\frontend\node_modules\rc-tooltip\lib\Tooltip.js:23:32)
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\tooltip\index.js:37:18
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\popover\index.js:36:18
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\popconfirm\index.js:30:18
+    at div
+    at Item (D:\Code\XianyuHunter\frontend\node_modules\antd\lib\space\Item.js:12:3)
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\space\index.js:44:39
+    at div
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\card\Card.js:53:18
+    at div
+    at Evaluations (D:\Code\XianyuHunter\frontend\src\pages\Evaluations\index.tsx:790:65)
+    at Router (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1203:17)
+    at MemoryRouter (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1097:7)
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Evaluations/__tests__/evaluationsBrandFacets.test.tsx > 评估明细品牌候选（T02662） > 下拉使用全量 DISTINCT，当页之外、被价格/状态过滤掉的品牌也能选
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Evaluations/__tests__/evaluationsBrandFacets.test.tsx > 评估明细品牌候选（T02662） > 全量接口失败时静默回落当页提取，下拉仍可用
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Tasks/__tests__/taskListActionColumn.test.tsx > 操作列收纳：只留高频动作常驻 > 编辑 + 启动/暂停常驻，复制/停止/删除不再各占一个按钮
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Evaluations/__tests__/evaluationsBrandFacets.test.tsx > 评估明细品牌候选（T02662） > 全量接口失败时静默回落当页提取，下拉仍可用
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Tasks/__tests__/taskListActionColumn.test.tsx > 操作列收纳：只留高频动作常驻 > 编辑 + 启动/暂停常驻，复制/停止/删除不再各占一个按钮
+Warning: findDOMNode is deprecated and will be removed in the next major release. Instead, add a ref directly to the element you want to reference. Learn more about using refs safely here: https://reactjs.org/link/strict-mode-find-node
+    at SingleObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\SingleObserver\index.js:18:24)
+    at ResizeObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\index.js:24:24)
+    at D:\Code\XianyuHunter\frontend\node_modules\@rc-component\trigger\lib\index.js:41:34
+    at Dropdown (D:\Code\XianyuHunter\frontend\node_modules\rc-dropdown\lib\Dropdown.js:22:28)
+    at Dropdown (D:\Code\XianyuHunter\frontend\node_modules\antd\lib\dropdown\dropdown.js:35:5)
+    at div
+    at Item (D:\Code\XianyuHunter\frontend\node_modules\antd\lib\space\Item.js:12:3)
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\space\index.js:44:39
+    at td
+    at Cell (D:\Code\XianyuHunter\frontend\node_modules\rc-table\lib\Cell\index.js:44:33)
+    at tr
+    at BodyRow (D:\Code\XianyuHunter\frontend\node_modules\rc-table\lib\Body\BodyRow.js:95:33)
+    at ImmutableComponent (D:\Code\XianyuHunter\frontend\node_modules\@rc-component\context\lib\Immutable.js:76:7)
+    at tbody
+    at Body (D:\Code\XianyuHunter\frontend\node_modules\rc-table\lib\Body\index.js:23:33)
+    at ImmutableComponent (D:\Code\XianyuHunter\frontend\node_modules\@rc-component\context\lib\Immutable.js:76:7)
+    at table
+    at div
+    at div
+    at div
+    at DomWrapper (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\SingleObserver\DomWrapper.js:21:34)
+    at SingleObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\SingleObserver\index.js:18:24)
+    at ResizeObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\index.js:24:24)
+    at Provider (D:\Code\XianyuHunter\frontend\node_modules\@rc-component\context\lib\context.js:21:22)
+    at Table (D:\Code\XianyuHunter\frontend\node_modules\rc-table\lib\Table.js:131:28)
+    at ImmutableComponent (D:\Code\XianyuHunter\frontend\node_modules\@rc-component\context\lib\Immutable.js:42:34)
+    at div
+    at div
+    at Spin (D:\Code\XianyuHunter\frontend\node_modules\antd\lib\spin\index.js:35:18)
+    at div
+    at InternalTable (D:\Code\XianyuHunter\frontend\node_modules\antd\lib\table\InternalTable.js:43:16)
+    at Table (D:\Code\XianyuHunter\frontend\node_modules\antd\lib\table\Table.js:17:32)
+    at div
+    at TaskList (D:\Code\XianyuHunter\frontend\src\pages\Tasks\TaskList.tsx:50:42)
+    at RenderedRoute (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:535:7)
+    at Routes (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1269:7)
+    at Router (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1203:17)
+    at MemoryRouter (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1097:7)
+
+ [32m✓[39m src/pages/Evaluations/__tests__/evaluationsBrandFacets.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 7752[2mms[22m[39m
+   [33m[2m✓[22m[39m 评估明细品牌候选（T02662）[2m > [22m下拉使用全量 DISTINCT，当页之外、被价格/状态过滤掉的品牌也能选 [33m 5073[2mms[22m[39m
+   [33m[2m✓[22m[39m 评估明细品牌候选（T02662）[2m > [22m全量接口失败时静默回落当页提取，下拉仍可用 [33m 2675[2mms[22m[39m
+stderr | src/pages/Tasks/__tests__/taskListActionColumn.test.tsx > 操作列收纳：只留高频动作常驻 > 操作列钉右：本表列合计宽于可视区，不固定就要横向滚到视口外才点得到删除
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Tasks/__tests__/taskListActionColumn.test.tsx > 操作列收纳：只留高频动作常驻 > 「更多」菜单按状态给出危险项：运行中可停止，已停止只有删除
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Tasks/__tests__/taskListActionColumn.test.tsx > 操作列收纳：只留高频动作常驻 > 菜单里的删除仍有二次确认，且确认文案带任务名
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Tasks/__tests__/taskListActionColumn.test.tsx > 操作列收纳：只留高频动作常驻 > 菜单里的删除仍有二次确认，且确认文案带任务名
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Logs/__tests__/logsStreamState.test.tsx > 首帧前的连接中态（T02681） > 点开后先显示「连接中」，onopen 才弹成功并转「已连接」
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Tasks/__tests__/taskListActionColumn.test.tsx > FR-20 模板与克隆 > 模板三步内创建，完整携带筛选、评估和调度配置并强制演练
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Tasks/__tests__/taskListActionColumn.test.tsx > FR-20 模板与克隆 > 模板三步内创建，完整携带筛选、评估和调度配置并强制演练
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Tasks/__tests__/taskListActionColumn.test.tsx > FR-20 模板与克隆 > 模板三步内创建，完整携带筛选、评估和调度配置并强制演练
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/pages/Logs/__tests__/logsStreamState.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 8954[2mms[22m[39m
+   [33m[2m✓[22m[39m 首帧前的连接中态（T02681）[2m > [22m点开后先显示「连接中」，onopen 才弹成功并转「已连接」 [33m 3074[2mms[22m[39m
+   [33m[2m✓[22m[39m 首帧前的连接中态（T02681）[2m > [22m首条 app_event 先到、onopen 后到也视为已连接 [33m 988[2mms[22m[39m
+   [33m[2m✓[22m[39m 断流保留日志并可重连（T02680）[2m > [22m断流后标「连接已断开」、日志灰显保留、给「重新连接」 [33m 1450[2mms[22m[39m
+   [33m[2m✓[22m[39m 断流保留日志并可重连（T02680）[2m > [22m「重新连接」新建一条流，旧日志继续保留 [33m 1579[2mms[22m[39m
+   [33m[2m✓[22m[39m 断流保留日志并可重连（T02680）[2m > [22m断流不清暂停缓冲：恢复后暂停期间缓存的日志仍会出现 [33m 1859[2mms[22m[39m
+stderr | src/pages/Tasks/__tests__/taskListActionColumn.test.tsx > FR-20 模板与克隆 > 克隆调用服务端且保留原关键词
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Tasks/__tests__/taskListActionColumn.test.tsx > FR-20 模板与克隆 > 另存模板携带完整任务配置
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Tasks/__tests__/taskListActionColumn.test.tsx > 采集周期 Tag 的可点击暗示 > 带链接态 class 与动作提示，点击跳到该任务编辑页
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Tasks/__tests__/taskListActionColumn.test.tsx > 采集周期 Tag 的可点击暗示 > cron 任务的 Tag 提示里同时保留 cron 表达式与可点击说明
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/pages/Tasks/__tests__/taskListActionColumn.test.tsx [2m([22m[2m10 tests[22m[2m)[22m[33m 16582[2mms[22m[39m
+   [33m[2m✓[22m[39m 操作列收纳：只留高频动作常驻[2m > [22m编辑 + 启动/暂停常驻，复制/停止/删除不再各占一个按钮 [33m 4029[2mms[22m[39m
+   [33m[2m✓[22m[39m 操作列收纳：只留高频动作常驻[2m > [22m操作列钉右：本表列合计宽于可视区，不固定就要横向滚到视口外才点得到删除 [33m 803[2mms[22m[39m
+   [33m[2m✓[22m[39m 操作列收纳：只留高频动作常驻[2m > [22m「更多」菜单按状态给出危险项：运行中可停止，已停止只有删除 [33m 977[2mms[22m[39m
+   [33m[2m✓[22m[39m 操作列收纳：只留高频动作常驻[2m > [22m菜单里的删除仍有二次确认，且确认文案带任务名 [33m 2163[2mms[22m[39m
+   [33m[2m✓[22m[39m FR-20 模板与克隆[2m > [22m模板三步内创建，完整携带筛选、评估和调度配置并强制演练 [33m 5323[2mms[22m[39m
+   [33m[2m✓[22m[39m FR-20 模板与克隆[2m > [22m克隆调用服务端且保留原关键词 [33m 940[2mms[22m[39m
+   [33m[2m✓[22m[39m FR-20 模板与克隆[2m > [22m另存模板携带完整任务配置 [33m 769[2mms[22m[39m
+   [33m[2m✓[22m[39m 采集周期 Tag 的可点击暗示[2m > [22m带链接态 class 与动作提示，点击跳到该任务编辑页 [33m 815[2mms[22m[39m
+   [33m[2m✓[22m[39m 采集周期 Tag 的可点击暗示[2m > [22mcron 任务的 Tag 提示里同时保留 cron 表达式与可点击说明 [33m 752[2mms[22m[39m
+stderr | src/mobile/__tests__/mobileLoadFailed.test.tsx > 移动端客服配置（T02701） > 三路都成功且 FAQ 为空：如实显示空态 (0) / 暂无 FAQ
+Warning: [antd: Empty] `imageStyle` is deprecated. Please use `styles: { image: {} }` instead.
+
+stderr | src/mobile/__tests__/mobileLoadFailed.test.tsx > 移动端客服配置（T02701） > 欢迎语接口失败：给错误态 + 重试，不再永久显示「加载中...」或冒充「未配置欢迎语」
+Warning: [antd: Empty] `imageStyle` is deprecated. Please use `styles: { image: {} }` instead.
+
+stderr | src/mobile/__tests__/mobileLoadFailed.test.tsx > 移动端客服配置（T02701） > 失败后重试成功：错误条消失，恢复成真实数据
+Warning: [antd: Empty] `imageStyle` is deprecated. Please use `styles: { image: {} }` instead.
+
+stderr | src/mobile/__tests__/mobileLoadFailed.test.tsx > 移动端客服配置（T02701） > 失败后重试成功：错误条消失，恢复成真实数据
+Warning: [antd: Empty] `imageStyle` is deprecated. Please use `styles: { image: {} }` instead.
+
+ [32m✓[39m src/mobile/__tests__/mobileLoadFailed.test.tsx [2m([22m[2m8 tests[22m[2m)[22m[33m 6893[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端客服配置（T02701）[2m > [22m三路都成功且 FAQ 为空：如实显示空态 (0) / 暂无 FAQ [33m 1399[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端客服配置（T02701）[2m > [22m配置接口失败：整页给错误态与重试按钮，不再无限转圈 [33m 377[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端客服配置（T02701）[2m > [22m失败后重试成功：错误条消失，恢复成真实数据 [33m 508[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端日志页（T02701）[2m > [22m列表接口失败：给错误态，不再用「暂无日志」空态冒充 [33m 466[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端日志页（T02701）[2m > [22m自动刷新失败：保留旧列表并显式说明可能已过期 [33m 3597[2mms[22m[39m
+stderr | src/pages/Maintenance/__tests__/cacheScanProgressive.test.tsx > 缓存统计的渐进反馈（T02738） > 预览：统计未完成时明确回「统计中」，扫完自动补发预览并展示结果
+Warning: An update to Maintenance inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+    at Maintenance (D:\Code\XianyuHunter\frontend\src\pages\Maintenance\Cleanup.tsx:74:53)
+Warning: An update to Maintenance inside a test was not wrapped in act(...).
+
+When testing, code that causes React state updates should be wrapped into act(...):
+
+act(() => {
+  /* fire events that update state */
+});
+/* assert on the output */
+
+This ensures that you're testing the behavior the user would see in the browser. Learn more at https://reactjs.org/link/wrap-tests-with-act
+    at Maintenance (D:\Code\XianyuHunter\frontend\src\pages\Maintenance\Cleanup.tsx:74:53)
+
+ [32m✓[39m src/pages/Maintenance/__tests__/cacheScanProgressive.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 5811[2mms[22m[39m
+   [33m[2m✓[22m[39m 缓存统计的渐进反馈（T02738）[2m > [22m概览：统计中先显示已遍历项数，轮询完成后自动刷新为终值 [33m 3263[2mms[22m[39m
+   [33m[2m✓[22m[39m 缓存统计的渐进反馈（T02738）[2m > [22m预览：统计未完成时明确回「统计中」，扫完自动补发预览并展示结果 [33m 2544[2mms[22m[39m
+stderr | src/mobile/__tests__/mobileDisableAIConfirm.test.tsx > 移动端 AI 总开关的关闭确认（T02892） > 关开关先弹四要素确认，且说明「点了开关还要保存才生效」
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/mobile/__tests__/mobileDisableAIConfirm.test.tsx > 移动端 AI 总开关的关闭确认（T02892） > 取消确认框：表单不变，随后保存仍是 ai_enabled=true
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/mobile/__tests__/mobileDisableAIConfirm.test.tsx > 移动端 AI 总开关的关闭确认（T02892） > 确认后才改表单；改表单本身不落库，点保存才发请求
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/mobile/__tests__/mobileDisableAIConfirm.test.tsx > 移动端 AI 总开关的关闭确认（T02892） > 用量接口挂掉时不得把「今日 0 次」当统计结果
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/mobile/__tests__/mobileDisableAIConfirm.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 5110[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端 AI 总开关的关闭确认（T02892）[2m > [22m关开关先弹四要素确认，且说明「点了开关还要保存才生效」 [33m 1936[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端 AI 总开关的关闭确认（T02892）[2m > [22m取消确认框：表单不变，随后保存仍是 ai_enabled=true [33m 1168[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端 AI 总开关的关闭确认（T02892）[2m > [22m确认后才改表单；改表单本身不落库，点保存才发请求 [33m 1117[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端 AI 总开关的关闭确认（T02892）[2m > [22m开→不弹确认，直接开 [33m 342[2mms[22m[39m
+   [33m[2m✓[22m[39m 移动端 AI 总开关的关闭确认（T02892）[2m > [22m用量接口挂掉时不得把「今日 0 次」当统计结果 [33m 304[2mms[22m[39m
+stderr | src/pages/Chatbot/__tests__/chatbotConfigSmoke.test.tsx > AI 客服配置页首屏 > 渲染知识库状态、FAQ 与审计日志
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Chatbot/__tests__/chatbotConfigSmoke.test.tsx > AI 客服配置页首屏 > 渲染知识库状态、FAQ 与审计日志
+Warning: `NaN` is an invalid value for the `height` css style property.
+    at textarea
+    at DomWrapper (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\SingleObserver\DomWrapper.js:21:34)
+    at SingleObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\SingleObserver\index.js:18:24)
+    at ResizeObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\index.js:24:24)
+    at D:\Code\XianyuHunter\frontend\node_modules\rc-textarea\lib\ResizableTextArea.js:30:22
+    at span
+    at D:\Code\XianyuHunter\frontend\node_modules\rc-input\lib\BaseInput.js:20:23
+    at D:\Code\XianyuHunter\frontend\node_modules\rc-textarea\lib\TextArea.js:27:27
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\input\TextArea.js:38:18
+    at div
+    at div
+    at Item (D:\Code\XianyuHunter\frontend\node_modules\antd\lib\space\Item.js:12:3)
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\space\index.js:44:39
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\rc-tabs\lib\TabPanelList\TabPane.js:14:25
+    at DomWrapper (D:\Code\XianyuHunter\frontend\node_modules\rc-motion\lib\DomWrapper.js:20:34)
+    at D:\Code\XianyuHunter\frontend\node_modules\rc-motion\lib\CSSMotion.js:42:32
+    at div
+    at div
+    at TabPanelList (D:\Code\XianyuHunter\frontend\node_modules\rc-tabs\lib\TabPanelList\index.js:22:18)
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\rc-tabs\lib\Tabs.js:40:18
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\tabs\index.js:35:7
+    at div
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\card\Card.js:53:18
+    at div
+    at ChatbotConfigPage (D:\Code\XianyuHunter\frontend\src\pages\Chatbot\Config.tsx:47:49)
+    at div
+    at App (D:\Code\XianyuHunter\frontend\node_modules\antd\lib\app\App.js:21:16)
+    at Router (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1203:17)
+    at MemoryRouter (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1097:7)
+    at ThemeProvider (D:\Code\XianyuHunter\frontend\src\contexts\ThemeContext.tsx:9:26)
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/pages/Chatbot/__tests__/chatbotConfigSmoke.test.tsx [2m([22m[2m1 test[22m[2m)[22m[33m 6204[2mms[22m[39m
+   [33m[2m✓[22m[39m AI 客服配置页首屏[2m > [22m渲染知识库状态、FAQ 与审计日志 [33m 6200[2mms[22m[39m
+stderr | src/pages/MenuAdmin/__tests__/menuAdmin.test.tsx > 菜单管理页回归 > 可见性切换立即进入未保存态，并只提交被修改项
+Warning: findDOMNode is deprecated and will be removed in the next major release. Instead, add a ref directly to the element you want to reference. Learn more about using refs safely here: https://reactjs.org/link/strict-mode-find-node
+    at SingleObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\SingleObserver\index.js:18:24)
+    at ResizeObserver (D:\Code\XianyuHunter\frontend\node_modules\rc-resize-observer\lib\index.js:24:24)
+    at D:\Code\XianyuHunter\frontend\node_modules\@rc-component\trigger\lib\index.js:41:34
+    at Tooltip (D:\Code\XianyuHunter\frontend\node_modules\rc-tooltip\lib\Tooltip.js:23:32)
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\tooltip\index.js:37:18
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\popover\index.js:36:18
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\popconfirm\index.js:30:18
+    at div
+    at Item (D:\Code\XianyuHunter\frontend\node_modules\antd\lib\space\Item.js:12:3)
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\space\index.js:44:39
+    at header
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\layout\layout.js:46:18
+    at Header
+    at div
+    at D:\Code\XianyuHunter\frontend\node_modules\antd\lib\layout\layout.js:66:13
+    at Layout
+    at MenuAdmin (D:\Code\XianyuHunter\frontend\src\pages\MenuAdmin\index.tsx:33:42)
+    at RenderedRoute (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:535:7)
+    at RenderErrorBoundary (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:482:7)
+    at DataRoutes (D:\Code\XianyuHunter\frontend\node_modules\react-router-dom\dist\umd\react-router-dom.development.js:677:7)
+    at Router (D:\Code\XianyuHunter\frontend\node_modules\react-router\dist\umd\react-router.development.js:1203:17)
+    at RouterProvider (D:\Code\XianyuHunter\frontend\node_modules\react-router-dom\dist\umd\react-router-dom.development.js:448:7)
+    at div
+    at App (D:\Code\XianyuHunter\frontend\node_modules\antd\lib\app\App.js:21:16)
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+
+stderr | src/pages/MenuAdmin/__tests__/menuAdmin.test.tsx > 菜单管理页回归 > 可见性切换立即进入未保存态，并只提交被修改项
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersReviewFixes.test.tsx > 页壳与可访问性 > 根节点带 testid、唯一 H1 与说明副标题
+⚠️ React Router Future Flag Warning: React Router will begin wrapping state updates in `React.startTransition` in v7. You can use the `v7_startTransition` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_starttransition.
+⚠️ React Router Future Flag Warning: Relative route resolution within Splat routes is changing in v7. You can use the `v7_relativeSplatPath` future flag to opt-in early. For more information, see https://reactrouter.com/v6/upgrading/future#v7_relativesplatpath.
+
+stderr | src/pages/Orders/__tests__/ordersReviewFixes.test.tsx > 页壳与可访问性 > 根节点带 testid、唯一 H1 与说明副标题
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/MenuAdmin/__tests__/menuAdmin.test.tsx > 菜单管理页回归 > 可见性切换立即进入未保存态，并只提交被修改项
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersReviewFixes.test.tsx > 页壳与可访问性 > 状态筛选有读屏名，操作按钮不再只靠图标
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/MenuAdmin/__tests__/menuAdmin.test.tsx > 菜单管理页回归 > 排序值修改同样产生 dirty，保存载荷包含新排序
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/MenuAdmin/__tests__/menuAdmin.test.tsx > 菜单管理页回归 > 排序值修改同样产生 dirty，保存载荷包含新排序
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/MenuAdmin/__tests__/menuAdmin.test.tsx > 菜单管理页回归 > 可见菜单排序值重复时阻止保存，改为唯一值后恢复
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/Orders/__tests__/ordersReviewFixes.test.tsx > 加载失败：持久 Alert + 重试 > 点击重试恢复列表并移除 Alert
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/pages/Orders/__tests__/ordersReviewFixes.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[33m 6204[2mms[22m[39m
+   [33m[2m✓[22m[39m 页壳与可访问性[2m > [22m根节点带 testid、唯一 H1 与说明副标题 [33m 2893[2mms[22m[39m
+   [33m[2m✓[22m[39m 页壳与可访问性[2m > [22m状态筛选有读屏名，操作按钮不再只靠图标 [33m 1547[2mms[22m[39m
+   [33m[2m✓[22m[39m 加载失败：持久 Alert + 重试[2m > [22m失败时不弹 toast，显示 Alert、重试按钮与区分后的空态 [33m 624[2mms[22m[39m
+   [33m[2m✓[22m[39m 加载失败：持久 Alert + 重试[2m > [22m点击重试恢复列表并移除 Alert [33m 1133[2mms[22m[39m
+stderr | src/pages/MenuAdmin/__tests__/menuAdmin.test.tsx > 菜单管理页回归 > 可见菜单排序值重复时阻止保存，改为唯一值后恢复
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/MenuAdmin/__tests__/menuAdmin.test.tsx > 菜单管理页回归 > 加载失败展示持久错误态，点击重新加载后恢复表格
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/MenuAdmin/__tests__/menuAdmin.test.tsx > 菜单管理页回归 > 有未保存修改时拦截 SPA 内部跳转，取消保留当前页，确认后离开
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+stderr | src/pages/MenuAdmin/__tests__/menuAdmin.test.tsx > 菜单管理页回归 > 有未保存修改时拦截 SPA 内部跳转，取消保留当前页，确认后离开
+Not implemented: Window's getComputedStyle() method: with pseudo-elements
+
+ [32m✓[39m src/pages/MenuAdmin/__tests__/menuAdmin.test.tsx [2m([22m[2m5 tests[22m[2m)[22m[33m 11613[2mms[22m[39m
+   [33m[2m✓[22m[39m 菜单管理页回归[2m > [22m可见性切换立即进入未保存态，并只提交被修改项 [33m 4530[2mms[22m[39m
+   [33m[2m✓[22m[39m 菜单管理页回归[2m > [22m排序值修改同样产生 dirty，保存载荷包含新排序 [33m 1735[2mms[22m[39m
+   [33m[2m✓[22m[39m 菜单管理页回归[2m > [22m可见菜单排序值重复时阻止保存，改为唯一值后恢复 [33m 1990[2mms[22m[39m
+   [33m[2m✓[22m[39m 菜单管理页回归[2m > [22m加载失败展示持久错误态，点击重新加载后恢复表格 [33m 654[2mms[22m[39m
+   [33m[2m✓[22m[39m 菜单管理页回归[2m > [22m有未保存修改时拦截 SPA 内部跳转，取消保留当前页，确认后离开 [33m 2701[2mms[22m[39m

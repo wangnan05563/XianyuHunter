@@ -1,0 +1,283 @@
+........................................................................ [  2%]
+..............................................................F......... [  4%]
+........................................................................ [  6%]
+........................................................................ [  8%]
+........................................................................ [ 10%]
+........................................................................ [ 12%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 19%]
+........................................................................ [ 21%]
+........................................................................ [ 23%]
+........................................................................ [ 25%]
+........................................................................ [ 27%]
+........................................................................ [ 29%]
+........................................................................ [ 31%]
+........................................................................ [ 34%]
+........................................................................ [ 36%]
+........................................................................ [ 38%]
+........................................................................ [ 40%]
+........................................................................ [ 42%]
+........................................................................ [ 44%]
+.......ss.....s......................................................... [ 46%]
+........................................................................ [ 48%]
+........................................................................ [ 51%]
+........................................................................ [ 53%]
+........................................................................ [ 55%]
+........................................................................ [ 57%]
+........................................................................ [ 59%]
+........................................................................ [ 61%]
+........................................................................ [ 63%]
+........................................................................ [ 65%]
+........................................................................ [ 68%]
+........................................................................ [ 70%]
+........................................................................ [ 72%]
+........................................................................ [ 74%]
+........................................................................ [ 76%]
+........................................................................ [ 78%]
+........................................................................ [ 80%]
+........................................................................ [ 82%]
+........................................................................ [ 85%]
+........................................................................ [ 87%]
+........................................................................ [ 89%]
+........................................................................ [ 91%]
+........................................................................ [ 93%]
+........................................................................ [ 95%]
+........................................................................ [ 97%]
+........................................................................ [100%]
+================================== FAILURES ===================================
+_______________________ test_acquire_proxy_round_robin ________________________
+
+client = <starlette.testclient.TestClient object at 0x000002934E114FE0>
+
+    def test_acquire_proxy_round_robin(client: TestClient) -> None:
+        """轮换获取代理"""
+        ids = []
+        for i in range(3):
+            resp = client.post(
+                "/api/proxies",
+                json={"url": f"http://127.0.0.1:{1000 + i}"},
+                headers=_auth_headers(),
+            )
+            ids.append(resp.json()["id"])
+    
+        # 依次获取
+        first = client.post("/api/proxies/acquire", headers=_auth_headers()).json()
+        second = client.post("/api/proxies/acquire", headers=_auth_headers()).json()
+        third = client.post("/api/proxies/acquire", headers=_auth_headers()).json()
+    
+        assert first["id"] == ids[0]
+        assert second["id"] == ids[1]
+>       assert third["id"] == ids[2]
+E       assert 2 == 3
+
+tests\test_accounts_proxies.py:458: AssertionError
+---------------------------- Captured stderr call -----------------------------
+2026-12-17 21:01:27.729 | INFO     | xianyu_hunter.modules.proxy_pool:add_proxy:115 - [P1-2] 添加代理: http://127.0.0.1:1000
+2026-12-17 21:01:27.743 | INFO     | xianyu_hunter.modules.proxy_pool:add_proxy:115 - [P1-2] 添加代理: http://127.0.0.1:1001
+2026-12-17 21:01:27.758 | INFO     | xianyu_hunter.modules.proxy_pool:add_proxy:115 - [P1-2] 添加代理: http://127.0.0.1:1002
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\Code\XianyuHunter\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+backend\xianyu_hunter\web\startup.py:893: 1 warning
+tests/test_api_tunnel.py: 3 warnings
+tests/test_cache_capacity.py: 1 warning
+tests/test_cookie_import_endpoint.py: 14 warnings
+tests/test_cookie_inject_routes.py: 1 warning
+tests/test_cookie_samesite.py: 2 warnings
+tests/test_health_unified.py: 10 warnings
+tests/test_log_level_filter.py: 7 warnings
+tests/test_menu_contract.py: 10 warnings
+tests/test_notifications_batch_read.py: 7 warnings
+tests/test_notifications_contract.py: 5 warnings
+tests/test_order_stats_and_notif_batch.py: 10 warnings
+tests/test_order_status_source_of_truth.py: 2 warnings
+tests/test_orders_date_filter.py: 6 warnings
+tests/test_orders_sort_param.py: 5 warnings
+tests/test_orders_type_filter.py: 4 warnings
+tests/test_price_history.py: 1 warning
+tests/test_regress_logs_user_isolation.py: 1 warning
+tests/test_regress_notification_category_single_source.py: 4 warnings
+tests/test_regress_notification_user_scope.py: 1 warning
+tests/test_regress_order_write_user_isolation.py: 1 warning
+tests/test_regress_ux_phase3_metrics.py: 10 warnings
+tests/test_task_dry_run_api.py: 4 warnings
+tests/test_task_dry_run_trigger.py: 3 warnings
+tests/test_task_links_units.py: 1 warning
+tests/test_task_schedule_policy.py: 3 warnings
+  D:\Code\XianyuHunter\backend\xianyu_hunter\web\startup.py:893: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+.venv\Lib\site-packages\fastapi\applications.py:4598: 2 warnings
+tests/test_api_tunnel.py: 6 warnings
+tests/test_cache_capacity.py: 2 warnings
+tests/test_cookie_import_endpoint.py: 28 warnings
+tests/test_cookie_inject_routes.py: 2 warnings
+tests/test_cookie_samesite.py: 4 warnings
+tests/test_health_unified.py: 20 warnings
+tests/test_log_level_filter.py: 14 warnings
+tests/test_menu_contract.py: 20 warnings
+tests/test_notifications_batch_read.py: 14 warnings
+tests/test_notifications_contract.py: 10 warnings
+tests/test_order_stats_and_notif_batch.py: 20 warnings
+tests/test_order_status_source_of_truth.py: 4 warnings
+tests/test_orders_date_filter.py: 12 warnings
+tests/test_orders_sort_param.py: 10 warnings
+tests/test_orders_type_filter.py: 8 warnings
+tests/test_price_history.py: 2 warnings
+tests/test_regress_logs_user_isolation.py: 2 warnings
+tests/test_regress_notification_category_single_source.py: 8 warnings
+tests/test_regress_notification_user_scope.py: 2 warnings
+tests/test_regress_order_write_user_isolation.py: 2 warnings
+tests/test_regress_ux_phase3_metrics.py: 20 warnings
+tests/test_task_dry_run_api.py: 8 warnings
+tests/test_task_dry_run_trigger.py: 6 warnings
+tests/test_task_links_units.py: 2 warnings
+tests/test_task_schedule_policy.py: 6 warnings
+  D:\Code\XianyuHunter\.venv\Lib\site-packages\fastapi\applications.py:4598: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+backend\xianyu_hunter\web\startup.py:929: 1 warning
+tests/test_api_tunnel.py: 3 warnings
+tests/test_cache_capacity.py: 1 warning
+tests/test_cookie_import_endpoint.py: 14 warnings
+tests/test_cookie_inject_routes.py: 1 warning
+tests/test_cookie_samesite.py: 2 warnings
+tests/test_health_unified.py: 10 warnings
+tests/test_log_level_filter.py: 7 warnings
+tests/test_menu_contract.py: 10 warnings
+tests/test_notifications_batch_read.py: 7 warnings
+tests/test_notifications_contract.py: 5 warnings
+tests/test_order_stats_and_notif_batch.py: 10 warnings
+tests/test_order_status_source_of_truth.py: 2 warnings
+tests/test_orders_date_filter.py: 6 warnings
+tests/test_orders_sort_param.py: 5 warnings
+tests/test_orders_type_filter.py: 4 warnings
+tests/test_price_history.py: 1 warning
+tests/test_regress_logs_user_isolation.py: 1 warning
+tests/test_regress_notification_category_single_source.py: 4 warnings
+tests/test_regress_notification_user_scope.py: 1 warning
+tests/test_regress_order_write_user_isolation.py: 1 warning
+tests/test_regress_ux_phase3_metrics.py: 10 warnings
+tests/test_task_dry_run_api.py: 4 warnings
+tests/test_task_dry_run_trigger.py: 3 warnings
+tests/test_task_links_units.py: 1 warning
+tests/test_task_schedule_policy.py: 3 warnings
+  D:\Code\XianyuHunter\backend\xianyu_hunter\web\startup.py:929: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/test_account_matrix_fr15.py: 11 warnings
+tests/test_audit_events_user_isolation.py: 6 warnings
+tests/test_briefing_today.py: 15 warnings
+tests/test_circuit_console_fr17.py: 10 warnings
+tests/test_maintenance_cleanup.py: 15 warnings
+tests/test_menu_contract.py: 26 warnings
+tests/test_order_stats_cache_invalidation.py: 2 warnings
+tests/test_order_status_source_of_truth.py: 3 warnings
+tests/test_stats_async_p3.py: 2 warnings
+tests/test_task_schedule_policy.py: 1 warning
+  D:\Code\XianyuHunter\.venv\Lib\site-packages\sqlalchemy\engine\default.py:952: DeprecationWarning: The default datetime adapter is deprecated as of Python 3.12; see the sqlite3 documentation for suggested replacement recipes
+    cursor.execute(statement, parameters)
+
+tests/test_api_anticrawl.py: 57 warnings
+tests/test_auth_middleware_mu2.py: 1 warning
+tests/test_cookie_health_browser_fallback.py: 5 warnings
+tests/test_cookie_layer_sync_fix.py: 10 warnings
+tests/test_cookie_layers_sync_repro.py: 13 warnings
+tests/test_navbar_cookie_user_resolution.py: 1 warning
+tests/test_slow_lane.py: 1 warning
+  D:\Code\XianyuHunter\.venv\Lib\site-packages\starlette\testclient.py:459: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+    return super().request(
+
+tests/test_browser_import_integration.py::test_import_cdp_e2e
+  D:\Code\XianyuHunter\backend\xianyu_hunter\modules\login_orchestrator.py:782: RuntimeWarning: coroutine 'TokenRenewer._renew_loop' was never awaited
+    return False
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_copilot_fr28.py::test_price_aggregation_real_numbers
+tests/test_copilot_fr28.py::test_price_aggregation_real_numbers
+tests/test_copilot_fr28.py::test_price_aggregation_real_numbers
+  D:\Code\XianyuHunter\tests\test_copilot_fr28.py:79: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    user_id=1, captured_at=datetime.utcnow(),
+
+tests/test_copilot_fr28.py::test_price_aggregation_real_numbers
+  D:\Code\XianyuHunter\tests\test_copilot_fr28.py:83: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    user_id=1, captured_at=datetime.utcnow(),
+
+tests/test_copilot_fr28.py::test_accounts_never_leak_cookies
+  D:\Code\XianyuHunter\tests\test_copilot_fr28.py:100: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    status="active", created_at=datetime.utcnow(),
+
+tests/test_copilot_fr28.py::test_execution_counts_and_events_window
+  D:\Code\XianyuHunter\tests\test_copilot_fr28.py:121: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.utcnow()
+
+tests/test_copilot_fr28.py::test_opportunity_queue_projection_covers_pending_and_observing
+  D:\Code\XianyuHunter\tests\test_copilot_fr28.py:154: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.utcnow()
+
+tests/test_task_links_units.py::test_wait_for_inflight_search_paths
+  D:\Code\XianyuHunter\backend\xianyu_hunter\web\routes\api_task_links.py:1415: RuntimeWarning: coroutine 'Event.wait' was never awaited
+    return {"stage": "error", "detail": "搜索耗时较长，请稍后重试", "status": 503}
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_task_links_units.py::test_maybe_retry_live_search_variants
+  D:\Code\XianyuHunter\backend\xianyu_hunter\web\routes\api_task_links.py:1500: RuntimeWarning: coroutine 'AsyncMockMixin._execute_mock_call' was never awaited
+    return raw_results, {"stage": "error", "detail": "实时搜索重试超时，请稍后再试", "status": 504}
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_task_links_units.py::test_execute_live_search_with_retry_variants
+  D:\Code\XianyuHunter\backend\xianyu_hunter\web\routes\api_task_links.py:1529: RuntimeWarning: coroutine 'AsyncMockMixin._execute_mock_call' was never awaited
+    return [], {"stage": "error", "detail": "实时搜索超时，请稍后重试或重启服务", "status": 504}
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_task_scheduler_config.py::test_app_config_loads_task_scheduler_from_yaml
+  D:\Code\XianyuHunter\.venv\Lib\site-packages\pydantic\main.py:732: UserWarning: auto_search_concurrency=2 当前未生效（前端固定串行队列），前端实际并发仍为 1。如需并行搜索请先完成浏览器锁改造
+    return cls.__pydantic_validator__.validate_python(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================ slowest 20 durations =============================
+300.19s setup    tests/test_embedding_backend_equivalence.py::test_per_sentence_cosine
+73.35s call     tests/test_packaging_dependencies.py::test_excluded_modules_are_not_needed_at_runtime
+20.71s call     tests/test_live_lock_waiting.py::test_waiting_lock_returns_error_when_total_timeout_exceeded
+20.65s call     tests/test_collector_detail_units.py::test_detail_second_delisted_and_late_home_title
+12.59s call     tests/test_collector_detail_units.py::test_detail_early_returns_on_delisted_and_redirects
+7.62s call     tests/test_collector_detail_units.py::test_detail_redirected_away_from_item_and_price_failure
+6.61s call     tests/test_detail_extract_failure.py::test_detail_returns_none_on_http_3xx_redirect
+6.59s call     tests/test_detail_extract_failure.py::test_detail_returns_none_when_title_empty
+5.52s call     tests/test_detail_extract_failure.py::test_detail_returns_none_when_price_zero
+5.45s setup    tests/test_log_level_filter.py::test_list_events_unknown_level_stays_exact
+5.21s call     tests/test_buyer.py::test_serial_lock_concurrent_buys
+4.95s setup    tests/test_task_schedule_policy.py::test_schedule_fields_api_roundtrip_and_preview
+4.92s call     tests/test_cache_capacity.py::test_create_app_applies_configured_cap
+4.85s setup    tests/test_task_schedule_policy.py::test_schedule_validation_and_migration
+4.74s call     tests/test_collector_detail_units.py::test_detail_marks_is_sold_from_body
+4.73s setup    tests/test_proxy_pool.py::test_get_proxy_by_url_returns_none_for_missing
+4.70s call     tests/test_regress_ux_phase3_metrics.py::test_export_and_orders_query_params_match_frontend
+4.67s setup    tests/test_log_level_filter.py::test_search_endpoint_filters_by_canonical_level
+4.35s setup    tests/test_cookie_import_endpoint.py::test_import_incomplete_entry_rejected
+4.30s setup    tests/test_cookie_import_endpoint.py::test_import_identity_all_missing_400
+=========================== short test summary info ===========================
+FAILED tests/test_accounts_proxies.py::test_acquire_proxy_round_robin - asser...
+1 failed, 3380 passed, 3 skipped, 660 warnings in 1654.63s (0:27:34)

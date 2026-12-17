@@ -1,0 +1,93 @@
+{
+  "component": {
+    "key": "xianyu_hunter",
+    "name": "Xianyu Hunter",
+    "description": "Multi-component project: Python FastAPI backend + React TypeScript frontend",
+    "qualifier": "TRK",
+    "measures": [
+      {
+        "metric": "coverage",
+        "value": "0.0",
+        "bestValue": false
+      },
+      {
+        "metric": "complexity",
+        "value": "24773"
+      },
+      {
+        "metric": "reliability_rating",
+        "value": "1.0",
+        "bestValue": true
+      },
+      {
+        "metric": "code_smells",
+        "value": "0",
+        "bestValue": true
+      },
+      {
+        "metric": "duplicated_lines_density",
+        "value": "0.8",
+        "bestValue": false
+      },
+      {
+        "metric": "security_remediation_effort",
+        "value": "0",
+        "bestValue": true
+      },
+      {
+        "metric": "security_rating",
+        "value": "1.0",
+        "bestValue": true
+      },
+      {
+        "metric": "sqale_debt_ratio",
+        "value": "0.0",
+        "bestValue": true
+      },
+      {
+        "metric": "security_hotspots",
+        "value": "62",
+        "bestValue": false
+      },
+      {
+        "metric": "sqale_index",
+        "value": "0",
+        "bestValue": true
+      },
+      {
+        "metric": "sqale_rating",
+        "value": "1.0",
+        "bestValue": true
+      },
+      {
+        "metric": "bugs",
+        "value": "0",
+        "bestValue": true
+      },
+      {
+        "metric": "cognitive_complexity",
+        "value": "18015",
+        "bestValue": false
+      },
+      {
+        "metric": "duplicated_blocks",
+        "value": "72",
+        "bestValue": false
+      },
+      {
+        "metric": "ncloc",
+        "value": "125056"
+      },
+      {
+        "metric": "reliability_remediation_effort",
+        "value": "0",
+        "bestValue": true
+      },
+      {
+        "metric": "vulnerabilities",
+        "value": "0",
+        "bestValue": true
+      }
+    ]
+  }
+}

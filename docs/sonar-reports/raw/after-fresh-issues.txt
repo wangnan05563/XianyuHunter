@@ -1,0 +1,2 @@
+OPEN issues: 0
+(generated from fresh SonarQube scan on HEAD e4cf9788199363b1fdd0afa349473cd5cbf59942)

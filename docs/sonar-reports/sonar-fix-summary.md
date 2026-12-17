@@ -99,10 +99,22 @@
 
 ## 5. 相关文件
 
-- `sonar-scan-before.md` / `sonar-scan-after.md`：修复前后扫描报告
-- `raw/before-*` / `raw/after-*`：原始 REST 数据
-- `scan-before-scanner.log` / `scan-after-scanner.log`：扫描器日志
-- `test-report.md`：测试执行结果
-- `pytest-final.log`：最终后端全量 pytest 日志（3384 passed）
-- `vitest-targeted.log`：改动影响范围内 43 个前端测试文件的定向执行日志（42 文件 225 passed；`SheetWorkspace.test.tsx` 当次的 3 个失败已在后续修复）
+- `sonar-scan-before.md` / `sonar-scan-after.md`：修复前后扫描报告（最终冻结版复扫见 `sonar-scan-after.md` §0-F）
+- `raw/before-*` / `raw/after-*` / `raw/after-fresh-*` / `raw/after-frozen-*`：原始 REST 数据（`after-frozen-*` 为最终冻结版）
+- `scan-before-scanner.log` / `scan-after-scanner.log` / `scan-fresh-head-scanner.log` / `scan-frozen-scanner.log`：扫描器日志
+- `test-report.md`：测试执行结果（后端全量、前端定向/部分全量与生产构建验证）
+- `pytest-e2e.log`：端到端用例单跑日志（4 passed）
+- `pytest-full-final.log`：本轮首次后端全量日志（1 failed，暴露 flaky 用例）
+- `pytest-full-final3.log`：后端最终全量 pytest 日志（3381 passed, 3 skipped, exit 0）
+- `vitest-targeted.log`：改动影响范围内 43 个前端测试文件的定向执行日志（42 文件 209 passed；`SheetWorkspace.test.tsx` 当次的 3 个失败已在后续修复）
 - `vitest-sheet-final.log`：`SheetTabs.tsx`/`useSheetSync.ts` 修复后 `SheetWorkspace.test.tsx` + `useSheetSync.test.tsx` 的最终复跑日志
+- `vitest-full-partial-23files.log`：前端全量 vitest 在受限环境下的最远进度（6 forks / 34 分钟 / 23 个文件全部通过，无失败；未跑完全部 192 个文件，不计为全量通过）
+## 6. 交付前收尾修复（2026-12-17 晚，工作区未提交）
+
+| 项 | 位置 | 问题 | 修复 |
+|---|---|---|---|
+| 前端守卫测试失败 | `frontend/src/pages/Accounts/DiagnosticsPanel.tsx` | 单源守卫测试 `orderStatusSingleSource.test.ts` 检出状态位置裸写 `'passed'/'failed'`，未引用 `DIAG_STEP_STATUS` 常量 | `stepBadgeStatus(status: string)`、`stepStatusText` 改用 `DIAG_STEP_STATUS.PASSED/FAILED`；同时消除首次改动引入的新 MAJOR `typescript:S4144`（两个实现完全相同的函数），删除重复的 `stepStatusColor`，调用点统一走 `stepBadgeStatus`。`tsc --noEmit` 通过，守卫测试 9 passed。 |
+| 后端 flaky | `tests/test_accounts_proxies.py::test_acquire_proxy_round_robin` | 轮询代理时加权随机分支可能抽中已使用代理，导致偶发失败 | 为测试增加 `monkeypatch` 参数并 `monkeypatch.setattr("xianyu_hunter.modules.proxy_pool.random.random", lambda: 0.0)` 固定随机分支（与 `test_proxy_pool.py` 同类修法一致），定向重跑通过。 |
+
+- 上述两处修复完成后代码冻结，未再改动；最终全量复扫见 `sonar-scan-after.md` §0-F（OPEN 0，Quality Gate OK）。
+- 本轮最终测试（全量后端 pytest、前端全量 vitest）与生产构建结果见 `test-report.md`。

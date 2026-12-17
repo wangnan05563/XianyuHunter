@@ -88,22 +88,16 @@ function profileFreshness(view: DiagProfilesResult['profiles']): { key: string; 
   ]
 }
 
-function stepBadgeStatus(status: DiagStep['status']): 'success' | 'error' | 'default' {
-  if (status === 'passed') return 'success'
-  if (status === 'failed') return 'error'
+function stepBadgeStatus(status: string): 'success' | 'error' | 'default' {
+  if (status === DIAG_STEP_STATUS.PASSED) return 'success'
+  if (status === DIAG_STEP_STATUS.FAILED) return 'error'
   return 'default'
 }
 
 function stepStatusText(status: DiagStep['status']): string {
-  if (status === 'passed') return '成功'
-  if (status === 'failed') return '失败'
+  if (status === DIAG_STEP_STATUS.PASSED) return '成功'
+  if (status === DIAG_STEP_STATUS.FAILED) return '失败'
   return '未执行'
-}
-
-function stepStatusColor(status: string): string {
-  if (status === DIAG_STEP_STATUS.PASSED) return 'success'
-  if (status === DIAG_STEP_STATUS.FAILED) return 'error'
-  return 'default'
 }
 
 const stepColumns: ColumnsType<DiagStep> = [
@@ -240,7 +234,7 @@ export default function DiagnosticsPanel() {
                     <Tag color={h.heal ? 'blue' : 'default'}>{h.heal ? '自愈' : '只读'}</Tag>
                     <Text>{h.summary?.issue_count ?? 0} 项问题</Text>
                     {(h.steps ?? []).map((s) => (
-                      <Tag key={s.step} color={stepStatusColor(s.status)}>
+                      <Tag key={s.step} color={stepBadgeStatus(s.status)}>
                         {s.step}：{s.status}
                       </Tag>
                     ))}

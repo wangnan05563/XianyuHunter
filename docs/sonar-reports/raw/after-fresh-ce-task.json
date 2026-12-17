@@ -1,0 +1,24 @@
+{
+  "task": {
+    "id": "9c2c99ec-d6c7-4991-be86-45d5b44a7906",
+    "type": "REPORT",
+    "componentId": "dbee36d8-6020-4710-8c27-3a2e79808c8e",
+    "componentKey": "xianyu_hunter",
+    "componentName": "Xianyu Hunter",
+    "componentQualifier": "TRK",
+    "analysisId": "a95426bc-bdab-41c0-9d18-9c62b673f67e",
+    "status": "SUCCESS",
+    "submittedAt": "2026-12-17T19:57:08+08:00",
+    "submitterLogin": "admin",
+    "startedAt": "2026-12-17T19:57:08+08:00",
+    "executedAt": "2026-12-17T20:02:38+08:00",
+    "executionTimeMs": 329736,
+    "hasScannerContext": true,
+    "warningCount": 2,
+    "warnings": [
+      "An error occurred while trying to import coverage report(s)",
+      "An error occurred while trying to import XUnit report(s): 'xunit-reports/xunit-result-*.xml'"
+    ],
+    "infoMessages": []
+  }
+}

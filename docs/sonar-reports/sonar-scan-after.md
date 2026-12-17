@@ -1,5 +1,67 @@
 # SonarQube 扫描报告（修复后最终复扫）
 
+> 2026-12-17 晚补充：已对提交 `e4cf978`（含最终版 `useSheetSync.ts`）在当前工作区用独立全新数据库再次完成全量扫描，CE `SUCCESS`，**OPEN 0、Quality Gate OK**。见 §0。
+>
+> 2026-12-17 深夜补充（**交付前最终口径**）：代码冻结后（含本轮前端 `DiagnosticsPanel.tsx` 守卫测试修复与 `tests/test_accounts_proxies.py` flaky 修复，工作区未再改动）再次全量复扫，CE `SUCCESS`，**OPEN 0、Quality Gate OK**。见 §0-F。
+
+## 0-F. 交付前冻结工作区最终复扫（2026-12-17 22:11–22:58，最终验收口径）
+
+- 代码状态：`main` @ `e4cf9788199363b1fdd0afa349473cd5cbf59942` + 未提交工作区改动（`frontend/src/pages/Accounts/DiagnosticsPanel.tsx` 改用 `DIAG_STEP_STATUS` 常量并合并重复函数；`tests/test_accounts_proxies.py` 固定加权随机分支消除 flaky）。扫描期间代码未再改动（scanner 日志无 `inconsistent highlighting` 告警）。
+- 引擎：SonarQube Community Build 26.1.0.118079（`http://127.0.0.1:19120`，projectKey `xianyu_hunter`）+ SonarScanner CLI 8.0.1.6346
+- 扫描任务：scanner 22:11:12 启动 → 22:58:19 `EXECUTION SUCCESS`（总耗时 47:03）；CE 任务 `8f98252c-aafb-49bb-8a63-b28b56850a56`（analysisId `7a436e0c-0586-4d5b-8a50-88a6d75b1899`）于 22:53 启动并 `SUCCESS`
+- 扫描范围：834 source files 全量分析
+- 告警：仅有 2 条 `Missing blame information`（上述 2 个尚未提交的修改文件，属预期），无其他告警
+
+| 指标 | 基线 | 修复后（§0，提交 `e4cf978`） | 交付前冻结工作区（本节） |
+|---|---:|---:|---:|
+| OPEN issues | 210 | 0 | **0**（BLOCKER/CRITICAL/MAJOR/MINOR/INFO 均为 0） |
+| bugs / vulnerabilities / code_smells | 4 / 0 / 206 | 0 / 0 / 0 | **0 / 0 / 0** |
+| sqale_index（技术债，分钟） | 1432 | 0 | **0**（debt_ratio 0.0%） |
+| reliability_rating / security_rating / sqale_rating | 3.0 / 1.0 / 1.0 | 1.0 / 1.0 / 1.0 | **1.0 / 1.0 / 1.0** |
+| security_hotspots | 62 | 62 | **62**（待人工复核项，非 issue） |
+| duplicated_lines_density | 0.8% | 0.8% | **0.8%**（72 blocks） |
+| ncloc | 124841 | 125061 | **125056** |
+| complexity / cognitive_complexity | 24778 / 18149 | 24776 / 18017 | **24773 / 18015** |
+| Quality Gate | — | OK | **OK** |
+
+- 原始数据：`raw/after-frozen-issues.json`、`raw/after-frozen-measures.json`、`raw/after-frozen-qualitygate.json`、`raw/after-frozen-hotspots.json`、`raw/after-frozen-ce-task.json`；扫描器日志：`scan-frozen-scanner.log`。
+
+## 0. 交付提交 `e4cf978` 的独立全新实例复扫（前一次验收口径）
+
+- 扫描日期：2026-12-17 19:20–20:00（Asia/Shanghai）
+- 代码版本：`main` @ `e4cf9788199363b1fdd0afa349473cd5cbf59942`（源码与提交一致，含 `useSheetSync.ts`、`SheetTabs.tsx`、`SheetWorkspace.test.tsx`、`test-setup.ts` 最终改动；仅额外存在未跟踪的覆盖率占位文件供扫描器跳过外部目录）
+- 引擎：全新空库 SonarQube Community Build 26.1.0.118079（`http://127.0.0.1:19120`，projectKey `xianyu_hunter`）+ SonarScanner CLI 8.0.1.6346
+- 扫描任务：scanner 19:20:10 启动 → 19:57:08 上传成功 → CE 任务 `9c2c99ec-d6c7-4991-be86-45d5b44a7906` 于 20:02:38 处理完成（`SUCCESS`，耗时 329.7s）
+- 扫描范围：834 source files 全量分析（含全部后端与前端最后提交代码）；SCM revision ID 确认 `e4cf9788199363b1fdd0afa349473cd5cbf59942`
+
+| 指标 | 基线（旧实例） | 修复后（旧实例） | 全新实例复扫 `e4cf978` |
+|---|---:|---:|---:|
+| OPEN issues | 210 | 0 | **0** |
+| bugs | 4 | 0 | **0** |
+| vulnerabilities | 0 | 0 | **0** |
+| code_smells | 206 | 0 | **0** |
+| sqale_index | 1432 | 0 | **0** |
+| reliability_rating | 3.0 | 1.0 | **1.0** |
+| security_rating | 1.0 | 1.0 | **1.0** |
+| sqale_rating | 1.0 | 1.0 | **1.0** |
+| duplicated_lines_density | 0.8% | 0.8% | **0.8%** |
+| ncloc | 124841 | 125062 | 125061 |
+| files | — | 596 | 596 |
+| functions | — | 8854 | 8852 |
+| complexity | 24778 | 24778 | 24776 |
+| cognitive_complexity | 18149 | 18017 | 18017 |
+| comment_lines_density | 18.9% | 18.8% | 18.8% |
+| security_hotspots | 62 | 62 | 62（均未复核，非 issue） |
+| Quality Gate | — | OK | **OK**（new_violations=0，新代码重复率 0.0%） |
+
+- 说明：全新实例未加载覆盖率报告（旧实例的 `coverage.xml`/前端 `lcov.info` 已在清理阶段删除），故该实例 coverage 显示 0.0%，为**未导入覆盖率**所致，不代表代码覆盖率下降；有覆盖率的度量为旧实例的 55.5%（Python）。
+- 该次扫描全部代码已在最终提交之后未再改动。
+- 原始数据：`raw/after-fresh-*`，扫描器日志：`scan-fresh-head-scanner.log`。
+
+---
+
+以下为同日早些时候在第一轮隔离实例上的复扫记录（指标口径一致）。
+
 - 扫描日期：2026-12-17（Asia/Shanghai）
 - 项目：`XianyuHunter`（Sonar projectKey：`xianyu_hunter`）
 - 扫描版本：`main` @ `185f491` + 本轮质量修复改动（工作区，未提交）

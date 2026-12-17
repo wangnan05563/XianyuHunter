@@ -1,0 +1,23 @@
+{
+  "task": {
+    "id": "8f98252c-aafb-49bb-8a63-b28b56850a56",
+    "type": "REPORT",
+    "componentId": "dbee36d8-6020-4710-8c27-3a2e79808c8e",
+    "componentKey": "xianyu_hunter",
+    "componentName": "Xianyu Hunter",
+    "componentQualifier": "TRK",
+    "analysisId": "7a436e0c-0586-4d5b-8a50-88a6d75b1899",
+    "status": "SUCCESS",
+    "submittedAt": "2026-12-17T22:53:07+08:00",
+    "submitterLogin": "admin",
+    "startedAt": "2026-12-17T22:53:08+08:00",
+    "executedAt": "2026-12-17T23:03:53+08:00",
+    "executionTimeMs": 645087,
+    "hasScannerContext": true,
+    "warningCount": 1,
+    "warnings": [
+      "Missing blame information for 2 files. This may lead to some features not working correctly. Please check the analysis logs and refer to <a href=\"https://docs.sonarsource.com/sonarqube-community-build/analyzing-source-code/scm-integration/\" rel=\"noopener noreferrer\" target=\"_blank\">the documentation</a>."
+    ],
+    "infoMessages": []
+  }
+}
