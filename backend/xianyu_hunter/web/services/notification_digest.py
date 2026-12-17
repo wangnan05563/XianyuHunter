@@ -296,7 +296,13 @@ class NotificationDigestService:
             return []
         return [self._materialize_summary(user_id, due_buckets, items, interval)]
 
-    def _due_buckets(  # NOSONAR - 小时/天窗口到期判定与 digest_time 门禁顺序展开，便于对照口径
+    def _day_bucket_due(self, key: str, now: datetime) -> bool:
+        """天模式窗口门禁：须已过摘要时间点，且不能是尚未结束的今日窗口。"""
+        cfg = self.config()
+        gate = _parse_hhmm(cfg.digest_time if cfg else "09:00")
+        return now.time() >= gate and key != bucket_key_for(now, "day")
+
+    def _due_buckets(
         self, user_id: str, interval: str, now: datetime, max_buckets: int
     ) -> list[str]:
         """到期窗口：小时模式取已结束的小时；天模式仅在 digest_time 后取昨日及更早"""
@@ -309,15 +315,8 @@ class NotificationDigestService:
             end = _bucket_end(key)
             if end is None or end > now:
                 continue
-            if interval == "day":
-                cfg = self.config()
-                gate = _parse_hhmm(cfg.digest_time if cfg else "09:00")
-                # 今日窗口还没结束，只有昨日以前才可发
-                if now.time() < gate:
-                    # 未到每日摘要时间，所有天窗口都先压住
-                    continue
-                if key == bucket_key_for(now, "day"):
-                    continue
+            if interval == "day" and not self._day_bucket_due(key, now):
+                continue
             due.append(key)
             if len(due) >= max_buckets:
                 break

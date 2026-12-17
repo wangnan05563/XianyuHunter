@@ -47,7 +47,23 @@ def _is_sensitive_path(path: str) -> bool:
     return any(h in low for h in _SENSITIVE_HINTS)
 
 
-def _diff(a: dict, b: dict, prefix: str = "") -> list[dict]:  # NOSONAR - 递归配置 diff 需在同一函数内处理 dict 下钻与增删改三态
+def _diff_entry(path: str, av: Any, bv: Any) -> dict:
+    """构造单条 diff 项（敏感路径值脱敏为空串）。"""
+    if av and bv:
+        op = "modify"
+    elif bv:
+        op = "add"
+    else:
+        op = "remove"
+    sensitive = _is_sensitive_path(path)
+    return {
+        "path": path, "op": op,
+        "old": "" if av is None or sensitive else json.dumps(av, ensure_ascii=False),
+        "new": "" if bv is None or sensitive else json.dumps(bv, ensure_ascii=False),
+    }
+
+
+def _diff(a: dict, b: dict, prefix: str = "") -> list[dict]:
     """递归 {path, op, old, new} diff（与配置预览同构，值 JSON 序列化保留类型）"""
     out: list[dict] = []
     for k in sorted(set(a.keys()) | set(b.keys())):
@@ -56,17 +72,7 @@ def _diff(a: dict, b: dict, prefix: str = "") -> list[dict]:  # NOSONAR - 递归
         if isinstance(av, dict) and isinstance(bv, dict):
             out.extend(_diff(av, bv, path))
         elif av != bv:
-            if av and bv:
-                op = "modify"
-            elif bv:
-                op = "add"
-            else:
-                op = "remove"
-            out.append({
-                "path": path, "op": op,
-                "old": "" if av is None or _is_sensitive_path(path) else json.dumps(av, ensure_ascii=False),
-                "new": "" if bv is None or _is_sensitive_path(path) else json.dumps(bv, ensure_ascii=False),
-            })
+            out.append(_diff_entry(path, av, bv))
     return out
 
 

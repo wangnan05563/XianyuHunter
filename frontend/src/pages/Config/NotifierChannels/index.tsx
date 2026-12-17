@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   App as AntdApp,
@@ -61,7 +61,7 @@ function timeToPickerValue(value: string): Dayjs | null {
 }
 
 /** 页面外壳提供 AntdApp 上下文，避免静态 message 在暗色主题下告警。 */
-export default function NotifierChannels() { // NOSONAR S3776：页面级容器组件，主体为组合式子组件与条件渲染；再拆分需跨组件传参与状态提升，回归风险大于收益
+export default function NotifierChannels() {
   return (
     <AntdApp component={false}>
       <NotifierChannelsContent />
@@ -69,7 +69,7 @@ export default function NotifierChannels() { // NOSONAR S3776：页面级容器�
   )
 }
 
-function NotifierChannelsContent() { // NOSONAR S3776：页面级容器组件，主体为组合式子组件与条件渲染；再拆分需跨组件传参与状态提升，回归风险大于收益
+function NotifierChannelsContent() {
   const { message } = AntdApp.useApp()
   const { token } = theme.useToken()
   const {
@@ -113,9 +113,6 @@ function NotifierChannelsContent() { // NOSONAR S3776：页面级容器组件，
   const enabledChannels = ready ? getEnabledChannels(ready.notifier) : []
   const displayEvents = ready ? filterSubscribedEvents(ready.notifier.subscribed_events) : []
   const legacyEvents = ready ? getLegacySubscribedEvents(ready.notifier.subscribed_events) : []
-  const digestEnabled = ready?.notifier.quiet_hours.digest_enabled ?? true
-  const digestInterval = ready?.notifier.quiet_hours.digest_interval ?? 'hour'
-  const bypassSeverities = ready?.notifier.quiet_hours.bypass_severities ?? ['critical']
 
   const groups = useMemo(() => {
     const result: Record<Pricing, ChannelDef[]> = { free: [], freemium: [], paid: [] }
@@ -287,67 +284,17 @@ function NotifierChannelsContent() { // NOSONAR S3776：页面级容器组件，
     </div>
   )
 
-  let body: ReactNode
   if (!ready) {
-    if (configError) {
-      body = (
-        <Alert
-          type="error"
-          showIcon
-          message="通知渠道配置加载失败"
-          description={`${configError}。请检查后端服务或网络后重试，避免在默认值上覆盖真实配置。`}
-          action={(
-            <TipButton
-              tip="重新加载通知渠道配置"
-              size="small"
-              onClick={() => { void load() }}
-              loading={configLoading}
-              data-testid="notifier-config-retry"
-            >
-              重试
-            </TipButton>
-          )}
-          data-testid="notifier-config-config-error"
-        />
-      )
-    } else if (config) {
-      body = (
-        <Alert
-          type="error"
-          showIcon
-          message="通知渠道配置不完整，无法编辑"
-          description={`${configIssue}。本页同时读写 notifier 段与 13 个顶层凭据字段；请重新加载，确认后端返回完整数据。`}
-          action={(
-            <TipButton
-              tip="重新加载通知渠道配置"
-              size="small"
-              onClick={() => { void load() }}
-              loading={configLoading}
-              data-testid="notifier-config-retry"
-            >
-              重试
-            </TipButton>
-          )}
-          data-testid="notifier-config-config-missing"
-        />
-      )
-    } else {
-      body = (
-        <div
-          data-testid="notifier-config-loading"
-          style={{ minHeight: 320, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Spin tip="正在加载通知渠道配置…" size="large">
-            <div style={{ width: 260, height: 90 }} />
-          </Spin>
-        </div>
-      )
-    }
-
     return (
       <div className="page-container" data-testid="notifier-config-page">
         {header}
-        {body}
+        <NotifierUnavailable
+          configError={configError}
+          config={config}
+          configIssue={configIssue}
+          configLoading={configLoading}
+          onReload={() => { void load() }}
+        />
       </div>
     )
   }
@@ -357,7 +304,123 @@ function NotifierChannelsContent() { // NOSONAR S3776：页面级容器组件，
   return (
     <div className="page-container" data-testid="notifier-config-page">
       {header}
+      <NotifierConfigAlerts validationError={validationError} warnings={warnings} />
+      <div className="notifier-layout">
+        <NotifierChannelsPanel
+          channelList={channelList}
+          enabledCount={enabledChannels.length}
+          groups={groups}
+          activeConfig={activeConfig}
+          testingChannel={testingChannel}
+          token={token}
+          onToggleChannel={toggleChannel}
+          onUpdateChannelField={updateChannelField}
+          onTest={(key) => { void handleTest(key) }}
+        />
+        <div className="notifier-side">
+          <NotifierQuietHoursCard ready={ready} token={token} onUpdateQuietHours={updateQuietHours} />
+          <NotifierEventsCard
+            displayEvents={displayEvents}
+            legacyEvents={legacyEvents}
+            token={token}
+            onEventChange={handleEventChange}
+          />
+        </div>
+      </div>
+      <DiffPreviewModal
+        open={diffModalOpen}
+        diffChanges={diffChanges}
+        config={config}
+        loading={saving}
+        onCancel={() => setDiffModalOpen(false)}
+        onConfirm={() => { void handleConfirmSave() }}
+      />
+    </div>
+  )
+}
 
+type NotifierReady = NonNullable<ReturnType<typeof getNotifierReadyConfig>>
+type QuietHoursUpdater = (patch: Partial<AppConfig['notifier']['quiet_hours']>) => void
+type ThemeToken = ReturnType<typeof theme.useToken>['token']
+
+function NotifierUnavailable({
+  configError,
+  config,
+  configIssue,
+  configLoading,
+  onReload,
+}: {
+  readonly configError: string | null
+  readonly config: AppConfig | null
+  readonly configIssue: string | null
+  readonly configLoading: boolean
+  readonly onReload: () => void
+}) {
+  if (configError) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        message="通知渠道配置加载失败"
+        description={`${configError}。请检查后端服务或网络后重试，避免在默认值上覆盖真实配置。`}
+        action={(
+          <TipButton
+            tip="重新加载通知渠道配置"
+            size="small"
+            onClick={onReload}
+            loading={configLoading}
+            data-testid="notifier-config-retry"
+          >
+            重试
+          </TipButton>
+        )}
+        data-testid="notifier-config-config-error"
+      />
+    )
+  }
+  if (config) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        message="通知渠道配置不完整，无法编辑"
+        description={`${configIssue ?? ''}。本页同时读写 notifier 段与 13 个顶层凭据字段；请重新加载，确认后端返回完整数据。`}
+        action={(
+          <TipButton
+            tip="重新加载通知渠道配置"
+            size="small"
+            onClick={onReload}
+            loading={configLoading}
+            data-testid="notifier-config-retry"
+          >
+            重试
+          </TipButton>
+        )}
+        data-testid="notifier-config-config-missing"
+      />
+    )
+  }
+  return (
+    <div
+      data-testid="notifier-config-loading"
+      style={{ minHeight: 320, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Spin tip="正在加载通知渠道配置…" size="large">
+        <div style={{ width: 260, height: 90 }} />
+      </Spin>
+    </div>
+  )
+}
+
+function NotifierConfigAlerts({
+  validationError,
+  warnings,
+}: {
+  readonly validationError: string | null
+  readonly warnings: string[]
+}) {
+  return (
+    <>
       {validationError && (
         <Alert
           type="error"
@@ -368,7 +431,6 @@ function NotifierChannelsContent() { // NOSONAR S3776：页面级容器组件，
           data-testid="notifier-config-validation"
         />
       )}
-
       {warnings.length > 0 && (
         <Alert
           type="warning"
@@ -383,271 +445,315 @@ function NotifierChannelsContent() { // NOSONAR S3776：页面级容器组件，
           data-testid="notifier-config-warning"
         />
       )}
+    </>
+  )
+}
 
-      <div className="notifier-layout">
-        <div className="notifier-main">
-          <Card
-            title={(
-              <span className="notifier-summary">
-                <span>推送渠道</span>
-                <Tag>{channelList.length} 个渠道</Tag>
-                <Tag color={enabledChannels.length > 0 ? 'green' : 'default'}>{enabledChannels.length} 个已启用</Tag>
+function NotifierChannelsPanel({
+  channelList,
+  enabledCount,
+  groups,
+  activeConfig,
+  testingChannel,
+  token,
+  onToggleChannel,
+  onUpdateChannelField,
+  onTest,
+}: {
+  readonly channelList: ChannelDef[]
+  readonly enabledCount: number
+  readonly groups: Record<Pricing, ChannelDef[]>
+  readonly activeConfig: AppConfig
+  readonly testingChannel: string | null
+  readonly token: ThemeToken
+  readonly onToggleChannel: (key: string, enabled: boolean) => void
+  readonly onUpdateChannelField: (channelKey: string, fieldKey: string, value: string) => void
+  readonly onTest: (key: string) => void
+}) {
+  return (
+    <div className="notifier-main">
+      <Card
+        title={(
+          <span className="notifier-summary">
+            <span>推送渠道</span>
+            <Tag>{channelList.length} 个渠道</Tag>
+            <Tag color={enabledCount > 0 ? 'green' : 'default'}>{enabledCount} 个已启用</Tag>
+          </span>
+        )}
+        styles={CARD_STYLES}
+        data-testid="notifier-channels-card"
+      >
+        {PRICING_ORDER.map((pricing) => groups[pricing].length > 0 && (
+          <div key={pricing} className="notifier-channel-group">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0 10px' }}>
+              <Tag color={pricingMeta[pricing].color}>{pricingMeta[pricing].label}</Tag>
+              <span style={{ fontSize: 12, color: token.colorTextTertiary }}>
+                {groups[pricing].length} 个渠道
               </span>
-            )}
-            styles={CARD_STYLES}
-            data-testid="notifier-channels-card"
-          >
-            {PRICING_ORDER.map((pricing) => groups[pricing].length > 0 && (
-              <div key={pricing} className="notifier-channel-group">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0 10px' }}>
-                  <Tag color={pricingMeta[pricing].color}>{pricingMeta[pricing].label}</Tag>
-                  <span style={{ fontSize: 12, color: token.colorTextTertiary }}>
-                    {groups[pricing].length} 个渠道
-                  </span>
-                </div>
-                <div className="notifier-channel-grid">
-                  {groups[pricing].map((channel) => (
-                    <ChannelCard
-                      key={channel.key}
-                      channel={channel}
-                      config={activeConfig}
-                      testing={testingChannel === channel.key}
-                      anyTesting={testingChannel !== null}
-                      onToggle={toggleChannel}
-                      onFieldChange={updateChannelField}
-                      onTest={(key) => { void handleTest(key) }}
-                    />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </Card>
-
-          <Alert
-            type="info"
-            showIcon
-            message="推送方式"
-            description="后端会向所有已启用渠道并发发送同一事件，不做失败降级；全部渠道关闭时，重启后回退到 default_channels 兜底。"
-            data-testid="notifier-push-semantics"
-          />
-        </div>
-
-        <div className="notifier-side">
-          <Card
-            title="免打扰时段"
-            styles={CARD_STYLES}
-            data-testid="notifier-quiet-card"
-          >
-            <div className="notifier-quiet-head">
-              <div>
-                <div style={{ fontWeight: 500 }}>启用免打扰</div>
-                <div style={{ marginTop: 2, fontSize: 12, color: token.colorTextTertiary }}>
-                  静默期内按下方穿透规则放行，其余事件进入摘要队列
-                </div>
-              </div>
-              <Switch
-                checked={ready.notifier.quiet_hours.enabled}
-                onChange={(v) => updateQuietHours({ enabled: v })}
-                aria-label="启用免打扰"
-                data-testid="notifier-quiet-switch"
-              />
             </div>
-
-            <div style={{ marginTop: 14 }}>
-              <div className="notifier-quiet-times">
-                <div className="notifier-quiet-time-field">
-                  <label htmlFor="notifier-quiet-start" className="notifier-field-label">
-                    开始
-                  </label>
-                  <TimePicker
-                    id="notifier-quiet-start"
-                    aria-label="免打扰开始时间"
-                    value={timeToPickerValue(ready.notifier.quiet_hours.start)}
-                    format="HH:mm"
-                    minuteStep={1}
-                    allowClear={false}
-                    disabled={!ready.notifier.quiet_hours.enabled}
-                    onChange={(v) => {
-                      if (v) updateQuietHours({ start: v.format('HH:mm') })
-                    }}
-                    data-testid="notifier-quiet-start"
-                  />
-                </div>
-                <span className="notifier-quiet-arrow" aria-hidden="true">→</span>
-                <div className="notifier-quiet-time-field">
-                  <label htmlFor="notifier-quiet-end" className="notifier-field-label">
-                    结束
-                  </label>
-                  <TimePicker
-                    id="notifier-quiet-end"
-                    aria-label="免打扰结束时间"
-                    value={timeToPickerValue(ready.notifier.quiet_hours.end)}
-                    format="HH:mm"
-                    minuteStep={1}
-                    allowClear={false}
-                    disabled={!ready.notifier.quiet_hours.enabled}
-                    onChange={(v) => {
-                      if (v) updateQuietHours({ end: v.format('HH:mm') })
-                    }}
-                    data-testid="notifier-quiet-end"
-                  />
-                </div>
-              </div>
-              <div style={{ marginTop: 6, fontSize: 12, color: token.colorTextTertiary }}>
-                {formatQuietWindow(ready.notifier.quiet_hours.start, ready.notifier.quiet_hours.end)}
-              </div>
-            </div>
-
-            <div style={{ marginTop: 16 }}>
-              <QuietHoursTimeline
-                start={ready.notifier.quiet_hours.start}
-                end={ready.notifier.quiet_hours.end}
-              />
-            </div>
-
-            <Divider />
-
-            <Space direction="vertical" size={8}>
-              <Checkbox
-                checked={ready.notifier.quiet_hours.critical_only}
-                disabled={!ready.notifier.quiet_hours.enabled}
-                onChange={(e) => updateQuietHours({ critical_only: e.target.checked })}
-              >
-                仅穿透规则允许的事件可推送（其余事件落本地摘要）
-              </Checkbox>
-              <Checkbox
-                checked={ready.notifier.quiet_hours.weekend_only}
-                disabled={!ready.notifier.quiet_hours.enabled}
-                onChange={(e) => updateQuietHours({ weekend_only: e.target.checked })}
-              >
-                仅周末启用（工作日保持全量推送）
-              </Checkbox>
-            </Space>
-
-            <Divider />
-
-            <Space direction="vertical" size={10} style={{ width: '100%' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div>
-                  <div style={{ fontWeight: 500 }}>免打扰期间生成摘要</div>
-                  <div style={{ fontSize: 12, color: token.colorTextTertiary }}>
-                    被抑制事件按窗口合并，摘要进入行动中心，附每类事件深链
-                  </div>
-                </div>
-                <Switch
-                  checked={digestEnabled}
-                  disabled={!ready.notifier.quiet_hours.enabled}
-                  onChange={(v) => updateQuietHours({ digest_enabled: v })}
-                  aria-label="生成免打扰摘要"
-                  data-testid="notifier-digest-switch"
+            <div className="notifier-channel-grid">
+              {groups[pricing].map((channel) => (
+                <ChannelCard
+                  key={channel.key}
+                  channel={channel}
+                  config={activeConfig}
+                  testing={testingChannel === channel.key}
+                  anyTesting={testingChannel !== null}
+                  onToggle={onToggleChannel}
+                  onFieldChange={onUpdateChannelField}
+                  onTest={onTest}
                 />
-              </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <span style={{ fontSize: 12 }}>汇总粒度</span>
-                <Select
-                  size="small"
-                  value={digestInterval}
-                  disabled={!ready.notifier.quiet_hours.enabled || !digestEnabled}
-                  onChange={(v) => updateQuietHours({ digest_interval: v })}
-                  options={[
-                    { value: 'hour', label: '每小时' },
-                    { value: 'day', label: '每天' },
-                  ]}
-                  style={{ width: 96 }}
-                  aria-label="摘要汇总粒度"
-                />
-                {digestInterval === 'day' && (
-                  <TimePicker
-                    size="small"
-                    aria-label="每日摘要时间"
-                    format="HH:mm"
-                    minuteStep={5}
-                    allowClear={false}
-                    disabled={!ready.notifier.quiet_hours.enabled || !digestEnabled}
-                    value={timeToPickerValue(ready.notifier.quiet_hours.digest_time ?? '09:00')}
-                    onChange={(v) => {
-                      if (v) updateQuietHours({ digest_time: v.format('HH:mm') })
-                    }}
-                  />
-                )}
-              </div>
-              <Checkbox
-                checked={bypassSeverities.includes('important')}
-                disabled={!ready.notifier.quiet_hours.enabled || !ready.notifier.quiet_hours.critical_only}
-                onChange={(e) => updateQuietHours({
-                  bypass_severities: e.target.checked ? ['critical', 'important'] : ['critical'],
-                })}
-              >
-                重要（important）事件也穿透；critical 始终穿透
-              </Checkbox>
-              <Select
-                mode="tags"
-                size="small"
-                allowClear
-                value={ready.notifier.quiet_hours.bypass_events ?? []}
-                disabled={!ready.notifier.quiet_hours.enabled || !ready.notifier.quiet_hours.critical_only}
-                onChange={(values) => updateQuietHours({ bypass_events: values.map(String) })}
-                options={notifiableEventTypes.map((event) => ({ value: event.key, label: event.label }))}
-                placeholder="额外穿透事件（可选，如 BUY_SUCCEEDED）"
-                aria-label="额外穿透事件"
-              />
-            </Space>
-          </Card>
-
-          <Card
-            title={`事件订阅规则（${notifiableEventTypes.length} 种可推送事件）`}
-            styles={CARD_STYLES}
-            data-testid="notifier-events-card"
-          >
-            <div style={{ marginBottom: 10, fontSize: 12, color: token.colorTextTertiary }}>
-              勾选需要推送的事件；空订阅会被后端回退成默认订阅，因此至少保留 1 项。
+              ))}
             </div>
-            <fieldset aria-label="事件订阅规则" style={{ border: 0, padding: 0, margin: 0 }}>
-              <Checkbox.Group
-                value={displayEvents}
-                onChange={handleEventChange}
-                style={{ width: '100%' }}
-              >
-                <div className="notifier-event-grid">
-                  {notifiableEventTypes.map((event) => (
-                    <Checkbox key={event.key} value={event.key} className="notifier-event-checkbox">
-                      <Space size={6}>
-                        <Tag color={severityColors[event.severity]} style={{ fontSize: 10, margin: 0 }}>
-                          {severityLabels[event.severity] ?? event.severity}
-                        </Tag>
-                        <span>{event.label}</span>
-                      </Space>
-                    </Checkbox>
-                  ))}
-                </div>
-              </Checkbox.Group>
-            </fieldset>
-
-            <Divider />
-
-            <div style={{ fontSize: 12, color: token.colorTextTertiary }}>
-              <BellOutlined /> 已订阅 {displayEvents.length} / {notifiableEventTypes.length} 种可推送事件
-            </div>
-            {legacyEvents.length > 0 && (
-              <div style={{ marginTop: 8, fontSize: 12, color: token.colorWarning }}>
-                当前配置含 {legacyEvents.length} 个仅写入时间线的事件；重新勾选订阅后会自动清理。
-              </div>
-            )}
-            <div className="notifier-event-note">
-              另有 {DB_ONLY_EVENT_KEYS.length} 种维护/生命周期事件只写入时间线，不会触发通知，已从本列表隐藏。
-            </div>
-          </Card>
-        </div>
-      </div>
-
-      <DiffPreviewModal
-        open={diffModalOpen}
-        diffChanges={diffChanges}
-        config={config}
-        loading={saving}
-        onCancel={() => setDiffModalOpen(false)}
-        onConfirm={() => { void handleConfirmSave() }}
+          </div>
+        ))}
+      </Card>
+      <Alert
+        type="info"
+        showIcon
+        message="推送方式"
+        description="后端会向所有已启用渠道并发发送同一事件，不做失败降级；全部渠道关闭时，重启后回退到 default_channels 兜底。"
+        data-testid="notifier-push-semantics"
       />
     </div>
+  )
+}
+
+function NotifierQuietHoursCard({
+  ready,
+  token,
+  onUpdateQuietHours,
+}: {
+  readonly ready: NotifierReady
+  readonly token: ThemeToken
+  readonly onUpdateQuietHours: QuietHoursUpdater
+}) {
+  const quiet = ready.notifier.quiet_hours
+  const digestEnabled = quiet.digest_enabled ?? true
+  const digestInterval = quiet.digest_interval ?? 'hour'
+  const bypassSeverities = quiet.bypass_severities ?? ['critical']
+  const digestDisabled = !quiet.enabled || !digestEnabled
+  const bypassDisabled = !quiet.enabled || !quiet.critical_only
+  return (
+    <Card title="免打扰时段" styles={CARD_STYLES} data-testid="notifier-quiet-card">
+      <div className="notifier-quiet-head">
+        <div>
+          <div style={{ fontWeight: 500 }}>启用免打扰</div>
+          <div style={{ marginTop: 2, fontSize: 12, color: token.colorTextTertiary }}>
+            静默期内按下方穿透规则放行，其余事件进入摘要队列
+          </div>
+        </div>
+        <Switch
+          checked={quiet.enabled}
+          onChange={(v) => onUpdateQuietHours({ enabled: v })}
+          aria-label="启用免打扰"
+          data-testid="notifier-quiet-switch"
+        />
+      </div>
+      <div style={{ marginTop: 14 }}>
+        <div className="notifier-quiet-times">
+          <QuietTimeField
+            id="notifier-quiet-start"
+            label="开始"
+            ariaLabel="免打扰开始时间"
+            value={quiet.start}
+            disabled={!quiet.enabled}
+            onPick={(value) => onUpdateQuietHours({ start: value })}
+          />
+          <span className="notifier-quiet-arrow" aria-hidden="true">→</span>
+          <QuietTimeField
+            id="notifier-quiet-end"
+            label="结束"
+            ariaLabel="免打扰结束时间"
+            value={quiet.end}
+            disabled={!quiet.enabled}
+            onPick={(value) => onUpdateQuietHours({ end: value })}
+          />
+        </div>
+        <div style={{ marginTop: 6, fontSize: 12, color: token.colorTextTertiary }}>
+          {formatQuietWindow(quiet.start, quiet.end)}
+        </div>
+      </div>
+      <div style={{ marginTop: 16 }}>
+        <QuietHoursTimeline start={quiet.start} end={quiet.end} />
+      </div>
+      <Divider />
+      <Space direction="vertical" size={8}>
+        <Checkbox
+          checked={quiet.critical_only}
+          disabled={!quiet.enabled}
+          onChange={(e) => onUpdateQuietHours({ critical_only: e.target.checked })}
+        >
+          仅穿透规则允许的事件可推送（其余事件落本地摘要）
+        </Checkbox>
+        <Checkbox
+          checked={quiet.weekend_only}
+          disabled={!quiet.enabled}
+          onChange={(e) => onUpdateQuietHours({ weekend_only: e.target.checked })}
+        >
+          仅周末启用（工作日保持全量推送）
+        </Checkbox>
+      </Space>
+      <Divider />
+      <Space direction="vertical" size={10} style={{ width: '100%' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <div style={{ fontWeight: 500 }}>免打扰期间生成摘要</div>
+            <div style={{ fontSize: 12, color: token.colorTextTertiary }}>
+              被抑制事件按窗口合并，摘要进入行动中心，附每类事件深链
+            </div>
+          </div>
+          <Switch
+            checked={digestEnabled}
+            disabled={!quiet.enabled}
+            onChange={(v) => onUpdateQuietHours({ digest_enabled: v })}
+            aria-label="生成免打扰摘要"
+            data-testid="notifier-digest-switch"
+          />
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <span style={{ fontSize: 12 }}>汇总粒度</span>
+          <Select
+            size="small"
+            value={digestInterval}
+            disabled={digestDisabled}
+            onChange={(v) => onUpdateQuietHours({ digest_interval: v })}
+            options={[
+              { value: 'hour', label: '每小时' },
+              { value: 'day', label: '每天' },
+            ]}
+            style={{ width: 96 }}
+            aria-label="摘要汇总粒度"
+          />
+          {digestInterval === 'day' && (
+            <TimePicker
+              size="small"
+              aria-label="每日摘要时间"
+              format="HH:mm"
+              minuteStep={5}
+              allowClear={false}
+              disabled={digestDisabled}
+              value={timeToPickerValue(quiet.digest_time ?? '09:00')}
+              onChange={(v) => {
+                if (v) onUpdateQuietHours({ digest_time: v.format('HH:mm') })
+              }}
+            />
+          )}
+        </div>
+        <Checkbox
+          checked={bypassSeverities.includes('important')}
+          disabled={bypassDisabled}
+          onChange={(e) => onUpdateQuietHours({
+            bypass_severities: e.target.checked ? ['critical', 'important'] : ['critical'],
+          })}
+        >
+          重要（important）事件也穿透；critical 始终穿透
+        </Checkbox>
+        <Select
+          mode="tags"
+          size="small"
+          allowClear
+          value={quiet.bypass_events ?? []}
+          disabled={bypassDisabled}
+          onChange={(values) => onUpdateQuietHours({ bypass_events: values.map(String) })}
+          options={notifiableEventTypes.map((event) => ({ value: event.key, label: event.label }))}
+          placeholder="额外穿透事件（可选，如 BUY_SUCCEEDED）"
+          aria-label="额外穿透事件"
+        />
+      </Space>
+    </Card>
+  )
+}
+
+function QuietTimeField({
+  id,
+  label,
+  ariaLabel,
+  value,
+  disabled,
+  onPick,
+}: {
+  readonly id: string
+  readonly label: string
+  readonly ariaLabel: string
+  readonly value: string
+  readonly disabled: boolean
+  readonly onPick: (value: string) => void
+}) {
+  return (
+    <div className="notifier-quiet-time-field">
+      <label htmlFor={id} className="notifier-field-label">
+        {label}
+      </label>
+      <TimePicker
+        id={id}
+        aria-label={ariaLabel}
+        value={timeToPickerValue(value)}
+        format="HH:mm"
+        minuteStep={1}
+        allowClear={false}
+        disabled={disabled}
+        onChange={(v) => {
+          if (v) onPick(v.format('HH:mm'))
+        }}
+        data-testid={id}
+      />
+    </div>
+  )
+}
+
+function NotifierEventsCard({
+  displayEvents,
+  legacyEvents,
+  token,
+  onEventChange,
+}: {
+  readonly displayEvents: string[]
+  readonly legacyEvents: string[]
+  readonly token: ThemeToken
+  readonly onEventChange: (values: Array<string | number>) => void
+}) {
+  return (
+    <Card
+      title={`事件订阅规则（${notifiableEventTypes.length} 种可推送事件）`}
+      styles={CARD_STYLES}
+      data-testid="notifier-events-card"
+    >
+      <div style={{ marginBottom: 10, fontSize: 12, color: token.colorTextTertiary }}>
+        勾选需要推送的事件；空订阅会被后端回退成默认订阅，因此至少保留 1 项。
+      </div>
+      <fieldset aria-label="事件订阅规则" style={{ border: 0, padding: 0, margin: 0 }}>
+        <Checkbox.Group
+          value={displayEvents}
+          onChange={onEventChange}
+          style={{ width: '100%' }}
+        >
+          <div className="notifier-event-grid">
+            {notifiableEventTypes.map((event) => (
+              <Checkbox key={event.key} value={event.key} className="notifier-event-checkbox">
+                <Space size={6}>
+                  <Tag color={severityColors[event.severity]} style={{ fontSize: 10, margin: 0 }}>
+                    {severityLabels[event.severity] ?? event.severity}
+                  </Tag>
+                  <span>{event.label}</span>
+                </Space>
+              </Checkbox>
+            ))}
+          </div>
+        </Checkbox.Group>
+      </fieldset>
+      <Divider />
+      <div style={{ fontSize: 12, color: token.colorTextTertiary }}>
+        <BellOutlined /> 已订阅 {displayEvents.length} / {notifiableEventTypes.length} 种可推送事件
+      </div>
+      {legacyEvents.length > 0 && (
+        <div style={{ marginTop: 8, fontSize: 12, color: token.colorWarning }}>
+          当前配置含 {legacyEvents.length} 个仅写入时间线的事件；重新勾选订阅后会自动清理。
+        </div>
+      )}
+      <div className="notifier-event-note">
+        另有 {DB_ONLY_EVENT_KEYS.length} 种维护/生命周期事件只写入时间线，不会触发通知，已从本列表隐藏。
+      </div>
+    </Card>
   )
 }

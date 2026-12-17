@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { App as AntdApp, Checkbox, Input, Modal, Segmented, Select, Spin, Tooltip } from 'antd'
 import {
@@ -149,7 +149,265 @@ function OpportunityActions({ item, onChange, onOpenDetail }: {
   )
 }
 
-export default function OpportunitiesPage() { // NOSONAR - 机会队列页的状态编排与多分支渲染集中在此组件，拆分需跨十余个状态与回调，暂以可读性优先
+function buildOpportunityColumns(
+  onStatusChange: (item: OpportunityItem, next: 'pending' | 'observing') => void,
+  onOpenDetail: (item: OpportunityItem) => void,
+) {
+  return [
+    {
+      title: '商品',
+      dataIndex: 'title',
+      key: 'title',
+      render: (_: unknown, item: OpportunityItem) => (
+        <div className="opp-title-cell">
+          <span className="opp-thumb" aria-hidden="true">{item.title.slice(0, 1)}</span>
+          <div>
+            <div className="opp-title">{item.title}</div>
+            <div className="opp-subtitle">{item.task_name}</div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: '价格 / 目标',
+      key: 'price',
+      render: (_: unknown, item: OpportunityItem) => (
+        <div>
+          <strong>{money(item.price)}</strong>
+          <div className="opp-subtitle">目标 {money(item.target_price)}</div>
+        </div>
+      ),
+    },
+    {
+      title: '预计可省',
+      key: 'saving',
+      render: (_: unknown, item: OpportunityItem) => <strong className="opp-saving">{money(item.estimated_saving)}</strong>,
+    },
+    {
+      title: '可信度',
+      key: 'confidence',
+      render: (_: unknown, item: OpportunityItem) => `${item.score} 分`,
+    },
+    {
+      title: '新鲜度',
+      key: 'freshness',
+      render: (_: unknown, item: OpportunityItem) => `${item.age_days} 天`,
+    },
+    {
+      title: '状态',
+      key: 'status',
+      render: (_: unknown, item: OpportunityItem) => (
+        <div className="opp-status-stack">
+          <Tooltip title={item.status_reason}>
+            <DsStatus tone={STATUS_TONE[item.status]}>{item.status_label}</DsStatus>
+          </Tooltip>
+          {item.decision && (
+            <DsStatus tone={decisionTone(item.decision)}>{item.decision.label}</DsStatus>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      render: (_: unknown, item: OpportunityItem) => (
+        <OpportunityActions item={item} onChange={onStatusChange} onOpenDetail={onOpenDetail} />
+      ),
+    },
+  ]
+}
+
+function OpportunityCard({
+  item,
+  selected,
+  onToggleSelect,
+  onStatusChange,
+  onOpenDetail,
+}: {
+  readonly item: OpportunityItem
+  readonly selected: boolean
+  readonly onToggleSelect: (itemId: string, checked: boolean) => void
+  readonly onStatusChange: (item: OpportunityItem, next: 'pending' | 'observing') => void
+  readonly onOpenDetail: (item: OpportunityItem) => void
+}) {
+  return (
+    <article className="opp-card">
+      <header className="opp-card__header">
+        <Checkbox
+          className="opp-card__select"
+          checked={selected}
+          disabled={!canSelect(item)}
+          onChange={(e) => onToggleSelect(item.item_id, e.target.checked)}
+          aria-label={`选择 ${item.title}`}
+        />
+        <span className="opp-thumb" aria-hidden="true">{item.title.slice(0, 1)}</span>
+        <div className="opp-card__title">
+          <h4>{item.title}</h4>
+          <p>{item.task_name}{item.region ? ` · ${item.region}` : ''}</p>
+        </div>
+        <div className="opp-status-stack">
+          <DsStatus tone={STATUS_TONE[item.status]}>{item.status_label}</DsStatus>
+          {item.decision && (
+            <DsStatus tone={decisionTone(item.decision)}>{item.decision.label}</DsStatus>
+          )}
+        </div>
+      </header>
+      <div className="opp-price-row">
+        <span className="opp-price">{money(item.price)}</span>
+        <span className="opp-target">目标 {money(item.target_price)}</span>
+        <strong className="opp-saving">省 {money(item.estimated_saving)}</strong>
+      </div>
+      <dl className="opp-factors">
+        <div><dt>可信度</dt><dd>{item.score} 分</dd></div>
+        <div><dt>新鲜度</dt><dd>{item.age_days} 天</dd></div>
+        <div><dt>综合分</dt><dd>{item.sort_factors.rank_score}</dd></div>
+        <div><dt>想看</dt><dd>{item.want_cnt}</dd></div>
+      </dl>
+      <p className="opp-reason">{item.status_reason}</p>
+      <footer className="opp-card__footer">
+        <span>首见 {item.first_seen ? formatShortDateTime(item.first_seen, 'date') : '—'}</span>
+        <OpportunityActions item={item} onChange={onStatusChange} onOpenDetail={onOpenDetail} />
+      </footer>
+    </article>
+  )
+}
+
+function OpportunityContent({
+  error,
+  loading,
+  data,
+  view,
+  hasFilter,
+  selectedIds,
+  onRetry,
+  onResetFilters,
+  onNavigateTasks,
+  onSelectedIdsChange,
+  onToggleSelect,
+  onStatusChange,
+  onOpenDetail,
+}: {
+  readonly error: string | null
+  readonly loading: boolean
+  readonly data: OpportunityQueue | null
+  readonly view: 'cards' | 'table'
+  readonly hasFilter: boolean
+  readonly selectedIds: string[]
+  readonly onRetry: () => void
+  readonly onResetFilters: () => void
+  readonly onNavigateTasks: () => void
+  readonly onSelectedIdsChange: (ids: string[]) => void
+  readonly onToggleSelect: (itemId: string, checked: boolean) => void
+  readonly onStatusChange: (item: OpportunityItem, next: 'pending' | 'observing') => void
+  readonly onOpenDetail: (item: OpportunityItem) => void
+}) {
+  if (error) {
+    return (
+      <DsEmptyState variant="error" title="机会队列加载失败" description={error}
+        action={<DsButton onClick={onRetry}>重试</DsButton>} />
+    )
+  }
+  if (loading) {
+    return <div className="opp-loading"><Spin /></div>
+  }
+  if (!data || data.items.length === 0) {
+    return (
+      <DsEmptyState
+        variant={hasFilter ? 'filtered' : 'empty'}
+        title={hasFilter ? '当前筛选下没有机会' : '还没有评估通过的机会'}
+        description={hasFilter ? '换个状态、任务或关键词，或清空筛选。' : '先让采集任务跑一轮评估，通过的商品会自动进入这里。'}
+        action={hasFilter
+          ? <DsButton onClick={onResetFilters}>清空筛选</DsButton>
+          : <DsButton type="primary" onClick={onNavigateTasks}>去建采集任务</DsButton>}
+      />
+    )
+  }
+  if (view === 'table') {
+    return (
+      <DsTable<OpportunityItem>
+        rowKey="item_id"
+        columns={buildOpportunityColumns(onStatusChange, onOpenDetail)}
+        dataSource={data.items}
+        pagination={false}
+        size="middle"
+        rowSelection={{
+          selectedRowKeys: selectedIds,
+          onChange: (keys) => onSelectedIdsChange(keys.map(String)),
+          getCheckboxProps: (record) => ({ disabled: !canSelect(record) }),
+        }}
+      />
+    )
+  }
+  return (
+    <div className="opp-grid">
+      {data.items.map((item) => (
+        <OpportunityCard
+          key={item.item_id}
+          item={item}
+          selected={selectedIds.includes(item.item_id)}
+          onToggleSelect={onToggleSelect}
+          onStatusChange={onStatusChange}
+          onOpenDetail={onOpenDetail}
+        />
+      ))}
+    </div>
+  )
+}
+
+function OpportunityBatchBar({
+  data,
+  selectedIds,
+  batchLoading,
+  onToggleSelectAll,
+  onClearSelection,
+  onBatch,
+}: {
+  readonly data: OpportunityQueue
+  readonly selectedIds: string[]
+  readonly batchLoading: boolean
+  readonly onToggleSelectAll: (checked: boolean) => void
+  readonly onClearSelection: () => void
+  readonly onBatch: (action: OpportunityBatchAction) => void
+}) {
+  const selectableCount = data.items.filter(canSelect).length
+  const hasSelection = selectedIds.length > 0
+  return (
+    <>
+      <div className="opp-batch-bar" aria-label="批量决策工具栏">
+        <div className="opp-batch-count">
+          已选 <strong>{selectedIds.length}</strong> 条
+          <Checkbox
+            className="opp-batch-select-all"
+            checked={hasSelection && selectedIds.length === selectableCount}
+            indeterminate={hasSelection && selectedIds.length < selectableCount}
+            onChange={(e) => onToggleSelectAll(e.target.checked)}
+          >
+            全选当前页
+          </Checkbox>
+        </div>
+        <div className="opp-batch-actions">
+          <DsButton size="small" loading={batchLoading} disabled={!hasSelection}
+            onClick={() => onBatch('observe')}>批量观察</DsButton>
+          <DsButton size="small" danger loading={batchLoading} disabled={!hasSelection}
+            onClick={() => onBatch('ignore')}>批量忽略</DsButton>
+          <DsButton size="small" loading={batchLoading} disabled={!hasSelection}
+            onClick={() => onBatch('dry_run')}>批量演练</DsButton>
+          <DsButton size="small" type="primary" loading={batchLoading} disabled={!hasSelection}
+            onClick={() => onBatch('approve')}>批量批准</DsButton>
+          {hasSelection && (
+            <DsButton size="small" type="text" onClick={onClearSelection}>清空</DsButton>
+          )}
+        </div>
+      </div>
+      <p className="opp-batch-hint">
+        批准属于危险动作，会先逐条检查登录态、价格、额度、重复与地址；任一检查失败整批不执行。
+        批量演练只落演练记录，不产生真实订单。
+      </p>
+    </>
+  )
+}
+
+export default function OpportunitiesPage() {
   const { message } = AntdApp.useApp()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -362,161 +620,7 @@ export default function OpportunitiesPage() { // NOSONAR - 机会队列页的状
     }
   }
 
-  const columns = [
-    {
-      title: '商品',
-      dataIndex: 'title',
-      key: 'title',
-      render: (_: unknown, item: OpportunityItem) => (
-        <div className="opp-title-cell">
-          <span className="opp-thumb" aria-hidden="true">{item.title.slice(0, 1)}</span>
-          <div>
-            <div className="opp-title">{item.title}</div>
-            <div className="opp-subtitle">{item.task_name}</div>
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: '价格 / 目标',
-      key: 'price',
-      render: (_: unknown, item: OpportunityItem) => (
-        <div>
-          <strong>{money(item.price)}</strong>
-          <div className="opp-subtitle">目标 {money(item.target_price)}</div>
-        </div>
-      ),
-    },
-    {
-      title: '预计可省',
-      key: 'saving',
-      render: (_: unknown, item: OpportunityItem) => <strong className="opp-saving">{money(item.estimated_saving)}</strong>,
-    },
-    {
-      title: '可信度',
-      key: 'confidence',
-      render: (_: unknown, item: OpportunityItem) => `${item.score} 分`,
-    },
-    {
-      title: '新鲜度',
-      key: 'freshness',
-      render: (_: unknown, item: OpportunityItem) => `${item.age_days} 天`,
-    },
-    {
-      title: '状态',
-      key: 'status',
-      render: (_: unknown, item: OpportunityItem) => (
-        <div className="opp-status-stack">
-          <Tooltip title={item.status_reason}>
-            <DsStatus tone={STATUS_TONE[item.status]}>{item.status_label}</DsStatus>
-          </Tooltip>
-          {item.decision && (
-            <DsStatus tone={decisionTone(item.decision)}>{item.decision.label}</DsStatus>
-          )}
-        </div>
-      ),
-    },
-    {
-      title: '操作',
-      key: 'actions',
-      render: (_: unknown, item: OpportunityItem) => (
-        <OpportunityActions
-          item={item}
-          onChange={handleStatusChange}
-          onOpenDetail={(target) => setDetailItemId(target.item_id)}
-        />
-      ),
-    },
-  ]
-
   const hasFilter = Boolean(q || taskId || status)
-
-  let content: ReactNode
-  if (error) {
-    content = (
-          <DsEmptyState variant="error" title="机会队列加载失败" description={error}
-            action={<DsButton onClick={() => { void load() }}>重试</DsButton>} />
-    )
-  } else if (loading) {
-    content = (
-          <div className="opp-loading"><Spin /></div>
-    )
-  } else if (!data || data.items.length === 0) {
-    content = (
-          <DsEmptyState
-            variant={hasFilter ? 'filtered' : 'empty'}
-            title={hasFilter ? '当前筛选下没有机会' : '还没有评估通过的机会'}
-            description={hasFilter ? '换个状态、任务或关键词，或清空筛选。' : '先让采集任务跑一轮评估，通过的商品会自动进入这里。'}
-            action={hasFilter
-              ? <DsButton onClick={resetFilters}>清空筛选</DsButton>
-              : <DsButton type="primary" onClick={() => navigate('/tasks')}>去建采集任务</DsButton>}
-          />
-    )
-  } else if (view === 'table') {
-    content = (
-          <DsTable<OpportunityItem>
-            rowKey="item_id"
-            columns={columns}
-            dataSource={data.items}
-            pagination={false}
-            size="middle"
-            rowSelection={{
-              selectedRowKeys: selectedIds,
-              onChange: (keys) => setSelectedIds(keys.map(String)),
-              getCheckboxProps: (record) => ({ disabled: !canSelect(record) }),
-            }}
-          />
-    )
-  } else {
-    content = (
-          <div className="opp-grid">
-            {data.items.map((item) => (
-              <article className="opp-card" key={item.item_id}>
-                <header className="opp-card__header">
-                  <Checkbox
-                    className="opp-card__select"
-                    checked={selectedIds.includes(item.item_id)}
-                    disabled={!canSelect(item)}
-                    onChange={(e) => toggleSelect(item.item_id, e.target.checked)}
-                    aria-label={`选择 ${item.title}`}
-                  />
-                  <span className="opp-thumb" aria-hidden="true">{item.title.slice(0, 1)}</span>
-                  <div className="opp-card__title">
-                    <h4>{item.title}</h4>
-                    <p>{item.task_name}{item.region ? ` · ${item.region}` : ''}</p>
-                  </div>
-                  <div className="opp-status-stack">
-                    <DsStatus tone={STATUS_TONE[item.status]}>{item.status_label}</DsStatus>
-                    {item.decision && (
-                      <DsStatus tone={decisionTone(item.decision)}>{item.decision.label}</DsStatus>
-                    )}
-                  </div>
-                </header>
-                <div className="opp-price-row">
-                  <span className="opp-price">{money(item.price)}</span>
-                  <span className="opp-target">目标 {money(item.target_price)}</span>
-                  <strong className="opp-saving">省 {money(item.estimated_saving)}</strong>
-                </div>
-                <dl className="opp-factors">
-                  <div><dt>可信度</dt><dd>{item.score} 分</dd></div>
-                  <div><dt>新鲜度</dt><dd>{item.age_days} 天</dd></div>
-                  <div><dt>综合分</dt><dd>{item.sort_factors.rank_score}</dd></div>
-                  <div><dt>想看</dt><dd>{item.want_cnt}</dd></div>
-                </dl>
-                <p className="opp-reason">{item.status_reason}</p>
-                <footer className="opp-card__footer">
-                  <span>首见 {item.first_seen ? formatShortDateTime(item.first_seen, 'date') : '—'}</span>
-                  <OpportunityActions
-                    item={item}
-                    onChange={handleStatusChange}
-                    onOpenDetail={(target) => setDetailItemId(target.item_id)}
-                  />
-                </footer>
-              </article>
-            ))}
-          </div>
-    )
-  }
 
   return (
     <div className="opp-page">
@@ -584,41 +688,31 @@ export default function OpportunitiesPage() { // NOSONAR - 机会队列页的状
         </div>
 
         {data && data.items.length > 0 && (
-          <>
-            <div className="opp-batch-bar" aria-label="批量决策工具栏">
-              <div className="opp-batch-count">
-                已选 <strong>{selectedIds.length}</strong> 条
-                <Checkbox
-                  className="opp-batch-select-all"
-                  checked={selectedIds.length > 0 && selectedIds.length === data.items.filter(canSelect).length}
-                  indeterminate={selectedIds.length > 0 && selectedIds.length < data.items.filter(canSelect).length}
-                  onChange={(e) => toggleSelectAll(e.target.checked)}
-                >
-                  全选当前页
-                </Checkbox>
-              </div>
-              <div className="opp-batch-actions">
-                <DsButton size="small" loading={batchLoading} disabled={selectedIds.length === 0}
-                  onClick={() => { void handleBatch('observe') }}>批量观察</DsButton>
-                <DsButton size="small" danger loading={batchLoading} disabled={selectedIds.length === 0}
-                  onClick={() => { void handleBatch('ignore') }}>批量忽略</DsButton>
-                <DsButton size="small" loading={batchLoading} disabled={selectedIds.length === 0}
-                  onClick={() => { void handleBatch('dry_run') }}>批量演练</DsButton>
-                <DsButton size="small" type="primary" loading={batchLoading} disabled={selectedIds.length === 0}
-                  onClick={() => { void handleBatch('approve') }}>批量批准</DsButton>
-                {selectedIds.length > 0 && (
-                  <DsButton size="small" type="text" onClick={() => setSelectedIds([])}>清空</DsButton>
-                )}
-              </div>
-            </div>
-            <p className="opp-batch-hint">
-              批准属于危险动作，会先逐条检查登录态、价格、额度、重复与地址；任一检查失败整批不执行。
-              批量演练只落演练记录，不产生真实订单。
-            </p>
-          </>
+          <OpportunityBatchBar
+            data={data}
+            selectedIds={selectedIds}
+            batchLoading={batchLoading}
+            onToggleSelectAll={toggleSelectAll}
+            onClearSelection={() => setSelectedIds([])}
+            onBatch={(action) => { void handleBatch(action) }}
+          />
         )}
 
-        {content}
+        <OpportunityContent
+          error={error}
+          loading={loading}
+          data={data}
+          view={view}
+          hasFilter={hasFilter}
+          selectedIds={selectedIds}
+          onRetry={() => { void load() }}
+          onResetFilters={resetFilters}
+          onNavigateTasks={() => navigate('/tasks')}
+          onSelectedIdsChange={setSelectedIds}
+          onToggleSelect={toggleSelect}
+          onStatusChange={(item, next) => { void handleStatusChange(item, next) }}
+          onOpenDetail={(target) => setDetailItemId(target.item_id)}
+        />
       </DsCard>
 
       <OpportunityDetailDrawer
@@ -628,22 +722,61 @@ export default function OpportunitiesPage() { // NOSONAR - 机会队列页的状
         onSelectItem={(nextItemId) => setDetailItemId(nextItemId)}
       />
 
+      <OpportunityModals
+        batchReview={batchReview}
+        batchLoading={batchLoading}
+        onCloseReview={() => setBatchReview(null)}
+        onApproveConfirm={() => { void handleApproveConfirm() }}
+        saveOpen={saveOpen}
+        saveName={saveName}
+        onSaveNameChange={setSaveName}
+        onCloseSave={() => setSaveOpen(false)}
+        onSaveView={handleSaveView}
+      />
+    </div>
+  )
+}
+
+function OpportunityModals({
+  batchReview,
+  batchLoading,
+  onCloseReview,
+  onApproveConfirm,
+  saveOpen,
+  saveName,
+  onSaveNameChange,
+  onCloseSave,
+  onSaveView,
+}: {
+  readonly batchReview: { result: OpportunityBatchResult; itemIds: string[] } | null
+  readonly batchLoading: boolean
+  readonly onCloseReview: () => void
+  readonly onApproveConfirm: () => void
+  readonly saveOpen: boolean
+  readonly saveName: string
+  readonly onSaveNameChange: (value: string) => void
+  readonly onCloseSave: () => void
+  readonly onSaveView: () => void
+}) {
+  const needsConfirm = batchReview?.result.status === 'confirmation_required'
+  return (
+    <>
       <Modal
-        title={batchReview?.result.status === 'confirmation_required' ? '批准前服务端检查' : '批量操作结果'}
+        title={needsConfirm ? '批准前服务端检查' : '批量操作结果'}
         open={Boolean(batchReview)}
         width={760}
-        onCancel={() => setBatchReview(null)}
+        onCancel={onCloseReview}
         footer={(
           <div className="opp-batch-modal-foot">
-            <DsButton onClick={() => setBatchReview(null)}>
-              {batchReview?.result.status === 'confirmation_required' ? '返回修改' : '关闭'}
+            <DsButton onClick={onCloseReview}>
+              {needsConfirm ? '返回修改' : '关闭'}
             </DsButton>
-            {batchReview?.result.status === 'confirmation_required' && (
+            {needsConfirm && batchReview && (
               <DsButton
                 type="primary"
                 loading={batchLoading}
                 disabled={!batchReview.result.items.every((item) => item.passed)}
-                onClick={() => { void handleApproveConfirm() }}
+                onClick={onApproveConfirm}
               >
                 确认批准
               </DsButton>
@@ -657,8 +790,8 @@ export default function OpportunitiesPage() { // NOSONAR - 机会队列页的状
       <Modal
         title="保存机会视图"
         open={saveOpen}
-        onCancel={() => setSaveOpen(false)}
-        onOk={handleSaveView}
+        onCancel={onCloseSave}
+        onOk={onSaveView}
         okText="保存"
         cancelText="取消"
       >
@@ -666,12 +799,12 @@ export default function OpportunitiesPage() { // NOSONAR - 机会队列页的状
         <Input
           aria-label="保存视图名称"
           value={saveName}
-          onChange={(e) => setSaveName(e.target.value)}
+          onChange={(e) => onSaveNameChange(e.target.value)}
           placeholder="例如：只看待决策高可省"
           maxLength={40}
-          onPressEnter={handleSaveView}
+          onPressEnter={onSaveView}
         />
       </Modal>
-    </div>
+    </>
   )
 }

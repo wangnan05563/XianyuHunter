@@ -103,7 +103,9 @@ describe('桌面端静默兜底归零（T02700）', () => {
   it('AI 开关确认框在数据没取到时不谎报受影响数量', () => {
     const page = read('pages/Config/AIConfig/index.tsx')
     expect(page).toContain('!!failed.config || !!failed.usage')
-    expect(page).toContain('disabled={!!failed.config}')
+    // 重构后开关拆为 AiToggleCard：加载失败分支传 statusUnknown，未知态卡片必须禁用开关
+    expect(page).toMatch(/if \(failedConfig\) \{[\s\S]*?<AiToggleCard config=\{null\} statusUnknown \/>/)
+    expect(page).toMatch(/if \(statusUnknown \|\| !config\) \{[\s\S]*?<Switch[\s\S]*?disabled\b/)
   })
 })
 
@@ -124,22 +126,31 @@ describe('Chatbot 配置页的重试只重取失败那一路（T02900）', () =>
 
   it('每处 onRetry 都只重取自己那一路', () => {
     const retryLines = code.split('\n').filter((l) => l.includes('onRetry={'))
-    expect(retryLines.length, '本页的失败重试入口数量变了，核对后更新本条').toBe(6)
+    // 6 处失败入口 + 2 处子组件透传（RebuildLogsCard / KbVersionsTable，入口由调用点校验）
+    expect(retryLines.length, '本页的失败重试入口数量变了，核对后更新本条').toBe(8)
+    expect(code, '子组件必须拿到局部重试 reload').toContain('onReload={reload}')
+    expect(code, '审计日志重试必须拿到专用 loader').toContain('onRefresh={loadAuditLogs}')
     for (const l of retryLines) {
+      if (/\bonRetry=\{onRetry\}/.test(l)) continue
       expect(l, 'onRetry 又指向 loadAll()：一处失败重取五路，会重置页签与其它区块').not.toContain('loadAll')
-      // 局部取数两种合法写法：reload('具体源')，或该区块专用的 loader（审计日志分页第 6 处）
-      expect(l, 'onRetry 必须走 reload(具体源) 或本区块专用的局部 loader').toMatch(
-        /reload\('([a-zA-Z]+)'\)|loadAuditLogs\(\)/,
+      // 局部取数合法写法：reload/onReload('具体源')，或审计日志专用 loader
+      expect(l, 'onRetry 必须走 reload(具体源)、onReload(具体源) 或本区块专用的局部 loader').toMatch(
+        /reload\('[a-zA-Z]+'\)|onReload\('[a-zA-Z]+'\)|onRefresh\(\)|loadAuditLogs\(\)/,
       )
     }
     // 逐处配对：区块标的是哪个源，重试就必须只取那个源。
-    // 只断言「五路都能重试」的话，接错源（版本区块去重取 FAQ，版本永远刷不出来）照样全绿
+    // 只断言「都能重试」的话，接错源（版本区块去重取 FAQ，版本永远刷不出来）照样全绿
     const pairs: string[] = []
-    for (const m of code.matchAll(/source=\{SOURCE_LABELS\.(\w+)\}([^>]*?)onRetry=\{\(\) => void ([^}]+)/gs)) {
+    for (const m of code.matchAll(/source=\{SOURCE_LABELS\.(\w+)\}([^>]*?)onRetry=\{([^}]+)\}/gs)) {
       const label = m[1]
       const call = m[3]
-      const arg = call.match(/reload\('(\w+)'\)/)?.[1]
-      const ok = arg === label || (label === 'audit' && call.startsWith('loadAuditLogs'))
+      const arg = call.match(/reload\('(\w+)'\)/)?.[1] ?? call.match(/onReload\('(\w+)'\)/)?.[1]
+      const forwarded = new RegExp(
+        `<(?:KbVersionsTable|RebuildLogsCard)[^>]*?onRetry=\\{\\s*\\(\\) => void onReload\\('${label}'\\)\\s*\\}`,
+      ).test(code)
+      const ok = arg === label
+        || (label === 'audit' && call.includes('onRefresh()'))
+        || (call === 'onRetry' && forwarded)
       if (!ok) pairs.push(`区块 ${label} 的重试实际调的是 ${call}`)
     }
     expect(pairs, '重试接错了源，失败的那一路永远刷不出来：\n' + pairs.join('\n')).toEqual([])
@@ -163,7 +174,9 @@ describe('Chatbot 配置页的重试只重取失败那一路（T02900）', () =>
   })
 
   it('reload 的调用点逐个钉住（5 处重试 + 2 处刷新）', () => {
-    const calls = code.match(/\breload\(/g) ?? []
+    // 子组件通过 onReload 调用同一个 reload（父组件经 onReload={reload} 注入）；
+    // 按「直接调用 + 子组件调用」一起计数，避免拆组件后把守卫计数漏掉
+    const calls = code.match(/\b(?:reload|onReload)\(/g) ?? []
     expect(calls.length, '局部重试的位点数量变了，核对后更新本条').toBe(7)
   })
 })
@@ -237,7 +250,15 @@ describe('桌面端空块 catch 全站清零（T02899）', () => {
   const SOURCE_READS: Record<string, string[]> = {
     'pages/Timeline/index.tsx': ["isFailed('tasks')"],
     'pages/Config/EvalRules.tsx': ["failed={isFailed('dist')}"],
-    'pages/Evaluations/index.tsx': ["isFailed('tasks')", 'dist.distFailed &&'],
+    'pages/Evaluations/index.tsx': [
+      "isFailed('tasks')",
+      'tasksFailed={isFailed(\'tasks\')}',
+      'distFailed={dist.distFailed}',
+      '{tasksFailed &&',
+      '{distFailed &&',
+      'onRetry={onRetryTasks}',
+      'onRetry={onRetryDist}',
+    ],
     'pages/Evaluations/hooks/useEvalDist.ts': ["distFailed: isFailed('dist')"],
     'pages/Login/index.tsx': ["isFailed('cookieState')", "isFailed('browserStatus')"],
     'pages/Tasks/TaskEditor.tsx': ["isFailed('globalConfig')"],
@@ -282,9 +303,17 @@ describe('桌面端空块 catch 全站清零（T02899）', () => {
   LABEL_KEYS_FILES.forEach((rel) => {
     const src = read(rel)
     it(`${rel} 的 isFailed 键与 SOURCE_LABELS 键逐个对上`, () => {
-      const pairs = [...src.matchAll(/isFailed\('(\w+)'\)[\s\S]{0,160}?SOURCE_LABELS\.(\w+)/g)]
-      expect(pairs.length, `${rel} 的账本与中文名没配对上`).toBeGreaterThan(0)
-      const wrong = pairs.filter((m) => m[1] !== m[2]).map((m) => `账读 ${m[1]}，名字取 ${m[2]}`)
+      // 重构后 isFailed 与 SOURCE_LABELS 可能位于父子组件两处，改为按全文件键集合配对
+      const ledgerKeys = [...new Set([...src.matchAll(/isFailed\('(\w+)'\)/g)].map((m) => m[1]))]
+      const labelKeys = [...new Set([...src.matchAll(/SOURCE_LABELS\.(\w+)/g)].map((m) => m[1]))]
+      expect(ledgerKeys.length, `${rel} 的账本与中文名没配对上`).toBeGreaterThan(0)
+      expect(labelKeys.length, `${rel} 的账本与中文名没配对上`).toBeGreaterThan(0)
+      const wrong = [
+        ...ledgerKeys.filter((k) => !labelKeys.includes(k)).map((k) => `账读 ${k}，缺少 SOURCE_LABELS.${k}`),
+        ...labelKeys.filter((k) => !ledgerKeys.includes(k)).map((k) => `名字取 ${k}，缺少 isFailed('${k}')`),
+        ...ledgerKeys.filter((k) => !new RegExp(`\\b${k}:\\s*['"]`).test(src))
+          .map((k) => `账读 ${k}，SOURCE_LABELS 里缺少 ${k} 的中文名`),
+      ]
       expect(wrong, `${rel} 接错了源：\n${wrong.join('\n')}`).toEqual([])
     })
   })
@@ -292,10 +321,13 @@ describe('桌面端空块 catch 全站清零（T02899）', () => {
   // 重试必须只重取自己那一路：接错 loader 时，失败的那条永远刷不出来
   const RETRY_PAIRS: Array<[string, RegExp]> = [
     ['pages/Timeline/index.tsx', /isFailed\('tasks'\)[\s\S]{0,220}?onRetry=\{loadTasks\}/],
-    ['pages/Evaluations/index.tsx', /isFailed\('tasks'\)[\s\S]{0,220}?onRetry=\{loadTasks\}/],
-    ['pages/Evaluations/index.tsx', /dist\.distFailed && \([\s\S]{0,240}?onRetry=\{dist\.loadDist\}/],
+    ['pages/Evaluations/index.tsx', /tasksFailed=\{isFailed\('tasks'\)\}[\s\S]{0,200}?onRetryTasks=\{loadTasks\}/],
+    ['pages/Evaluations/index.tsx', /\{tasksFailed && \([\s\S]{0,240}?onRetry=\{onRetryTasks\}/],
+    ['pages/Evaluations/index.tsx', /distFailed=\{dist\.distFailed\}[\s\S]{0,200}?onRetryDist=\{dist\.loadDist\}/],
+    ['pages/Evaluations/index.tsx', /\{distFailed && \([\s\S]{0,240}?onRetry=\{onRetryDist\}/],
     ['pages/Tasks/TaskEditor.tsx', /isFailed\('globalConfig'\)[\s\S]{0,220}?onRetry=\{loadGlobalConfig\}/],
-    ['pages/Config/EvalRules.tsx', /isFailed\('dist'\)[\s\S]{0,240}?onRetry=\{loadDist\}/],
+    ['pages/Config/EvalRules.tsx', /failed=\{isFailed\('dist'\)\}[\s\S]{0,400}?onLoadDist=\{loadDist\}/],
+    ['pages/Config/EvalRules.tsx', /source=\{SOURCE_LABELS\.dist\}[\s\S]{0,240}?onRetry=\{onLoadDist\}/],
     ['pages/Login/index.tsx', /statusFailed=\{isFailed\('browserStatus'\)\}[\s\S]{0,200}?onRefreshStatus=\{\(\) => \{[\s\S]{0,40}?loadBrowserStatus\(\)/],
   ]
   RETRY_PAIRS.forEach(([rel, re]) => {

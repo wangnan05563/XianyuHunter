@@ -1,5 +1,10 @@
 // Vitest 全局 setup：注册 jest-dom 匹配器，提供 DOM 断言能力
 import '@testing-library/jest-dom/vitest'
+import { expect } from 'vitest'
+import * as matchers from '@testing-library/jest-dom/matchers'
+
+// 线程池复用 worker 时，确保每个测试文件上下文都重新注册 jest-dom 匹配器
+expect.extend(matchers)
 
 // Node 24 + jsdom 兼容：undici 的 Request 只接受同实现的 AbortSignal，而 jsdom 环境下
 // AbortController/AbortSignal 来自 jsdom 自身实现。React Router 数据路由 navigate 时

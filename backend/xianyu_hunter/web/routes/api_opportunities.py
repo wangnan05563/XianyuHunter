@@ -453,7 +453,48 @@ def _freshness(age_days: float) -> float:
     return max(0.05, 1.0 / (1.0 + max(age_days, 0.0) / 7.0))
 
 
-def _project(row: dict[str, Any], now: datetime) -> dict[str, Any]:  # NOSONAR - 单行机会投影按状态优先级逐条判定，线性顺序便于核对业务口径
+def _project_status(
+    row: dict[str, Any], age_days: float, score: int, price: float,
+    max_price: float | None,
+) -> tuple[str, str]:
+    """按业务优先级派生机会状态与可读原因。"""
+    if row.get("has_active_order"):
+        return "executed", "已有真实订单进入执行链"
+    if row.get("is_sold"):
+        return "missed", "商品已售出，错过决策窗口"
+    if age_days > _MISSED_AFTER_DAYS:
+        return "missed", f"首见已超过 {_MISSED_AFTER_DAYS} 天未决策"
+    override_status = row.get("override_status")
+    if override_status == "ignored":
+        return "missed", "已人工忽略，不再进入决策队列"
+    if override_status == "observing":
+        return "observing", _LABEL_OBSERVING
+    if score < _REVIEW_SCORE_THRESHOLD:
+        return "needs_review", f"评分 {score} 低于 {_REVIEW_SCORE_THRESHOLD}"
+    if max_price is None:
+        return "needs_review", "任务未配置目标价，无法计算可省金额"
+    if price > max_price:
+        return "needs_review", "当前价高于任务目标价"
+    return "pending", "评分与价格均达标"
+
+
+def _project_decision(row: dict[str, Any], override_status: str | None) -> dict[str, Any] | None:
+    """把人工决策覆盖态投影为前端展示结构。"""
+    if override_status in _BATCH_DECISION_LABELS:
+        action, label = override_status, _BATCH_DECISION_LABELS[override_status]
+    elif override_status == "observing":
+        action, label = "observing", _LABEL_OBSERVING
+    else:
+        return None
+    return {
+        "action": action,
+        "label": label,
+        "note": row.get("override_note"),
+        "at": _iso_time(row.get("override_updated_at")),
+    }
+
+
+def _project(row: dict[str, Any], now: datetime) -> dict[str, Any]:
     first_seen = _as_naive_utc(row.get("first_seen")) or now
     age_days = max((now - first_seen).total_seconds() / 86400.0, 0.0)
     price = round(float(row.get("price") or 0.0), 2)
@@ -464,41 +505,9 @@ def _project(row: dict[str, Any], now: datetime) -> dict[str, Any]:  # NOSONAR -
     fresh = round(_freshness(age_days), 4)
     rank_score = round(saving * confidence * fresh, 4)
 
-    if row.get("has_active_order"):
-        status, reason = "executed", "已有真实订单进入执行链"
-    elif row.get("is_sold"):
-        status, reason = "missed", "商品已售出，错过决策窗口"
-    elif age_days > _MISSED_AFTER_DAYS:
-        status, reason = "missed", f"首见已超过 {_MISSED_AFTER_DAYS} 天未决策"
-    elif row.get("override_status") == "ignored":
-        status, reason = "missed", "已人工忽略，不再进入决策队列"
-    elif row.get("override_status") == "observing":
-        status, reason = "observing", _LABEL_OBSERVING
-    elif score < _REVIEW_SCORE_THRESHOLD:
-        status, reason = "needs_review", f"评分 {score} 低于 {_REVIEW_SCORE_THRESHOLD}"
-    elif max_price is None:
-        status, reason = "needs_review", "任务未配置目标价，无法计算可省金额"
-    elif price > max_price:
-        status, reason = "needs_review", "当前价高于任务目标价"
-    else:
-        status, reason = "pending", "评分与价格均达标"
-
+    status, reason = _project_status(row, age_days, score, price, max_price)
     override_status = row.get("override_status")
-    decision = None
-    if override_status in _BATCH_DECISION_LABELS:
-        decision = {
-            "action": override_status,
-            "label": _BATCH_DECISION_LABELS[override_status],
-            "note": row.get("override_note"),
-            "at": _iso_time(row.get("override_updated_at")),
-        }
-    elif override_status == "observing":
-        decision = {
-            "action": "observing",
-            "label": _LABEL_OBSERVING,
-            "note": row.get("override_note"),
-            "at": _iso_time(row.get("override_updated_at")),
-        }
+    decision = _project_decision(row, override_status)
 
     return {
         "item_id": row["item_id"],
@@ -724,8 +733,8 @@ def _price_trend(container: Container, user_id: str, item: dict[str, Any], now: 
     }
 
 
-def _seller_dimensions(item: dict[str, Any], seller: dict[str, Any] | None, scores: dict[str, int]) -> list[dict[str, Any]]:  # NOSONAR - 卖家各维度评分规则固定，线性展开便于对照文档
-    seller = seller or {}
+def _seller_factors(item: dict[str, Any], seller: dict[str, Any]) -> dict[str, list[str]]:
+    """汇总卖家四维评分依据；价格维度附带目标价偏离度。"""
     current = _money(item.get("price"))
     target = _money(item.get("max_price"))
     factors: dict[str, list[str]] = {
@@ -749,7 +758,13 @@ def _seller_dimensions(item: dict[str, Any], seller: dict[str, Any] | None, scor
     }
     if current is not None and target is not None and target > 0:
         gap = (current - target) / target * 100.0
-        factors["price"].append(f"{'低于' if gap < 0 else '高于'}目标价 {abs(gap):.1f}%")
+        direction = "低于" if gap < 0 else "高于"
+        factors["price"].append(f"{direction}目标价 {abs(gap):.1f}%")
+    return factors
+
+
+def _seller_dimensions(item: dict[str, Any], seller: dict[str, Any] | None, scores: dict[str, int]) -> list[dict[str, Any]]:
+    factors = _seller_factors(item, seller or {})
     rows = []
     for key, label, weight in _DIMENSION_META:
         score = scores.get(key)
@@ -927,7 +942,49 @@ def _address_check(item: dict[str, Any]) -> dict[str, Any]:
     )
 
 
-def _batch_item_checks(  # NOSONAR - 批量执行前检查逐项累加结果，线性结构便于定位失败项
+def _batch_state_check(projected: dict[str, Any], action: str) -> dict[str, Any]:
+    """按动作判断当前决策状态是否允许继续。"""
+    status = projected["status"]
+    label = projected["status_label"]
+    if action == "approve":
+        allowed = status in ("pending", "observing")
+        detail = f"当前状态「{label}」，批准只接受待决策/观察" if not allowed else f"当前状态「{label}」，可批准"
+    elif action == "dry_run":
+        allowed = status in ("pending", "observing", "needs_review")
+        detail = f"当前状态「{label}」，可发起演练" if allowed else f"当前状态「{label}」，已结束决策窗口"
+    else:
+        allowed = status in ("pending", "observing", "needs_review")
+        detail = f"当前状态「{label}」，可执行该操作" if allowed else f"当前状态「{label}」，已结束决策窗口"
+    return _check("state", "决策状态", allowed, detail, fix=_PRECHECK_FIXES["state"])
+
+
+def _batch_price_check(projected: dict[str, Any]) -> dict[str, Any]:
+    """核对当前价仍不高于任务目标价。"""
+    target = projected.get("target_price")
+    price = projected.get("price")
+    if target is None:
+        return _check("price", "价格上限", False, "任务未配置目标价，无法确认当前价仍达标",
+                      fix=_PRECHECK_FIXES["price"])
+    return _check(
+        "price", "价格上限", float(price) <= float(target),
+        f"当前价 {price:.2f} 元，目标价 {target:.2f} 元",
+        fix=_PRECHECK_FIXES["price"],
+    )
+
+
+def _batch_duplicate_check(projected: dict[str, Any], decision: dict[str, Any] | None) -> dict[str, Any]:
+    """防止对已有真实订单或已批准记录重复批准。"""
+    if projected.get("has_active_order"):
+        return _check("duplicate", "重复下单", False,
+                      "已有真实订单进入执行链，禁止重复批准", fix=_PRECHECK_FIXES["duplicate"])
+    if decision and decision.get("action") == "approved":
+        return _check("duplicate", "重复下单", False,
+                      "已有批准记录，正在等待执行，禁止重复批准", fix=_PRECHECK_FIXES["duplicate"])
+    return _check("duplicate", "重复下单", True, "无重复真实订单/批准记录",
+                  fix=_PRECHECK_FIXES["duplicate"])
+
+
+def _batch_item_checks(
     container: Container,
     user_id: str,
     action: str,
@@ -957,58 +1014,15 @@ def _batch_item_checks(  # NOSONAR - 批量执行前检查逐项累加结果，�
     decision = projected.get("decision")
     checks.append(_check("queue", "机会队列", True, "最新评估为低风险，仍在机会队列",
                          fix=_PRECHECK_FIXES["queue"]))
-
-    # 状态检查：已执行/已错过不可再操作；批准不允许 needs_review 直接放行
-    if action == "approve":
-        allowed = status in ("pending", "observing")
-        detail = (
-            f"当前状态「{projected['status_label']}」，批准只接受待决策/观察"
-            if not allowed else f"当前状态「{projected['status_label']}」，可批准"
-        )
-    elif action == "dry_run":
-        allowed = status in ("pending", "observing", "needs_review")
-        detail = (
-            f"当前状态「{projected['status_label']}」，可发起演练"
-            if allowed else f"当前状态「{projected['status_label']}」，已结束决策窗口"
-        )
-    else:
-        allowed = status in ("pending", "observing", "needs_review")
-        detail = (
-            f"当前状态「{projected['status_label']}」，可执行该操作"
-            if allowed else f"当前状态「{projected['status_label']}」，已结束决策窗口"
-        )
-    checks.append(_check("state", "决策状态", allowed, detail, fix=_PRECHECK_FIXES["state"]))
+    checks.append(_batch_state_check(projected, action))
 
     if action in ("dry_run", "approve"):
         checks.append(_consistency_check(container, user_id, projected["item_id"]))
         checks.append(_seller_check(container, row.get("seller_id")))
-
-    if action in ("dry_run", "approve"):
-        target = projected.get("target_price")
-        price = projected.get("price")
-        if target is None:
-            checks.append(_check("price", "价格上限", False, "任务未配置目标价，无法确认当前价仍达标",
-                                 fix=_PRECHECK_FIXES["price"]))
-        else:
-            checks.append(_check(
-                "price", "价格上限", float(price) <= float(target),
-                f"当前价 {price:.2f} 元，目标价 {target:.2f} 元",
-                fix=_PRECHECK_FIXES["price"],
-            ))
-
-    if action in ("dry_run", "approve"):
+        checks.append(_batch_price_check(projected))
         checks.append(login)
         if action == "approve":
-            duplicate_passed = not projected.get("has_active_order") and not (
-                decision and decision.get("action") == "approved"
-            )
-            duplicate_detail = "无重复真实订单/批准记录"
-            if projected.get("has_active_order"):
-                duplicate_detail = "已有真实订单进入执行链，禁止重复批准"
-            elif decision and decision.get("action") == "approved":
-                duplicate_detail = "已有批准记录，正在等待执行，禁止重复批准"
-            checks.append(_check("duplicate", "重复下单", duplicate_passed, duplicate_detail,
-                                 fix=_PRECHECK_FIXES["duplicate"]))
+            checks.append(_batch_duplicate_check(projected, decision))
             checks.append(quota)
             checks.append(_address_check(row))
 
@@ -1287,63 +1301,19 @@ _rehearsal_running: set[str] = set()
 _rehearsal_bg_tasks: set[asyncio.Task] = set()
 
 
-async def _execute_item_rehearsal(  # NOSONAR - 五步演练逐段计时与失败兜底，线性流程便于对照步骤报告
-    container: Container, user_id: str, item_id: str,
-    row: dict[str, Any], report_id: str, precheck: dict[str, Any],
-) -> dict[str, Any]:
-    """商品级演练 2.0：五步逐段计时，执行步走真实浏览器链路到确认页硬中止。
-
-    采集/去重/评估/决策 四步由队列快照与服务端预检实时复算；
-    执行步复用 Buyer 的 FR-C3-2 硬中止点（提交订单动作之前），并开启确认页脱敏截图。
-    """
+async def _run_rehearsal_execute(
+    buyer: Any, item_id: str, cur: dict[str, Any], report_id: str,
+    steps: list[dict[str, Any]],
+) -> None:
+    """执行演练的真实浏览器链路到确认页，并回填 execute 步骤结果。"""
     from xianyu_hunter.domain.order import BuyOutcome
     from xianyu_hunter.modules import rehearsal as _rehearsal
 
-    steps: list[dict[str, Any]] = []
-
-    # 1. 采集：重新拉取商品快照（与队列同源口径）
-    t0 = time.perf_counter()
-    rows = {r["item_id"]: r for r in _query_rows(container, user_id)}
-    cur = rows.get(item_id) or row
-    steps.append(_rehearsal.make_step(
-        "collect", "passed",
-        duration_ms=int((time.perf_counter() - t0) * 1000),
-        detail=f"商品快照：{cur.get('title') or item_id} ¥{cur.get('price')}",
-    ))
-
-    # 2. 去重：真实订单占用检查（演练自身不占幂等，可反复执行）
-    t0 = time.perf_counter()
-    existing = container.repo.find_order_by_task_item(cur.get("task_id") or "", item_id)
-    steps.append(_rehearsal.make_step(
-        "dedup", "passed",
-        duration_ms=int((time.perf_counter() - t0) * 1000),
-        detail=(
-            f"该商品已有真实订单 {existing.get('order_no') or existing.get('id')}，"
-            "演练不占幂等仍可执行" if existing else "无真实订单占用，可演练"
-        ),
-    ))
-
-    # 3. 评估：最新评分与风险快照
-    steps.append(_rehearsal.make_step(
-        "evaluate", "passed", duration_ms=0,
-        detail=f"评估分 {cur.get('score')}，风险等级 {cur.get('risk_level') or '未知'}",
-    ))
-
-    # 4. 决策：FR-10 服务端预检清单（触发端已跑，未通过不会进入本函数）
-    steps.append(_rehearsal.make_step(
-        "decide", "passed", duration_ms=0,
-        detail=f"预检 {len(precheck.get('checks') or [])} 项通过，决策=发起演练",
-    ))
-
-    # 5. 执行：浏览器链路到确认页，提交订单前硬中止（FR-C3-2 中止点）
-    steps.append(_rehearsal.make_step("execute", "skipped", detail="未发起"))
-    buyer = getattr(container, "buyer", None)
     stopped = False
     fail_reason = "浏览器未就绪，执行步未发起"
     timings: dict[str, Any] | None = None
     if buyer is not None:
-        artifact = _rehearsal.artifact_dir(report_id)
-        buyer._dry_run_artifact_dir = str(artifact)
+        buyer._dry_run_artifact_dir = str(_rehearsal.artifact_dir(report_id))
         try:
             result = await buyer.buy(
                 task_id=cur.get("task_id") or "",
@@ -1362,6 +1332,59 @@ async def _execute_item_rehearsal(  # NOSONAR - 五步演练逐段计时与失�
     _rehearsal.enrich_execute_step(
         steps, dry_run_timings=timings, stopped=stopped, fail_reason=fail_reason,
     )
+
+
+async def _execute_item_rehearsal(
+    container: Container, user_id: str, item_id: str,
+    row: dict[str, Any], report_id: str, precheck: dict[str, Any],
+) -> dict[str, Any]:
+    """商品级演练 2.0：五步逐段计时，执行步走真实浏览器链路到确认页硬中止。
+
+    采集/去重/评估/决策 四步由队列快照与服务端预检实时复算；
+    执行步复用 Buyer 的 FR-C3-2 硬中止点（提交订单动作之前），并开启确认页脱敏截图。
+    """
+    from xianyu_hunter.modules import rehearsal as _rehearsal
+
+    steps: list[dict[str, Any]] = []
+
+    # 1. 采集：重新拉取商品快照（与队列同源口径）
+    t0 = time.perf_counter()
+    rows = {r["item_id"]: r for r in _query_rows(container, user_id)}
+    cur = rows.get(item_id) or row
+    steps.append(_rehearsal.make_step(
+        "collect", "passed",
+        duration_ms=int((time.perf_counter() - t0) * 1000),
+        detail=f"商品快照：{cur.get('title') or item_id} ¥{cur.get('price')}",
+    ))
+
+    # 2. 去重：真实订单占用检查（演练自身不占幂等，可反复执行）
+    t0 = time.perf_counter()
+    existing = container.repo.find_order_by_task_item(cur.get("task_id") or "", item_id)
+    dedup_detail = (
+        f"该商品已有真实订单 {existing.get('order_no') or existing.get('id')}，"
+        "演练不占幂等仍可执行" if existing else "无真实订单占用，可演练"
+    )
+    steps.append(_rehearsal.make_step(
+        "dedup", "passed",
+        duration_ms=int((time.perf_counter() - t0) * 1000),
+        detail=dedup_detail,
+    ))
+
+    # 3. 评估：最新评分与风险快照
+    steps.append(_rehearsal.make_step(
+        "evaluate", "passed", duration_ms=0,
+        detail=f"评估分 {cur.get('score')}，风险等级 {cur.get('risk_level') or '未知'}",
+    ))
+
+    # 4. 决策：FR-10 服务端预检清单（触发端已跑，未通过不会进入本函数）
+    steps.append(_rehearsal.make_step(
+        "decide", "passed", duration_ms=0,
+        detail=f"预检 {len(precheck.get('checks') or [])} 项通过，决策=发起演练",
+    ))
+
+    # 5. 执行：浏览器链路到确认页，提交订单前硬中止（FR-C3-2 中止点）
+    steps.append(_rehearsal.make_step("execute", "skipped", detail="未发起"))
+    await _run_rehearsal_execute(getattr(container, "buyer", None), item_id, cur, report_id, steps)
 
     return _rehearsal.build_report(
         report_id=report_id, scope="item",
@@ -1496,8 +1519,26 @@ def get_opportunity_detail(    item_id: str,
     }
 
 
+def _legacy_queue_page(
+    container: Container, user_id: str, *, status: str | None, task_id: str | None,
+    q: str | None, sort: str, order: str, limit: int, offset: int, now: datetime,
+) -> tuple[list[dict[str, Any]], dict[str, int], int]:
+    """全量投影路径：筛选、计数、排序与分页，小库下与旧口径逐字段一致。"""
+    all_items = [_project(row, now) for row in _query_rows(container, user_id)]
+    if task_id:
+        all_items = [item for item in all_items if item["task_id"] == task_id]
+    if q:
+        needle = q.casefold()
+        all_items = [item for item in all_items if needle in item["title"].casefold()]
+    counts = _counts(all_items)
+    if status:
+        all_items = [item for item in all_items if item["status"] == status]
+    page = _sort_items(all_items, sort, order)[offset:offset + limit]
+    return page, counts, len(all_items)
+
+
 @router.get("")
-def list_opportunities(  # NOSONAR - 列表接口参数校验/筛选/排序/聚合顺序固定，线性展开与接口契约一致
+def list_opportunities(
     request: Request,
     container: Container = Depends(get_container),
     status: str | None = Query(default=None, description="待决策/观察/需核验/已执行/已错过"),
@@ -1517,8 +1558,7 @@ def list_opportunities(  # NOSONAR - 列表接口参数校验/筛选/排序/聚�
         raise HTTPException(status_code=400, detail=f"未知排序：{sort}")
 
     if view_id:
-        saved = _get_view(container, user_id, view_id)
-        filters = saved["filters"]
+        filters = _get_view(container, user_id, view_id)["filters"]
         status = filters.get("status")
         task_id = filters.get("task_id")
         q = filters.get("q")
@@ -1532,8 +1572,8 @@ def list_opportunities(  # NOSONAR - 列表接口参数校验/筛选/排序/聚�
     now = _utcnow().replace(tzinfo=None)
     order_clause = _queue_order_clause(sort, order)
     counts: dict[str, int] | None = None
-    page: list[dict[str, Any]]
-    total: int
+    page: list[dict[str, Any]] | None = None
+    total = 0
 
     if order_clause:
         # 先做一次轻量状态聚合：候选量 ≤1000 时沿用旧的全量投影路径，确保
@@ -1549,30 +1589,11 @@ def list_opportunities(  # NOSONAR - 列表接口参数校验/筛选/排序/聚�
             page = [_project(row, now) for row in rows]
             counts = db_counts
             total = sum(counts.values()) if not status else counts.get(status, 0)
-        else:
-            all_items = [_project(row, now) for row in _query_rows(container, user_id)]
-            if task_id:
-                all_items = [item for item in all_items if item["task_id"] == task_id]
-            if q:
-                needle = q.casefold()
-                all_items = [item for item in all_items if needle in item["title"].casefold()]
-            counts = _counts(all_items)
-            if status:
-                all_items = [item for item in all_items if item["status"] == status]
-            total = len(all_items)
-            page = _sort_items(all_items, sort, order)[offset:offset + limit]
-    else:
-        all_items = [_project(row, now) for row in _query_rows(container, user_id)]
-        if task_id:
-            all_items = [item for item in all_items if item["task_id"] == task_id]
-        if q:
-            needle = q.casefold()
-            all_items = [item for item in all_items if needle in item["title"].casefold()]
-        counts = _counts(all_items)
-        if status:
-            all_items = [item for item in all_items if item["status"] == status]
-        total = len(all_items)
-        page = _sort_items(all_items, sort, order)[offset:offset + limit]
+    if page is None:
+        page, counts, total = _legacy_queue_page(
+            container, user_id, status=status, task_id=task_id, q=q,
+            sort=sort, order=order, limit=limit, offset=offset, now=now,
+        )
 
     return {
         "items": page,
@@ -1593,8 +1614,63 @@ def list_opportunities(  # NOSONAR - 列表接口参数校验/筛选/排序/聚�
     }
 
 
+def _apply_batch_writes(
+    container: Container, user_id: str, action: str, note: str | None,
+    batch_id: str, request_id: str | None, items: list[dict[str, Any]],
+    rows: dict[str, dict[str, Any]], now: datetime,
+) -> int:
+    """在单事务内写入机会状态、演练登记与审计行，返回审计条数。"""
+    state_status = _BATCH_ITEM_ACTION_MAP[action]
+    with container.repo.engine.begin() as conn:
+        for item in items:
+            _upsert_opportunity_state(
+                conn, user_id, item["item_id"], state_status, note, now,
+            )
+            if action == "dry_run":
+                row = rows[item["item_id"]]
+                conn.execute(OrderRow.__table__.insert().values(
+                    id=uuid4().hex,
+                    task_id=row.get("task_id"),
+                    item_id=item["item_id"],
+                    seller_id=row.get("seller_id"),
+                    order_no=None,
+                    price=float(row.get("price") or 0.0),
+                    status=OrderStatus.DRY_RUN.value,
+                    type="dry_run",
+                    screenshot=None,
+                    error="批量演练登记：未启动真实浏览器链路，不产生真实订单",
+                    confirmed_at=None,
+                    paid_at=None,
+                    created_at=now,
+                    user_id=user_id,
+                ))
+        return _insert_audit_rows(
+            conn, batch_id, user_id, action, note, request_id, "applied", items, now,
+        )
+
+
+def _mark_items_after(
+    items: list[dict[str, Any]], action: str, note: str | None, now: datetime,
+) -> None:
+    """回填每条机会在本次批量动作后的状态与决策展示字段。"""
+    for item in items:
+        before = item.get("status_before") or "pending"
+        after, after_label = _status_after(action, before)
+        item["status_after"] = after
+        item["status_label_after"] = after_label
+        item["decision_after"] = _decision_after(action, note, now)
+
+
+def _batch_applied_message(action: str, count: int) -> str:
+    if action == "dry_run":
+        return f"已登记 {count} 条演练记录（不产生真实订单；完整浏览器链路由演练 2.0 承接）"
+    if action == "approve":
+        return f"已批准 {count} 条机会，已进入执行队列等待执行"
+    return f"已批量{_BATCH_ACTION_LABELS[action]} {count} 条机会"
+
+
 @router.post("/batch")
-def batch_decide(  # NOSONAR - 批量决策需原子校验/写入/审计，线性事务流程便于审计
+def batch_decide(
     payload: OpportunityBatchRequest,
     request: Request,
     container: Container = Depends(get_container),
@@ -1671,52 +1747,12 @@ def batch_decide(  # NOSONAR - 批量决策需原子校验/写入/审计，线�
             audit_entries=0,
         )
 
-    state_status = _BATCH_ITEM_ACTION_MAP[payload.action]
-    with container.repo.engine.begin() as conn:
-        for item in items:
-            _upsert_opportunity_state(
-                conn, user_id, item["item_id"], state_status, payload.note, now,
-            )
-            if payload.action == "dry_run":
-                row = rows[item["item_id"]]
-                conn.execute(OrderRow.__table__.insert().values(
-                    id=uuid4().hex,
-                    task_id=row.get("task_id"),
-                    item_id=item["item_id"],
-                    seller_id=row.get("seller_id"),
-                    order_no=None,
-                    price=float(row.get("price") or 0.0),
-                    status=OrderStatus.DRY_RUN.value,
-                    type="dry_run",
-                    screenshot=None,
-                    error="批量演练登记：未启动真实浏览器链路，不产生真实订单",
-                    confirmed_at=None,
-                    paid_at=None,
-                    created_at=now,
-                    user_id=user_id,
-                ))
-        audit_entries = _insert_audit_rows(
-            conn, batch_id, user_id, payload.action, payload.note,
-            payload.request_id, "applied", items, now,
-        )
-
-    for item in items:
-        before = item.get("status_before") or "pending"
-        after, after_label = _status_after(payload.action, before)
-        item["status_after"] = after
-        item["status_label_after"] = after_label
-        item["decision_after"] = _decision_after(
-            payload.action, payload.note, now,
-        )
-
-    if payload.action == "dry_run":
-        message = (
-            f"已登记 {len(items)} 条演练记录（不产生真实订单；完整浏览器链路由演练 2.0 承接）"
-        )
-    elif payload.action == "approve":
-        message = f"已批准 {len(items)} 条机会，已进入执行队列等待执行"
-    else:
-        message = f"已批量{_BATCH_ACTION_LABELS[payload.action]} {len(items)} 条机会"
+    audit_entries = _apply_batch_writes(
+        container, user_id, payload.action, payload.note,
+        batch_id, payload.request_id, items, rows, now,
+    )
+    _mark_items_after(items, payload.action, payload.note, now)
+    message = _batch_applied_message(payload.action, len(items))
     return _batch_response(
         batch_id=batch_id,
         action=payload.action,

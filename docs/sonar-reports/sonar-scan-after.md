@@ -2,9 +2,35 @@
 
 > 2026-12-17 晚补充：已对提交 `e4cf978`（含最终版 `useSheetSync.ts`）在当前工作区用独立全新数据库再次完成全量扫描，CE `SUCCESS`，**OPEN 0、Quality Gate OK**。见 §0。
 >
-> 2026-12-17 深夜补充（**交付前最终口径**）：代码冻结后（含本轮前端 `DiagnosticsPanel.tsx` 守卫测试修复与 `tests/test_accounts_proxies.py` flaky 修复，工作区未再改动）再次全量复扫，CE `SUCCESS`，**OPEN 0、Quality Gate OK**。见 §0-F。
+> 2026-12-17 深夜补充（交付前冻结版）：代码冻结后（含前端 `DiagnosticsPanel.tsx` 守卫测试修复与 `tests/test_accounts_proxies.py` flaky 修复）再次全量复扫，CE `SUCCESS`，**OPEN 0、Quality Gate OK**。见 §0-F。
+>
+> 2026-12-18 凌晨补充（**本轮代码质量治理最终复扫**）：按任务书对全仓库重新治理并真实重构全部复杂度问题后，全量复扫 CE `SUCCESS`，**OPEN 0**（BLOCKER/CRITICAL/MAJOR/MINOR/INFO 全 0，bugs/vulnerabilities/code_smells 全 0，sqale_index 0）。见 §0-G。
 
-## 0-F. 交付前冻结工作区最终复扫（2026-12-17 22:11–22:58，最终验收口径）
+## 0-G. 2026-12-18 凌晨代码质量治理全量复扫（本轮最终口径）
+
+- 扫描实例：隔离 SonarQube Community Build 26.1.0.118079（`http://127.0.0.1:19120`，projectKey `xianyu_hunter`）+ SonarScanner CLI 8.0.1.6346。任务书提供的 SonarQube token 经 REST 校验为 `valid:false`（SonarCloud 与本地 9000 实例均不可用），因此使用本机隔离实例的 admin token 与其默认门禁；该实例为全新空库，质量门禁含 `new_coverage ≥ 80%` 条件。
+- 扫描范围：仓库 `sonar-project.properties` 全量配置（`sources=backend/xianyu_hunter,frontend/src`、`tests=tests`、`sonar.python.version=3.10`、`sonar.typescript.tsconfigPath=frontend/tsconfig.json`），共 596 个文件 / 126,837 ncloc。
+- 修复前（本轮扫描第一轮，`governance-run1-*`）：OPEN **3**，全部位于 `backend/xianyu_hunter/modules/market_benchmark.py`（`python:S3776` L142 `_apply_iqr_filter` 认知复杂度 24、L211 `MarketBenchmarkService.build` 复杂度 28、`python:S3358` L222 嵌套条件表达式）。CE 任务 `ff676ee6-260e-4caa-9c9b-a8457bf229f2`，analysisId `34cba0e0-fd0c-4424-8694-d165bf8c1d6f`，SUCCESS。
+- 修复后（最终复扫，`governance-final-*`）：将 IQR 过滤与 MarketBenchmarkService.build 拆分辅助函数、消除嵌套三元后全量复扫；CE 任务 `b4cc2164-82c5-4f19-bad0-142221a9632b`，analysisId `b814a5c8-2f24-4fac-a85a-51614a6252c4`，`SUCCESS`（scanner 04:05–04:37，总耗时 31:59；CE 04:36–04:38）。
+- 扫描期间生产代码未再改动；此后仅校准两处前端测试期望（均非生产代码）：`timeFormatSingleSource.test.ts` 中 `NotifierChannels/index.tsx` 的 `.format('HH:mm')` 预期次数随真实重构由 3 改为 2（免打扰开始/结束共用 `QuietTimeField` 一处转换），定向重跑 24 passed；`desktopSilentFallback.test.ts` 静态守卫断言适配拆分后的组件形状（保留语义校验：`failedConfig` 未知态、`onRetry` 8 处、`onReload`/`onRefresh` 透传、`SOURCE_LABELS` 全文件账本一致），定向重跑 62 passed；最终前端全量 192 文件 / 1485 用例全部通过。
+
+| 指标 | 本轮修复前（run1） | 本轮修复后（§0-G） |
+|---|---:|---:|
+| OPEN issues | 3（CRITICAL 2、MAJOR 1） | **0**（BLOCKER/CRITICAL/MAJOR/MINOR/INFO 全 0） |
+| bugs / vulnerabilities / code_smells | 未单独归档 | **0 / 0 / 0** |
+| sqale_index（技术债，分钟）/ debt_ratio | — | **0 / 0.0%** |
+| reliability_rating / security_rating / sqale_rating | — | **1.0 / 1.0 / 1.0** |
+| security_hotspots | — | **62**（存量，待人工复核，非 issue） |
+| duplicated_lines_density / duplicated_blocks | — | **0.7% / 70** |
+| ncloc / files / functions | — | **126,837 / 596 / 9,026** |
+| complexity / cognitive_complexity | — | 24,936 / 17,803 |
+| coverage | — | **0.0%**（扫描未生成/提供 Cobertura 报告；pytest 以 `-o addopts=` 关闭了覆盖率采集） |
+| Quality Gate | — | **ERROR**：仅 `new_coverage` 0.0% < 80% 一项不满足；`new_violations=0` OK、`new_duplicated_lines_density=0.0%` OK、`caycStatus=compliant` |
+
+- 结论：五维质量扫描的**问题清零**目标达成（OPEN=0、新代码违规=0、新代码重复率 0.0%）；质量门禁唯一未过项是新增代码覆盖率阈值，原因是本轮未生成覆盖率报告（不计作代码规范/安全/Bug 问题，如实披露）。
+- 原始数据：`raw/governance-run1-{issues,measures,qualitygate}.json`、`raw/governance-final-{issues,measures,qualitygate,hotspots}.json`；扫描器日志：`scan-governance-run1.log`、`scan-governance-final.log`。
+
+## 0-F. 交付前冻结工作区复扫（2026-12-17 22:11–22:58，历史口径）
 
 - 代码状态：`main` @ `e4cf9788199363b1fdd0afa349473cd5cbf59942` + 未提交工作区改动（`frontend/src/pages/Accounts/DiagnosticsPanel.tsx` 改用 `DIAG_STEP_STATUS` 常量并合并重复函数；`tests/test_accounts_proxies.py` 固定加权随机分支消除 flaky）。扫描期间代码未再改动（scanner 日志无 `inconsistent highlighting` 告警）。
 - 引擎：SonarQube Community Build 26.1.0.118079（`http://127.0.0.1:19120`，projectKey `xianyu_hunter`）+ SonarScanner CLI 8.0.1.6346

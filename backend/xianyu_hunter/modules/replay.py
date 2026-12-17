@@ -126,31 +126,34 @@ def _is_chat_event(event: dict) -> bool:
     )
 
 
-def strip_chat_bodies(replay: dict[str, Any]) -> tuple[dict[str, Any], int]:  # NOSONAR - 兼容多种证据事件形状做深拷贝剔除，线性分支便于审计
+def _scrub_event_bodies(event: dict) -> bool:
+    """就地清理单个事件的正文/导出字段；返回是否命中需剔除的聊天正文。"""
+    targets = [event]
+    payload = event.get("payload")
+    if isinstance(payload, dict):
+        targets.append(payload)
+    hit = False
+    chat = _is_chat_event(event)
+    for target in targets:
+        for field in _CHAT_BODY_FIELDS:
+            if not isinstance(target.get(field), str):
+                continue
+            if chat:
+                if target[field]:
+                    target[field] = _CHAT_OMIT_MARK
+                    hit = True
+            else:
+                target[field] = sanitize_export(target[field])
+    return hit
+
+
+def strip_chat_bodies(replay: dict[str, Any]) -> tuple[dict[str, Any], int]:
     """剔除证据事件里的聊天正文（不改原对象），返回 (新 replay, 剔除条数)。"""
     import copy
     out = copy.deepcopy(replay)
     omitted = 0
     for event in ((out.get("evidence") or {}).get("events") or []):
-        if not isinstance(event, dict):
-            continue
-        targets = [event]
-        payload = event.get("payload")
-        if isinstance(payload, dict):
-            targets.append(payload)
-        hit = False
-        if _is_chat_event(event):
-            for t in targets:
-                for field in _CHAT_BODY_FIELDS:
-                    if isinstance(t.get(field), str) and t[field]:
-                        t[field] = _CHAT_OMIT_MARK
-                        hit = True
-        else:
-            for t in targets:
-                for field in _CHAT_BODY_FIELDS:
-                    if isinstance(t.get(field), str):
-                        t[field] = sanitize_export(t[field])
-        if hit:
+        if isinstance(event, dict) and _scrub_event_bodies(event):
             omitted += 1
     return out, omitted
 
@@ -249,7 +252,101 @@ def _operator_of(events: list[dict[str, Any]]) -> str:
     return "user:" + ",".join(sorted(operators))
 
 
-def build_replay(  # NOSONAR - 回放快照聚合多个数据源并做缺省兜底，线性流程便于逐段核对
+def _load_snapshot(task: dict[str, Any]) -> dict[str, Any] | None:
+    raw_state = task.get("execution_state")
+    if isinstance(raw_state, str) and raw_state:
+        try:
+            parsed = json.loads(raw_state)
+        except ValueError:
+            return None
+        return parsed if isinstance(parsed, dict) else None
+    return raw_state if isinstance(raw_state, dict) else None
+
+
+def _collect_trace_events(repo: Any, trace: str | None, user_id: str | None) -> list[dict[str, Any]]:
+    if not (trace and hasattr(repo, "list_events_by_trace")):
+        return []
+    return [
+        e for e in repo.list_events_by_trace(trace, user_id=user_id)
+        if e.get("type") != REPLAY_EVENT_TYPE
+    ]
+
+
+def _fold_events_into_steps(
+    steps: dict[str, dict[str, Any]], events: list[dict[str, Any]],
+) -> None:
+    """把事件按阶段归入步骤并补齐事件证据；error 事件可将步骤抬为 failed。"""
+    for event in events:
+        key = _step_key_for_event(event)
+        if key is None:
+            continue
+        step = steps.setdefault(key, {
+            "key": key, "label": _STEP_LABELS.get(key, key), "status": "skipped",
+            "duration_ms": 0, "error_code": None, "operator": None, "event_ids": [],
+        })
+        step["event_ids"].append(event.get("id"))
+        if event.get("level") == "error" and step["status"] != "failed":
+            # 快照没标失败但链路里有 error 事件：状态以证据为准
+            step["status"] = "failed"
+            step["error_code"] = step["error_code"] or event.get("message")
+
+
+def _ensure_notify_step(
+    steps: dict[str, dict[str, Any]], notify_events: list[dict[str, Any]],
+) -> None:
+    if "notify" not in steps:
+        steps["notify"] = {
+            "key": "notify", "label": "通知",
+            "status": "passed" if notify_events else "skipped",
+            "duration_ms": 0,
+            "error_code": next(
+                (e.get("message") for e in notify_events if e.get("level") == "error"), None
+            ),
+            "operator": None, "event_ids": [e.get("id") for e in notify_events],
+        }
+        return
+    if not notify_events:
+        return
+    step = steps["notify"]
+    err = next((e.get("message") for e in notify_events if e.get("level") == "error"), None)
+    if err:
+        step["status"] = "failed"
+        step["error_code"] = step["error_code"] or err
+    elif step["status"] == "skipped":
+        step["status"] = "passed"
+
+
+def _evidence_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {
+            "id": e.get("id"),
+            "type": e.get("type"),
+            "stage": e.get("stage"),
+            "level": e.get("level"),
+            "message": e.get("message"),
+            "created_at": str(e.get("created_at") or ""),
+            "payload": sanitize(_event_payload(e)),
+        }
+        for e in events
+    ]
+
+
+def _replay_orders(
+    repo: Any, task_id: str, user_id: str | None, snapshot: dict[str, Any] | None,
+) -> list[dict[str, Any]]:
+    if not hasattr(repo, "list_orders"):
+        return []
+    window_start = _coerce_dt((snapshot or {}).get("started_at"))
+    orders: list[dict[str, Any]] = []
+    for order in repo.list_orders(task_id=task_id, user_id=user_id, limit=200):
+        created_at = _coerce_dt(order.get("created_at"))
+        if window_start and (not created_at or created_at < window_start):
+            continue
+        orders.append(sanitize({k: v for k, v in order.items() if k not in ("raw",)}))
+    return orders
+
+
+def build_replay(
     repo: Any,
     *,
     task_id: str,
@@ -265,92 +362,20 @@ def build_replay(  # NOSONAR - 回放快照聚合多个数据源并做缺省兜�
     task = repo.get_task(task_id, user_id) if user_id is not None else repo.get_task(task_id)
     if task is None:
         return None
-
-    snapshot: dict[str, Any] | None = None
-    raw_state = task.get("execution_state")
-    if isinstance(raw_state, str) and raw_state:
-        try:
-            snapshot = json.loads(raw_state)
-        except ValueError:
-            snapshot = None
-    elif isinstance(raw_state, dict):
-        snapshot = raw_state
-
+    snapshot = _load_snapshot(task)
     trace = trace_id or run_id or (snapshot or {}).get("run_id")
-    events: list[dict[str, Any]] = []
-    if trace and hasattr(repo, "list_events_by_trace"):
-        events = [
-            e for e in repo.list_events_by_trace(trace, user_id=user_id)
-            if e.get("type") != REPLAY_EVENT_TYPE
-        ]
+    events = _collect_trace_events(repo, trace, user_id)
 
     steps = _steps_from_snapshot(snapshot)
-    for event in events:
-        key = _step_key_for_event(event)
-        if key is None:
-            continue
-        step = steps.setdefault(key, {
-            "key": key, "label": _STEP_LABELS.get(key, key), "status": "skipped",
-            "duration_ms": 0, "error_code": None, "operator": None, "event_ids": [],
-        })
-        step["event_ids"].append(event.get("id"))
-        if event.get("level") in ("error", "warning") and step["status"] != "failed":
-            # 快照没标失败但链路里有 error 事件：状态以证据为准
-            if event.get("level") == "error":
-                step["status"] = "failed"
-                step["error_code"] = step["error_code"] or event.get("message")
-    notify_events = [e for e in events if _is_notify_event(e)]
-    if "notify" not in steps:
-        steps["notify"] = {
-            "key": "notify", "label": "通知",
-            "status": "passed" if notify_events else "skipped",
-            "duration_ms": 0,
-            "error_code": next(
-                (e.get("message") for e in notify_events if e.get("level") == "error"), None
-            ),
-            "operator": None, "event_ids": [e.get("id") for e in notify_events],
-        }
-    elif notify_events:
-        # 通知步已由事件循环建档（setdefault 初值 skipped）：按证据补判状态
-        step = steps["notify"]
-        err = next((e.get("message") for e in notify_events if e.get("level") == "error"), None)
-        if err:
-            step["status"] = "failed"
-            step["error_code"] = step["error_code"] or err
-        elif step["status"] == "skipped":
-            step["status"] = "passed"
-
+    _fold_events_into_steps(steps, events)
+    _ensure_notify_step(steps, [e for e in events if _is_notify_event(e)])
     ordered = [steps[k] for k, _ in STEP_DEFINITIONS if k in steps]
     for step in ordered:
         step["operator"] = _operator_of(
             [e for e in events if e.get("id") in step["event_ids"]] or events[:1]
         )
 
-    evidence_events = [
-        {
-            "id": e.get("id"),
-            "type": e.get("type"),
-            "stage": e.get("stage"),
-            "level": e.get("level"),
-            "message": e.get("message"),
-            "created_at": str(e.get("created_at") or ""),
-            "payload": sanitize(_event_payload(e)),
-        }
-        for e in events
-    ]
-    orders: list[dict[str, Any]] = []
-    if hasattr(repo, "list_orders"):
-        started = (snapshot or {}).get("started_at")
-        window_start = _coerce_dt(started)
-        orders = []
-        for order in repo.list_orders(task_id=task_id, user_id=user_id, limit=200):
-            created_at = _coerce_dt(order.get("created_at"))
-            if window_start and (not created_at or created_at < window_start):
-                continue
-            orders.append(
-                sanitize({k: v for k, v in order.items() if k not in ("raw",)})
-            )
-
+    orders = _replay_orders(repo, task_id, user_id, snapshot)
     replay: dict[str, Any] = {
         "version": REPLAY_VERSION,
         "trace_id": trace,
@@ -361,7 +386,7 @@ def build_replay(  # NOSONAR - 回放快照聚合多个数据源并做缺省兜�
         "started_at": (snapshot or {}).get("started_at"),
         "finished_at": (snapshot or {}).get("finished_at"),
         "steps": ordered,
-        "evidence": {"events": evidence_events, "orders": orders},
+        "evidence": {"events": _evidence_events(events), "orders": orders},
         "summary": {
             "event_count": len(events),
             "failed_steps": [s["key"] for s in ordered if s["status"] == "failed"],

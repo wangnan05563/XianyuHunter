@@ -1,0 +1,35 @@
+
+ DEPRECATED  'basic' reporter is deprecated and will be removed in Vitest v3.
+Remove 'basic' from 'reporters' option. To match 'basic' reporter 100%, use configuration:
+{
+  "test": {
+    "reporters": [
+      [
+        "default",
+        {
+          "summary": false
+        }
+      ]
+    ]
+  }
+}
+[1m[46m RUN [49m[22m [36mv3.2.4 [39m[90mD:/Code/XianyuHunter/frontend[39m
+
+ [32m✓[39m src/utils/__tests__/timeFormatSingleSource.test.ts [2m([22m[2m24 tests[22m[2m)[22m[33m 11160[2mms[22m[39m
+   [33m[2m✓[22m[39m 时长 helper 只有一份实现（T02884）[2m > [22m除 utils/timeFormat.ts 外，全站不得再定义 formatDuration [33m 1075[2mms[22m[39m
+   [33m[2m✓[22m[39m 全站时间口径同源（T02901）[2m > [22m除共享 helper 外，不得再内联 Intl 格式化（空值/脏值护栏会跟着丢） [33m 983[2mms[22m[39m
+   [33m[2m✓[22m[39m 全站时间口径同源（T02901）[2m > [22m带字段选项的 Intl 只允许出现在共享 helper 里（T02905 把清单清空） [33m 1163[2mms[22m[39m
+   [33m[2m✓[22m[39m 全站时间口径同源（T02901）[2m > [22m不得再出现行内秒→分/时折算（倒计时与统计值都要走 formatDuration） [33m 1144[2mms[22m[39m
+   [33m[2m✓[22m[39m 全站时间口径同源（T02901）[2m > [22m倒计时代码带秒，静态统计不带秒（withSeconds 的分工） [33m 957[2mms[22m[39m
+   [33m[2m✓[22m[39m 全站时间口径同源（T02901）[2m > [22m不得对共享 helper 的结果再切字符位（那是第四套口径的来源） [33m 943[2mms[22m[39m
+   [33m[2m✓[22m[39m 缩写档位只有一份表（T02905）[2m > [22m每个缩写调用点都带档位（漏档位会静默走错形状） [33m 1152[2mms[22m[39m
+   [33m[2m✓[22m[39m 缩写档位只有一份表（T02905）[2m > [22m手工拼日期串只允许出现在登记过的外来词位点 [33m 1083[2mms[22m[39m
+   [33m[2m✓[22m[39m dayjs 的字面量格式串不许出现在展示位（T02911）[2m > [22m带日期格式串的 .format() 只出现在登记过的参数位点 [33m 1081[2mms[22m[39m
+   [33m[2m✓[22m[39m dayjs 的字面量格式串不许出现在展示位（T02911）[2m > [22m登记的参数位点仍然真实存在（豁免表不许只增不减地腐烂） [33m 978[2mms[22m[39m
+
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m24 passed[39m[22m[90m (24)[39m
+[2m   Start at [22m 04:43:00
+[2m   Duration [22m 43.96s[2m (transform 168ms, setup 3.22s, collect 118ms, tests 11.16s, environment 25.67s, prepare 2.02s)[22m
+

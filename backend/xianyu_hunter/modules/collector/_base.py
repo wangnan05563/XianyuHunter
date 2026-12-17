@@ -247,7 +247,33 @@ class CollectorBase:
                         logger.warning(f"FR-18: 死页重建失败，沿用原 page 引用: {e}")
         return page
 
-    async def nav_with_proxy_retry(self, do_nav, *, begin: bool = True, sticky_first: bool = False):  # NOSONAR - 代理重试协议按选中/应用/上报/换出顺序展开，便于核对 FR-18 语义
+    async def _pick_nav_proxy(self, sticky_first: bool):
+        """为一次尝试挑选代理。"""
+        if sticky_first:
+            proxy, _reason = await self.ensure_proxy_sticky_or_switch()
+        else:
+            proxy, _reason = await self.switch_proxy_for_request()
+        return proxy
+
+    async def _run_nav_attempt(self, do_nav, proxy) -> tuple[bool, object, Exception | None]:
+        """执行单次导航并上报代理结果；代理失败返回 (False, None, exc)，直连失败直接抛出。"""
+        try:
+            out = await do_nav()
+        except DomainBusyError:
+            raise  # 限速队列满属上层语义，不算代理失败
+        except Exception as e:
+            self.report_active_proxy(False)
+            if proxy is None:
+                raise
+            logger.warning(
+                f"FR-18: 代理 {proxy.get('id')} 请求失败（{type(e).__name__}: "
+                f"{str(e)[:120]}），切换代理重试（≤{MAX_ACQUIRE_PER_REQUEST} 次）"
+            )
+            return False, None, e
+        self.report_active_proxy(True)
+        return True, out, None
+
+    async def nav_with_proxy_retry(self, do_nav, *, begin: bool = True, sticky_first: bool = False):
         """按 FR-18 协议执行一次浏览器导航/请求，代理失败自动换代理重试。
 
         循环：pick → apply → do_nav()；代理失败 report(False) 后重新 pick
@@ -262,28 +288,13 @@ class CollectorBase:
         first = True
         while True:
             try:
-                if sticky_first and first:
-                    proxy, _reason = await self.ensure_proxy_sticky_or_switch()
-                else:
-                    proxy, _reason = await self.switch_proxy_for_request()
+                proxy = await self._pick_nav_proxy(sticky_first and first)
             except ProxyRetryExhausted as e:
                 if last_exc is not None:
                     raise last_exc from e
                 raise
             first = False
-            try:
-                out = await do_nav()
-            except DomainBusyError:
-                raise  # 限速队列满属上层语义，不算代理失败
-            except Exception as e:
-                self.report_active_proxy(False)
-                last_exc = e
-                if proxy is None:
-                    raise
-                logger.warning(
-                    f"FR-18: 代理 {proxy.get('id')} 请求失败（{type(e).__name__}: "
-                    f"{str(e)[:120]}），切换代理重试（≤{MAX_ACQUIRE_PER_REQUEST} 次）"
-                )
-                continue
-            self.report_active_proxy(True)
-            return out
+            ok, out, exc = await self._run_nav_attempt(do_nav, proxy)
+            if ok:
+                return out
+            last_exc = exc

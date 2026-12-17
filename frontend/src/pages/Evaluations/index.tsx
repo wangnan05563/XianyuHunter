@@ -451,7 +451,7 @@ function resolveEvalEmptyDescription(loadError: string | null, hasActiveFilter: 
   return '暂无评估数据'
 }
 
-export default function Evaluations() { // NOSONAR S3776：页面级容器组件，主体为组合式子组件与条件渲染；再拆分需跨组件传参与状态提升，回归风险大于收益
+export default function Evaluations() {
   // 告警深链（T02620）：抽屉的「低分评估」项跳过来带 ?item_id=<id>&score_max=<0-100>，
   // 本页必须真的读取，否则链接只是「跳过来自己找」——与 Orders.tsx 读 ?ref= 同一族。
   const [searchParams, setSearchParams] = useSearchParams()
@@ -622,15 +622,10 @@ export default function Evaluations() { // NOSONAR S3776：页面级容器组件
   const isCompact = viewportWidth <= 1200
   const isNarrowAnalysis = viewportWidth <= 1599
 
-  const adaptedColumns = useMemo(() => {
-    let widths = WIDE_WIDTHS
-    if (isNarrow) widths = NARROW_WIDTHS
-    else if (isCompact) widths = COMPACT_WIDTHS
-    return columns.map((col) => {
-      const width = widths[String(col.key ?? '')]
-      return width ? { ...col, width } : col
-    })
-  }, [columns, isNarrow, isCompact])
+  const adaptedColumns = useMemo(
+    () => resolveAdaptedColumns(columns, isNarrow, isCompact),
+    [columns, isNarrow, isCompact],
+  )
 
   const visibleColumns = applyColumnConfig(adaptedColumns)
 
@@ -668,16 +663,7 @@ export default function Evaluations() { // NOSONAR S3776：页面级容器组件
   // 空态要区分「筛选没命中」和「任务本来没有评估数据」：
   // 旧实现两者都写「暂无评估数据」，用户搜了个不存在的商品 ID 会以为数据丢了。
   // taskId 是页面上下文，不算筛选条件（否则任何任务空态都会被判成筛选无结果）。
-  const hasActiveFilter = Boolean(
-    filters.itemId
-    || filters.scoreRange[0] > 0 || filters.scoreRange[1] < 100
-    || filters.dateRange
-    || filters.brandFilter
-    || filters.soldFilter !== 'all'
-    || priceFilterActive
-    || filters.includeOutOfRange
-    || filters.resultCategory,
-  )
+  const hasActiveFilter = hasActiveEvalFilter(filters, priceFilterActive)
 
   const renderExpandedRow = (r: EvalItem) => (
     <ExpandedDetail
@@ -714,327 +700,50 @@ export default function Evaluations() { // NOSONAR S3776：页面级容器组件
 
   return (
     <div className="page-container evals-page" data-testid="evaluations-page">
-      <header className="evals-page-header">
-        <div className="evals-page-heading">
-          <h1>评估明细</h1>
-          <div className="evals-page-subtitle">复核商品评分、风险与结果分布，支持按任务、价格和时间筛选</div>
-        </div>
-        <TipButton
-          className="evals-analysis-toggle"
-          icon={panelCollapsed ? <RightOutlined /> : <LeftOutlined />}
-          aria-label={panelCollapsed ? '展开分析面板' : '收起分析面板'}
-          onClick={() => setPanelCollapsed(!panelCollapsed)}
-          tip={panelCollapsed ? '展开分析面板' : '收起分析面板'}
-        >
-          {panelCollapsed ? '展开分析' : '收起分析'}
-        </TipButton>
-      </header>
-      {/* 深链落地说明（T02620）：让用户知道当前视图是「告警带来的筛选」而非全量列表，
-          并提供一键回到正常筛选——与 Orders.tsx 的 ref 定位提示同构。
-          T02831：这条提示描述的是「URL 参数 = 当前筛选」，用户手动改过筛选之后参数就不再是
-          当前视图的真实描述，所以按是否仍一致分两种文案；不自动清参数——清掉会把用户
-          点进来的那条线索直接抹掉，降级文案至少还说明差在哪。 */}
-      {deepLinkVisible && (
-        <Alert
-          type={deepLinkMatchesFilters ? 'info' : 'warning'}
-          showIcon
-          style={{ marginBottom: 12 }}
-          message={buildDeepLinkMessage(deepLink.itemId, deepLink.scoreMax, deepLinkMatchesFilters)}
-          action={<TipButton size="small" onClick={clearDeepLink} tip="清除告警深链参数，回到正常筛选视图">清除定位</TipButton>}
-        />
-      )}
-      <Card style={{ marginBottom: 16 }} styles={{ body: { padding: 16 } }} className="evals-filter-card">
-        {/* 17 个筛选项在 1280 下原本占 4 行 / 235px；收紧行内与行间距，尽量压到 3 行，
-            给下方 19 列表格多留可视高度（不改控件尺寸，避免小屏触控目标过小） */}
-        <Space wrap size={[8, 8]}>
-          <FilterItem label="商品ID">
-            <Input
-              placeholder="模糊匹配" allowClear style={{ width: 160 }}
-              aria-label="按商品 ID 筛选"
-              value={filters.itemId} onChange={(e) => filters.setItemId(e.target.value)}
-              onPressEnter={queryItemId}
-              onBlur={queryItemId}
-            />
-          </FilterItem>
-          <FilterItem label="任务ID">
-            <Select
-              placeholder="选择任务" allowClear showSearch
-              aria-label="按任务筛选"
-              style={{ width: 260 }}
-              value={filters.taskId || undefined}
-              onChange={(v) => { filters.setTaskId(v || ''); autoSearch.schedule() }}
-              onClear={() => filters.setTaskId('')}
-              filterOption={(input, option) =>
-                (option?.label as string ?? '').toLowerCase().includes(input.toLowerCase())
-              }
-              options={filters.tasks.map((t) => ({
-                label: `${t.name}（${t.keyword}）`,
-                value: t.id,
-              }))}
-              notFoundContent="暂无任务"
-            />
-          </FilterItem>
-          <FilterItem label="评分范围">
-            <Slider
-              range style={{ width: 200 }}
-              ariaLabelForHandle={['最低评分', '最高评分']}
-              value={filters.scoreRange}
-              onChange={(v) => { filters.setScoreRange(v as [number, number]); autoSearch.schedule() }}
-            />
-          </FilterItem>
-          <FilterItem label="时间范围">
-            <RangePicker
-              aria-label="按时间范围筛选"
-              value={filters.dateRange as [dayjs.Dayjs, dayjs.Dayjs] | null}
-              onChange={(v) => { filters.setDateRange(v ? [v[0]?.toISOString() ?? '', v[1]?.toISOString() ?? ''] : null); autoSearch.schedule() }}
-            />
-          </FilterItem>
-          <FilterItem label="品牌">
-            <Select
-              placeholder="选择品牌"
-              allowClear
-              showSearch
-              aria-label="按品牌筛选"
-              style={{ width: 160 }}
-              value={filters.brandFilter}
-              onChange={(v) => { filters.setBrandFilter(v || ''); autoSearch.schedule() }}
-              onClear={() => filters.setBrandFilter('')}
-              filterOption={(input, option) =>
-                (option?.label as string ?? '').toLowerCase().includes(input.toLowerCase())
-              }
-              options={brandOptions.map((b) => ({ label: b, value: b }))}
-              notFoundContent="暂无品牌"
-            />
-          </FilterItem>
-          <FilterItem label="状态">
-            <Select
-              placeholder="状态筛选"
-              aria-label="按商品状态筛选"
-              style={{ width: 100 }}
-              allowClear
-              value={filters.soldFilter}
-              onChange={(v) => { filters.setSoldFilter(v || 'all'); autoSearch.schedule() }}
-              options={[
-                { label: '全部', value: 'all' },
-                { label: '在售', value: 'onsale' },
-                { label: '已售', value: 'sold' },
-              ]}
-            />
-          </FilterItem>
-          <div className="evals-filter-item evals-price-filter">
-            <Tooltip
-              title={
-                <div style={{ lineHeight: 1.6 }}>
-                  <div><b>查询规则：</b></div>
-                  <div>1. 价格区间：商品价格需在 [最低, 最高] 范围内</div>
-                  <div>2. 低于市场参考价：选中任务后，按任务 market_ratio 配置过滤掉价格高于「同任务商品中位数 × market_ratio」的商品（样本数 ≥ 3 才生效）</div>
-                  <div style={{ marginTop: 4, color: '#aaa' }}>提示：勾选「显示超范围」可跳过市场参考价过滤，用于审计历史商品</div>
-                  <div style={{ marginTop: 4, color: '#aaa' }}>改完条件约 300ms 后自动查询；商品ID 要回车或移出输入框才生效，「查询」按钮随时可立即执行</div>
-                </div>
-              }
-            >
-            <span className="evals-filter-label" style={{ cursor: 'help', borderBottom: '1px dashed currentColor' }}>
-                价格范围：
-                <QuestionCircleOutlined style={{ marginLeft: 2, fontSize: 12, color: '#999' }} />
-              </span>
-            </Tooltip>
-            <InputNumber
-              placeholder="最低"
-              aria-label="最低价格"
-              min={0}
-              style={{ width: 90 }}
-              value={filters.priceRange[0]}
-              onChange={(v) => { filters.setPriceRange([v ?? null, filters.priceRange[1]]); autoSearch.schedule() }}
-            />
-            <span>-</span>
-            <InputNumber
-              placeholder="最高"
-              aria-label="最高价格"
-              min={0}
-              style={{ width: 90 }}
-              value={filters.priceRange[1]}
-              onChange={(v) => { filters.setPriceRange([filters.priceRange[0], v ?? null]); autoSearch.schedule() }}
-            />
-          </div>
-          <div className="evals-filter-item">
-            <Tooltip title="开启后显示超出任务价格范围的历史商品（审计用）">
-              <Checkbox
-                checked={filters.includeOutOfRange}
-                onChange={(e) => { filters.setIncludeOutOfRange(e.target.checked); autoSearch.schedule() }}
-              >
-                显示超范围
-              </Checkbox>
-            </Tooltip>
-          </div>
-          <TipButton type="primary" icon={<SearchOutlined />} onClick={autoSearch.flush} tip="立即按当前筛选条件查询（改完条件约 300ms 后也会自动查一次）">查询</TipButton>
-          <TipButton icon={<UndoOutlined />} onClick={onReset} tip="重置全部筛选条件">重置</TipButton>
-          <TipButton icon={<ReloadOutlined />} onClick={list.load} loading={list.loading} tip="重新加载评估列表数据">刷新</TipButton>
-          <Popconfirm
-            title="确认重新评估？"
-            description={(
-              <div style={{ maxWidth: 340 }}>
-                <div>重算范围：{recomputeScope}</div>
-                <div>
-                  将用当前评估规则重新打分并覆盖这些记录的评估结果，覆盖后无法恢复原分值。
-                </div>
-                <div>
-                  重算不受上方时间窗与价格筛选限制；不调用 AI、不产生接口费用，也不发送通知。
-                </div>
-                <div style={{ color: 'var(--xh-text-secondary)' }}>
-                  实际处理条数将在完成后提示。
-                </div>
-              </div>
-            )}
-            okText="确认重算"
-            okButtonProps={{ danger: true }}
-            cancelText="取消"
-            placement="bottomRight"
-            onConfirm={batch.onRecompute}
-          >
-            <TipButton
-              icon={<RetweetOutlined />}
-              loading={batch.recomputing}
-              tip="用当前规则重新计算评估分值，点击后需二次确认"
-            >
-              重新评估
-            </TipButton>
-          </Popconfirm>
-          <TipButton icon={<RetweetOutlined />} onClick={batch.onBatchEvaluateUnevaluated} loading={batch.batchEvaluating} tip="对尚未评估的商品批量评估">批量评估未评估商品</TipButton>
-          <TipButton icon={<SettingOutlined />} onClick={() => setColumnConfigOpen(true)} tip="打开列显示与排序配置">列配置</TipButton>
-          <ExportButton dataset="evaluations" params={{ task_id: filters.taskId || undefined }} />
-        </Space>
-      </Card>
-
-      {isFailed('tasks') && (
-        <FetchFailedHint
-          source={SOURCE_LABELS.tasks}
-          onRetry={loadTasks}
-          description="任务下拉的选项取自该接口。失败时列表仍是上次取到的数据，但按任务筛选暂时用不了。"
-        />
-      )}
-      {dist.distFailed && (
-        <FetchFailedHint
-          source={dist.distSourceLabel}
-          onRetry={dist.loadDist}
-          description="下方分布统计卡与阈值面板整块取不到数据——这是「没取到」，不是「近 7 天没有评估记录」。"
-        />
-      )}
-
-      {dist.dist && dist.dist.insufficient_count > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message={`有 ${dist.dist.insufficient_count} 条评估记录因卖家信息缺失仅基于价格评估`}
-          description={(
-            <div>
-              <div>建议先在 Dashboard 页面重新登录闲鱼，登录成功后再回来点上方「重新评估」获取完整结果。</div>
-              <div style={{ color: 'var(--xh-text-secondary)' }}>
-                重新评估只按当前规则重算分值：不调用 AI、不产生接口费用，也不发送通知。
-              </div>
-            </div>
-          )}
-          action={(
-            <TipButton
-              icon={<LoginOutlined />}
-              tip="前往登录页刷新闲鱼登录态，登录后回到评估明细"
-              onClick={() => navigate(`/login?redirect=${encodeURIComponent('/evaluations')}`)}
-            >
-              前往登录
-            </TipButton>
-          )}
-        />
-      )}
-
-      {dist.dist && (
-        <ResultCategoryCards
-          dist={dist.dist}
-          passScore={dist.passScore}
-          autoBuyScore={dist.autoBuyScore}
-          resultCategory={filters.resultCategory}
-          onSelect={(cat) => { filters.toggleResultCategory(cat); list.setPage(1); setTimeout(list.load, 0) }}
-        />
-      )}
-
+      <EvalPageHeader panelCollapsed={panelCollapsed} onTogglePanel={() => setPanelCollapsed(!panelCollapsed)} />
+      <EvalNotices
+        deepLink={deepLink}
+        deepLinkVisible={deepLinkVisible}
+        deepLinkMatchesFilters={deepLinkMatchesFilters}
+        onClearDeepLink={clearDeepLink}
+        tasksFailed={isFailed('tasks')}
+        onRetryTasks={loadTasks}
+        distFailed={dist.distFailed}
+        distSourceLabel={dist.distSourceLabel}
+        onRetryDist={dist.loadDist}
+        insufficientCount={dist.dist?.insufficient_count ?? 0}
+        onGoLogin={() => navigate(`/login?redirect=${encodeURIComponent('/evaluations')}`)}
+        dist={dist.dist}
+        passScore={dist.passScore}
+        autoBuyScore={dist.autoBuyScore}
+        resultCategory={filters.resultCategory}
+        onSelectCategory={(cat) => { filters.toggleResultCategory(cat); list.setPage(1); setTimeout(list.load, 0) }}
+      />
+      <EvalFilterCard
+        filters={filters}
+        brandOptions={brandOptions}
+        autoSearch={autoSearch}
+        onQueryItemId={queryItemId}
+        onReset={onReset}
+        listLoading={list.loading}
+        onReloadList={list.load}
+        batch={batch}
+        recomputeScope={recomputeScope}
+        onOpenColumnConfig={() => setColumnConfigOpen(true)}
+      />
       <Row gutter={[16, 16]} className="evals-main-row">
         <Col xs={24} xxl={panelCollapsed ? 23 : 16} className="evals-table-col">
-          <Card style={{ transition: 'all 0.2s ease' }} className="evals-list-card">
-            {list.loadError && (
-              <Alert
-                type="error"
-                showIcon
-                className="evals-load-error"
-                style={{ marginBottom: 12 }}
-                message="评估列表加载失败"
-                description={list.loadError}
-                action={(
-                  <TipButton
-                    icon={<ReloadOutlined />}
-                    loading={list.loading}
-                    onClick={list.load}
-                    aria-label="重新加载评估列表"
-                    tip="重新请求评估列表"
-                  >
-                    重新加载
-                  </TipButton>
-                )}
-              />
-            )}
-            <BatchSelectionAlert
-              selectedCount={batch.selectedRowKeys.length}
-              batchAIEvaluating={batch.batchAIEvaluating}
-              batchCollecting={batch.batchCollecting}
-              batchProgress={batch.batchProgress}
-              batchCollectProgress={batch.batchCollectProgress}
-              onBatchAIEval={batch.onBatchAIEval}
-              onBatchCollectOfficial={batch.onBatchCollectOfficial}
-              onClearSelection={() => batch.setSelectedRowKeys([])}
-            />
-            <Spin spinning={list.loading}>
-              {list.items.length === 0 && (
-                <Empty description={resolveEvalEmptyDescription(list.loadError, hasActiveFilter)}>
-                  {!list.loadError && hasActiveFilter && (
-                    <TipButton tip="清空商品ID、评分/时间/品牌/状态/价格筛选与结果分类，回到全部评估" onClick={onReset}>
-                      清空筛选条件
-                    </TipButton>
-                  )}
-                </Empty>
-              )}
-              {list.items.length > 0 && (
-                <Table
-                  columns={visibleColumns}
-                  dataSource={list.items}
-                  rowKey={(r) => `${r.item_id}-${r.created_at}`}
-                  size="middle"
-                  tableLayout="fixed"
-                  rowSelection={{
-                    selectedRowKeys: batch.selectedRowKeys,
-                    onChange: (keys) => batch.setSelectedRowKeys(keys),
-                  }}
-                  scroll={{ x: '100%' }}
-                  // 与列表同口径：排序只在当前页 dataSource 内生效，分页在后端
-                  showSorterTooltip={{ title: '仅对当前页排序；跨页顺序仍由后端分页决定' }}
-                  expandable={{
-                    expandedRowRender: renderExpandedRow,
-                    rowExpandable: () => true,
-                  }}
-                  pagination={{
-                    current: list.page,
-                    pageSize: list.pageSize,
-                    total: list.total,
-                    showSizeChanger: !isNarrow,
-                    showQuickJumper: !isNarrow,
-                    pageSizeOptions: ['10', '20', '50', '100'],
-                    showLessItems: true,
-                    onChange: (p, ps) => { list.setPage(p); list.setPageSize(ps) },
-                    showTotal: (t) => filters.resultCategory ? `过滤后 ${t} 条` : `共 ${t} 条`,
-                  }}
-                />
-              )}
-            </Spin>
-          </Card>
+          <EvalListCard
+            list={list}
+            batch={batch}
+            visibleColumns={visibleColumns}
+            renderExpandedRow={renderExpandedRow}
+            hasActiveFilter={hasActiveFilter}
+            isNarrow={isNarrow}
+            resultCategory={filters.resultCategory}
+            onReset={onReset}
+          />
         </Col>
-
         {!isNarrowAnalysis && (
           <Col
             xxl={panelCollapsed ? 1 : 8}
@@ -1044,9 +753,6 @@ export default function Evaluations() { // NOSONAR S3776：页面级容器组件
           </Col>
         )}
       </Row>
-
-      {/* <1600px 用 Drawer 承载分析：表格保持整行宽度，展开时图表覆盖在表格上方，
-          关闭后立即回到列表；不再把表格压到 587px，也不用把 1500px 高的分析块塞进表格上方。 */}
       {isNarrowAnalysis && (
         <Drawer
           title="评估分析"
@@ -1058,7 +764,6 @@ export default function Evaluations() { // NOSONAR S3776：页面级容器组件
           {analysisPanelNode(false)}
         </Drawer>
       )}
-
       <AIEvalModal
         open={ai.aiModalOpen}
         loading={ai.aiLoading}
@@ -1066,7 +771,6 @@ export default function Evaluations() { // NOSONAR S3776：页面级容器组件
         itemId={ai.aiItemId}
         onCancel={() => ai.setAiModalOpen(false)}
       />
-
       <DeepAnalyzeModal
         open={ai.deepModalOpen}
         loading={ai.deepLoading}
@@ -1074,13 +778,11 @@ export default function Evaluations() { // NOSONAR S3776：页面级容器组件
         itemId={ai.deepItemId}
         onCancel={() => ai.setDeepModalOpen(false)}
       />
-
       <CollectResultModal
         open={collect.collectModalOpen}
         result={collect.collectResult}
         onCancel={() => collect.setCollectModalOpen(false)}
       />
-
       <ColumnSettingsModal
         open={columnConfigOpen}
         onClose={() => setColumnConfigOpen(false)}
@@ -1094,3 +796,470 @@ export default function Evaluations() { // NOSONAR S3776：页面级容器组件
     </div>
   )
 }
+
+type EvalFiltersState = ReturnType<typeof useEvalFilters>
+type EvalListState = ReturnType<typeof useEvalList>
+type EvalBatchState = ReturnType<typeof useEvalBatch>
+type EvalDeepLink = ReturnType<typeof parseEvalDeepLink>
+type DebouncedSearch = ReturnType<typeof useDebouncedAction>
+
+function resolveAdaptedColumns(
+  columns: ReturnType<typeof useEvalColumns>,
+  isNarrow: boolean,
+  isCompact: boolean,
+) {
+  let widths = WIDE_WIDTHS
+  if (isNarrow) widths = NARROW_WIDTHS
+  else if (isCompact) widths = COMPACT_WIDTHS
+  return columns.map((col) => {
+    const width = widths[String(col.key ?? '')]
+    return width ? { ...col, width } : col
+  })
+}
+
+function hasActiveEvalFilter(filters: EvalFiltersState, priceFilterActive: boolean): boolean {
+  return Boolean(
+    filters.itemId
+    || filters.scoreRange[0] > 0 || filters.scoreRange[1] < 100
+    || filters.dateRange
+    || filters.brandFilter
+    || filters.soldFilter !== 'all'
+    || priceFilterActive
+    || filters.includeOutOfRange
+    || filters.resultCategory,
+  )
+}
+
+function EvalPageHeader({
+  panelCollapsed,
+  onTogglePanel,
+}: {
+  readonly panelCollapsed: boolean
+  readonly onTogglePanel: () => void
+}) {
+  return (
+    <header className="evals-page-header">
+      <div className="evals-page-heading">
+        <h1>评估明细</h1>
+        <div className="evals-page-subtitle">复核商品评分、风险与结果分布，支持按任务、价格和时间筛选</div>
+      </div>
+      <TipButton
+        className="evals-analysis-toggle"
+        icon={panelCollapsed ? <RightOutlined /> : <LeftOutlined />}
+        aria-label={panelCollapsed ? '展开分析面板' : '收起分析面板'}
+        onClick={onTogglePanel}
+        tip={panelCollapsed ? '展开分析面板' : '收起分析面板'}
+      >
+        {panelCollapsed ? '展开分析' : '收起分析'}
+      </TipButton>
+    </header>
+  )
+}
+
+function EvalNotices({
+  deepLink,
+  deepLinkVisible,
+  deepLinkMatchesFilters,
+  onClearDeepLink,
+  tasksFailed,
+  onRetryTasks,
+  distFailed,
+  distSourceLabel,
+  onRetryDist,
+  insufficientCount,
+  onGoLogin,
+  dist,
+  passScore,
+  autoBuyScore,
+  resultCategory,
+  onSelectCategory,
+}: {
+  readonly deepLink: EvalDeepLink
+  readonly deepLinkVisible: boolean
+  readonly deepLinkMatchesFilters: boolean
+  readonly onClearDeepLink: () => void
+  readonly tasksFailed: boolean
+  readonly onRetryTasks: () => void
+  readonly distFailed: boolean
+  readonly distSourceLabel: string
+  readonly onRetryDist: () => void
+  readonly insufficientCount: number
+  readonly onGoLogin: () => void
+  readonly dist: ReturnType<typeof useEvalDist>['dist']
+  readonly passScore: number
+  readonly autoBuyScore: number
+  readonly resultCategory: ResultCategory | null
+  readonly onSelectCategory: (cat: ResultCategory | null) => void
+}) {
+  return (
+    <>
+      {deepLinkVisible && (
+        <Alert
+          type={deepLinkMatchesFilters ? 'info' : 'warning'}
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={buildDeepLinkMessage(deepLink.itemId, deepLink.scoreMax, deepLinkMatchesFilters)}
+          action={<TipButton size="small" onClick={onClearDeepLink} tip="清除告警深链参数，回到正常筛选视图">清除定位</TipButton>}
+        />
+      )}
+      {tasksFailed && (
+        <FetchFailedHint
+          source={SOURCE_LABELS.tasks}
+          onRetry={onRetryTasks}
+          description="任务下拉的选项取自该接口。失败时列表仍是上次取到的数据，但按任务筛选暂时用不了。"
+        />
+      )}
+      {distFailed && (
+        <FetchFailedHint
+          source={distSourceLabel}
+          onRetry={onRetryDist}
+          description="下方分布统计卡与阈值面板整块取不到数据——这是「没取到」，不是「近 7 天没有评估记录」。"
+        />
+      )}
+      {insufficientCount > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message={`有 ${insufficientCount} 条评估记录因卖家信息缺失仅基于价格评估`}
+          description={(
+            <div>
+              <div>建议先在 Dashboard 页面重新登录闲鱼，登录成功后再回来点上方「重新评估」获取完整结果。</div>
+              <div style={{ color: 'var(--xh-text-secondary)' }}>
+                重新评估只按当前规则重算分值：不调用 AI、不产生接口费用，也不发送通知。
+              </div>
+            </div>
+          )}
+          action={(
+            <TipButton
+              icon={<LoginOutlined />}
+              tip="前往登录页刷新闲鱼登录态，登录后回到评估明细"
+              onClick={onGoLogin}
+            >
+              前往登录
+            </TipButton>
+          )}
+        />
+      )}
+      {dist && (
+        <ResultCategoryCards
+          dist={dist}
+          passScore={passScore}
+          autoBuyScore={autoBuyScore}
+          resultCategory={resultCategory}
+          onSelect={onSelectCategory}
+        />
+      )}
+    </>
+  )
+}
+
+function EvalFilterCard({
+  filters,
+  brandOptions,
+  autoSearch,
+  onQueryItemId,
+  onReset,
+  listLoading,
+  onReloadList,
+  batch,
+  recomputeScope,
+  onOpenColumnConfig,
+}: {
+  readonly filters: EvalFiltersState
+  readonly brandOptions: string[]
+  readonly autoSearch: DebouncedSearch
+  readonly onQueryItemId: () => void
+  readonly onReset: () => void
+  readonly listLoading: boolean
+  readonly onReloadList: () => void
+  readonly batch: EvalBatchState
+  readonly recomputeScope: string
+  readonly onOpenColumnConfig: () => void
+}) {
+  return (
+    <Card style={{ marginBottom: 16 }} styles={{ body: { padding: 16 } }} className="evals-filter-card">
+      <Space wrap size={[8, 8]}>
+        <FilterItem label="商品ID">
+          <Input
+            placeholder="模糊匹配" allowClear style={{ width: 160 }}
+            aria-label="按商品 ID 筛选"
+            value={filters.itemId} onChange={(e) => filters.setItemId(e.target.value)}
+            onPressEnter={onQueryItemId}
+            onBlur={onQueryItemId}
+          />
+        </FilterItem>
+        <FilterItem label="任务ID">
+          <Select
+            placeholder="选择任务" allowClear showSearch
+            aria-label="按任务筛选"
+            style={{ width: 260 }}
+            value={filters.taskId || undefined}
+            onChange={(v) => { filters.setTaskId(v || ''); autoSearch.schedule() }}
+            onClear={() => filters.setTaskId('')}
+            filterOption={(input, option) =>
+              (option?.label as string ?? '').toLowerCase().includes(input.toLowerCase())
+            }
+            options={filters.tasks.map((t) => ({
+              label: `${t.name}（${t.keyword}）`,
+              value: t.id,
+            }))}
+            notFoundContent="暂无任务"
+          />
+        </FilterItem>
+        <FilterItem label="评分范围">
+          <Slider
+            range style={{ width: 200 }}
+            ariaLabelForHandle={['最低评分', '最高评分']}
+            value={filters.scoreRange}
+            onChange={(v) => { filters.setScoreRange(v as [number, number]); autoSearch.schedule() }}
+          />
+        </FilterItem>
+        <FilterItem label="时间范围">
+          <RangePicker
+            aria-label="按时间范围筛选"
+            value={filters.dateRange as [dayjs.Dayjs, dayjs.Dayjs] | null}
+            onChange={(v) => { filters.setDateRange(v ? [v[0]?.toISOString() ?? '', v[1]?.toISOString() ?? ''] : null); autoSearch.schedule() }}
+          />
+        </FilterItem>
+        <FilterItem label="品牌">
+          <Select
+            placeholder="选择品牌"
+            allowClear
+            showSearch
+            aria-label="按品牌筛选"
+            style={{ width: 160 }}
+            value={filters.brandFilter}
+            onChange={(v) => { filters.setBrandFilter(v || ''); autoSearch.schedule() }}
+            onClear={() => filters.setBrandFilter('')}
+            filterOption={(input, option) =>
+              (option?.label as string ?? '').toLowerCase().includes(input.toLowerCase())
+            }
+            options={brandOptions.map((b) => ({ label: b, value: b }))}
+            notFoundContent="暂无品牌"
+          />
+        </FilterItem>
+        <FilterItem label="状态">
+          <Select
+            placeholder="状态筛选"
+            aria-label="按商品状态筛选"
+            style={{ width: 100 }}
+            allowClear
+            value={filters.soldFilter}
+            onChange={(v) => { filters.setSoldFilter(v || 'all'); autoSearch.schedule() }}
+            options={[
+              { label: '全部', value: 'all' },
+              { label: '在售', value: 'onsale' },
+              { label: '已售', value: 'sold' },
+            ]}
+          />
+        </FilterItem>
+        <PriceRangeFilter filters={filters} autoSearch={autoSearch} />
+        <div className="evals-filter-item">
+          <Tooltip title="开启后显示超出任务价格范围的历史商品（审计用）">
+            <Checkbox
+              checked={filters.includeOutOfRange}
+              onChange={(e) => { filters.setIncludeOutOfRange(e.target.checked); autoSearch.schedule() }}
+            >
+              显示超范围
+            </Checkbox>
+          </Tooltip>
+        </div>
+        <TipButton type="primary" icon={<SearchOutlined />} onClick={autoSearch.flush} tip="立即按当前筛选条件查询（改完条件约 300ms 后也会自动查一次）">查询</TipButton>
+        <TipButton icon={<UndoOutlined />} onClick={onReset} tip="重置全部筛选条件">重置</TipButton>
+        <TipButton icon={<ReloadOutlined />} onClick={onReloadList} loading={listLoading} tip="重新加载评估列表数据">刷新</TipButton>
+        <RecomputeControl batch={batch} recomputeScope={recomputeScope} />
+        <TipButton icon={<RetweetOutlined />} onClick={batch.onBatchEvaluateUnevaluated} loading={batch.batchEvaluating} tip="对尚未评估的商品批量评估">批量评估未评估商品</TipButton>
+        <TipButton icon={<SettingOutlined />} onClick={onOpenColumnConfig} tip="打开列显示与排序配置">列配置</TipButton>
+        <ExportButton dataset="evaluations" params={{ task_id: filters.taskId || undefined }} />
+      </Space>
+    </Card>
+  )
+}
+
+function PriceRangeFilter({
+  filters,
+  autoSearch,
+}: {
+  readonly filters: EvalFiltersState
+  readonly autoSearch: DebouncedSearch
+}) {
+  return (
+    <div className="evals-filter-item evals-price-filter">
+      <Tooltip
+        title={
+          <div style={{ lineHeight: 1.6 }}>
+            <div><b>查询规则：</b></div>
+            <div>1. 价格区间：商品价格需在 [最低, 最高] 范围内</div>
+            <div>2. 低于市场参考价：选中任务后，按任务 market_ratio 配置过滤掉价格高于「同任务商品中位数 × market_ratio」的商品（样本数 ≥ 3 才生效）</div>
+            <div style={{ marginTop: 4, color: '#aaa' }}>提示：勾选「显示超范围」可跳过市场参考价过滤，用于审计历史商品</div>
+            <div style={{ marginTop: 4, color: '#aaa' }}>改完条件约 300ms 后自动查询；商品ID 要回车或移出输入框才生效，「查询」按钮随时可立即执行</div>
+          </div>
+        }
+      >
+        <span className="evals-filter-label" style={{ cursor: 'help', borderBottom: '1px dashed currentColor' }}>
+          价格范围：
+          <QuestionCircleOutlined style={{ marginLeft: 2, fontSize: 12, color: '#999' }} />
+        </span>
+      </Tooltip>
+      <InputNumber
+        placeholder="最低"
+        aria-label="最低价格"
+        min={0}
+        style={{ width: 90 }}
+        value={filters.priceRange[0]}
+        onChange={(v) => { filters.setPriceRange([v ?? null, filters.priceRange[1]]); autoSearch.schedule() }}
+      />
+      <span>-</span>
+      <InputNumber
+        placeholder="最高"
+        aria-label="最高价格"
+        min={0}
+        style={{ width: 90 }}
+        value={filters.priceRange[1]}
+        onChange={(v) => { filters.setPriceRange([filters.priceRange[0], v ?? null]); autoSearch.schedule() }}
+      />
+    </div>
+  )
+}
+
+function RecomputeControl({
+  batch,
+  recomputeScope,
+}: {
+  readonly batch: EvalBatchState
+  readonly recomputeScope: string
+}) {
+  return (
+    <Popconfirm
+      title="确认重新评估？"
+      description={(
+        <div style={{ maxWidth: 340 }}>
+          <div>重算范围：{recomputeScope}</div>
+          <div>
+            将用当前评估规则重新打分并覆盖这些记录的评估结果，覆盖后无法恢复原分值。
+          </div>
+          <div>
+            重算不受上方时间窗与价格筛选限制；不调用 AI、不产生接口费用，也不发送通知。
+          </div>
+          <div style={{ color: 'var(--xh-text-secondary)' }}>
+            实际处理条数将在完成后提示。
+          </div>
+        </div>
+      )}
+      okText="确认重算"
+      okButtonProps={{ danger: true }}
+      cancelText="取消"
+      placement="bottomRight"
+      onConfirm={batch.onRecompute}
+    >
+      <TipButton
+        icon={<RetweetOutlined />}
+        loading={batch.recomputing}
+        tip="用当前规则重新计算评估分值，点击后需二次确认"
+      >
+        重新评估
+      </TipButton>
+    </Popconfirm>
+  )
+}
+
+function EvalListCard({
+  list,
+  batch,
+  visibleColumns,
+  renderExpandedRow,
+  hasActiveFilter,
+  isNarrow,
+  resultCategory,
+  onReset,
+}: {
+  readonly list: EvalListState
+  readonly batch: EvalBatchState
+  readonly visibleColumns: ReturnType<typeof useEvalColumns>
+  readonly renderExpandedRow: (r: EvalItem) => ReactNode
+  readonly hasActiveFilter: boolean
+  readonly isNarrow: boolean
+  readonly resultCategory: ResultCategory | null
+  readonly onReset: () => void
+}) {
+  const hasItems = list.items.length > 0
+  const isEmpty = list.items.length === 0
+  return (
+    <Card style={{ transition: 'all 0.2s ease' }} className="evals-list-card">
+      {list.loadError && (
+        <Alert
+          type="error"
+          showIcon
+          className="evals-load-error"
+          style={{ marginBottom: 12 }}
+          message="评估列表加载失败"
+          description={list.loadError}
+          action={(
+            <TipButton
+              icon={<ReloadOutlined />}
+              loading={list.loading}
+              onClick={list.load}
+              aria-label="重新加载评估列表"
+              tip="重新请求评估列表"
+            >
+              重新加载
+            </TipButton>
+          )}
+        />
+      )}
+      <BatchSelectionAlert
+        selectedCount={batch.selectedRowKeys.length}
+        batchAIEvaluating={batch.batchAIEvaluating}
+        batchCollecting={batch.batchCollecting}
+        batchProgress={batch.batchProgress}
+        batchCollectProgress={batch.batchCollectProgress}
+        onBatchAIEval={batch.onBatchAIEval}
+        onBatchCollectOfficial={batch.onBatchCollectOfficial}
+        onClearSelection={() => batch.setSelectedRowKeys([])}
+      />
+      <Spin spinning={list.loading}>
+        {isEmpty && (
+          <Empty description={resolveEvalEmptyDescription(list.loadError, hasActiveFilter)}>
+            {!list.loadError && hasActiveFilter && (
+              <TipButton tip="清空商品ID、评分/时间/品牌/状态/价格筛选与结果分类，回到全部评估" onClick={onReset}>
+                清空筛选条件
+              </TipButton>
+            )}
+          </Empty>
+        )}
+        {hasItems && (
+          <Table
+            columns={visibleColumns}
+            dataSource={list.items}
+            rowKey={(r) => `${r.item_id}-${r.created_at}`}
+            size="middle"
+            tableLayout="fixed"
+            rowSelection={{
+              selectedRowKeys: batch.selectedRowKeys,
+              onChange: (keys) => batch.setSelectedRowKeys(keys),
+            }}
+            scroll={{ x: '100%' }}
+            showSorterTooltip={{ title: '仅对当前页排序；跨页顺序仍由后端分页决定' }}
+            expandable={{
+              expandedRowRender: renderExpandedRow,
+              rowExpandable: () => true,
+            }}
+            pagination={{
+              current: list.page,
+              pageSize: list.pageSize,
+              total: list.total,
+              showSizeChanger: !isNarrow,
+              showQuickJumper: !isNarrow,
+              pageSizeOptions: ['10', '20', '50', '100'],
+              showLessItems: true,
+              onChange: (p, ps) => { list.setPage(p); list.setPageSize(ps) },
+              showTotal: (t) => resultCategory ? `过滤后 ${t} 条` : `共 ${t} 条`,
+            }}
+          />
+        )}
+      </Spin>
+    </Card>
+  )
+}
+

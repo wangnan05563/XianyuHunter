@@ -415,7 +415,30 @@ class TaskScheduler:
         h = self._require(task_id)
         return h.loop_task is not None and not h.loop_task.done()
 
-    def update_task(self, task_id: str, updates: dict[str, Any]) -> None:  # NOSONAR - 字段白名单逐项类型归一并同步 worker，线性展开便于核对
+    @staticmethod
+    def _coerce_task_update(field: str, value: Any) -> Any:
+        """按字段白名单做类型归一（布尔/浮点/枚举/JSON 串）。"""
+        if field in ("use_cron", "notify_bargain_only", "auto_buy_bargain_only", "dry_run"):
+            return bool(value)
+        if field in ("interval_seconds", "jitter_seconds") and value is not None:
+            return float(value)
+        if field == "mode":
+            return TaskMode(value)
+        if field in ("exclude_words", "search_filters", "search_config", "price_config",
+                     "antidetect_config", "eval_config") and isinstance(value, str):
+            if value:
+                return json.loads(value)
+            return [] if field in ("exclude_words", "search_filters") else None
+        return value
+
+    def _refresh_worker_config(self, h: "_WorkerHandle") -> None:
+        if self._runtime_config_builder is not None:
+            h.worker.price, h.worker.config = self._runtime_config_builder(h.task)
+        else:
+            h.worker.config.interval_seconds = h.task.interval_seconds
+            h.worker.config.use_cron = h.task.use_cron
+
+    def update_task(self, task_id: str, updates: dict[str, Any]) -> None:
         """热更新任务配置，并唤醒当前等待。"""
         h = self._workers.get(task_id)
         if h is None:
@@ -430,28 +453,10 @@ class TaskScheduler:
         for field in fields:
             if field not in updates:
                 continue
-            value = updates[field]
-            if field in ("use_cron", "notify_bargain_only", "auto_buy_bargain_only", "dry_run"):
-                value = bool(value)
-            elif field in ("interval_seconds", "jitter_seconds") and value is not None:
-                value = float(value)
-            elif field == "mode":
-                value = TaskMode(value)
-            elif field in ("exclude_words", "search_filters", "search_config", "price_config",
-                           "antidetect_config", "eval_config") and isinstance(value, str):
-                if value:
-                    value = json.loads(value)
-                elif field in ("exclude_words", "search_filters"):
-                    value = []
-                else:
-                    value = None
+            value = self._coerce_task_update(field, updates[field])
             setattr(h.task, field, value)
             setattr(h.worker.task, field, value)
-        if self._runtime_config_builder is not None:
-            h.worker.price, h.worker.config = self._runtime_config_builder(h.task)
-        else:
-            h.worker.config.interval_seconds = h.task.interval_seconds
-            h.worker.config.use_cron = h.task.use_cron
+        self._refresh_worker_config(h)
         h.config_revision += 1
         h.next_run_at = None
         self._wake_schedule(h)

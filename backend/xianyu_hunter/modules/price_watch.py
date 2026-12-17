@@ -444,24 +444,8 @@ def _write_station_notification(
     )
 
 
-def _emit_drop_notifications(  # NOSONAR - 三路通知逐路独立容错，线性容错结构更易审计
-    repo: Repository, bus, info: dict, user_id: str | None = None
-) -> None:
-    """降价三路通知（每路独立容错，任何一路失败不影响其他路）。"""
-    item_id = info["item_id"]
-    dedup_key = _drop_dedup_key(info)
-    run_id = str(info.get("run_id") or "").strip()
-    if _notification_exists(repo, dedup_key, user_id):
-        # 同一轮重复观察只更新站内卡片，不再写事件或触发 8 通道；无 run_id 的
-        # 稳定指纹则完全跳过，避免历史同价通知被更新。
-        if run_id:
-            try:
-                _write_station_notification(repo, info, dedup_key, user_id)
-            except Exception as e:  # noqa: BLE001
-                logger.warning(f"[price-watch] 同轮站内通知更新失败: {e}")
-        return
-
-    # 1. 事件时间线
+def _write_price_drop_event(repo: Repository, info: dict, item_id: str, user_id: str | None) -> None:
+    """写入降价事件时间线，失败只告警。"""
     try:
         event_row = {
             "type": EventType.PRICE_DROPPED.value,
@@ -480,21 +464,43 @@ def _emit_drop_notifications(  # NOSONAR - 三路通知逐路独立容错，线�
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[price-watch] 事件时间线写入失败: {e}")
 
-    # 2. 站内通知
+
+def _publish_price_drop(bus, info: dict, item_id: str, user_id: str | None) -> None:
+    """发布 8 渠道推送事件，失败只告警。"""
+    if bus is None:
+        return
+    try:
+        bus.publish_nowait(Event(
+            type=EventType.PRICE_DROPPED,
+            task_id=info.get("task_id") or "",
+            item_id=item_id,
+            user_id=user_id or "",
+            payload=info,
+        ))
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[price-watch] 渠道推送事件发布失败: {e}")
+
+
+def _emit_drop_notifications(
+    repo: Repository, bus, info: dict, user_id: str | None = None
+) -> None:
+    """降价三路通知（每路独立容错，任何一路失败不影响其他路）。"""
+    item_id = info["item_id"]
+    dedup_key = _drop_dedup_key(info)
+    run_id = str(info.get("run_id") or "").strip()
+    if _notification_exists(repo, dedup_key, user_id):
+        # 同一轮重复观察只更新站内卡片，不再写事件或触发 8 通道；无 run_id 的
+        # 稳定指纹则完全跳过，避免历史同价通知被更新。
+        if run_id:
+            try:
+                _write_station_notification(repo, info, dedup_key, user_id)
+            except Exception as e:  # noqa: BLE001
+                logger.warning(f"[price-watch] 同轮站内通知更新失败: {e}")
+        return
+    _write_price_drop_event(repo, info, item_id, user_id)
     try:
         _write_station_notification(repo, info, dedup_key, user_id)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[price-watch] 站内通知写入失败: {e}")
-
-    # 3. 8 渠道推送（免打扰时段降级由 NotifierHub 处理）
-    if bus is not None:
-        try:
-            bus.publish_nowait(Event(
-                type=EventType.PRICE_DROPPED,
-                task_id=info.get("task_id") or "",
-                item_id=item_id,
-                user_id=user_id or "",
-                payload=info,
-            ))
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"[price-watch] 渠道推送事件发布失败: {e}")
+    # 8 渠道推送（免打扰时段降级由 NotifierHub 处理）
+    _publish_price_drop(bus, info, item_id, user_id)

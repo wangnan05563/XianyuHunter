@@ -238,7 +238,29 @@ def render(event: Event) -> tuple[str, str]:
     return _generic(event)
 
 
-def _price_dropped(event: Event) -> tuple[str, str]:  # NOSONAR - 降价提醒多字段兼容取值与降级，逐字段展开便于对照模板契约
+def _append_price_drop_links(
+    body_lines: list[str], item_id: str, deep_link: str, adjust_link: str
+) -> None:
+    """补充商品详情、证据卡、阈值调整与移动端机会卡链接。"""
+    if not item_id:
+        return
+    body_lines.append(
+        f"\n🔗 [<font color=\"#0088FF\">查看商品详情</font>]"
+        f"({GOOFISH_ITEM_URL.format(item_id=item_id)})"
+    )
+    base = _get_web_base_url()
+    # 证据卡深链（FR-08）：带 task/focus/days 的参数化站内链接，PC 端点击直达
+    if deep_link:
+        body_lines.append(f"[📊 打开价格证据卡]({base}/xianyu{deep_link})")
+    if adjust_link:
+        body_lines.append(f"[⚙️ 调整提醒阈值]({base}/xianyu{adjust_link})")
+    # 移动端深链（PRD FR-F1-4 / FR-32 T06800）：直达移动端机会卡并定位该商品
+    body_lines.append(
+        f"[📱 打开移动端机会卡]({base}/xianyu/m/opportunities/?focus={quote(str(item_id))})"
+    )
+
+
+def _price_dropped(event: Event) -> tuple[str, str]:
     """降价提醒模板（FR-08 修订）：现价 / 历史最低 / 降幅 / 阈值 / 市场基准 + 证据卡深链
 
     payload（price_watch._build_drop_info 构造，扁平格式）：
@@ -277,26 +299,7 @@ def _price_dropped(event: Event) -> tuple[str, str]:  # NOSONAR - 降价提醒�
         body_lines.append(benchmark_line)
     body_lines.append("")
     body_lines.append("捡漏窗口通常很短，建议尽快判断是否出手。")
-    if item_id:
-        body_lines.append(
-            f"\n🔗 [<font color=\"#0088FF\">查看商品详情</font>]"
-            f"({GOOFISH_ITEM_URL.format(item_id=item_id)})"
-        )
-        # 证据卡深链（FR-08）：带 task/focus/days 的参数化站内链接，PC 端点击直达
-        base = _get_web_base_url()
-        if deep_link:
-            body_lines.append(
-                f"[📊 打开价格证据卡]({base}/xianyu{deep_link})"
-            )
-        if adjust_link:
-            body_lines.append(
-                f"[⚙️ 调整提醒阈值]({base}/xianyu{adjust_link})"
-            )
-        # 移动端深链（PRD FR-F1-4 / FR-32 T06800）：直达移动端机会卡并定位该商品
-        base = _get_web_base_url()
-        body_lines.append(
-            f"[📱 打开移动端机会卡]({base}/xianyu/m/opportunities/?focus={quote(str(item_id))})"
-        )
+    _append_price_drop_links(body_lines, str(item_id or ""), str(deep_link), str(adjust_link))
     body_lines.append(f"\n<font color=\"#999999\">{SEP}_系统自动发送_</font>")
     return head, "\n".join(line for line in body_lines if line)
 

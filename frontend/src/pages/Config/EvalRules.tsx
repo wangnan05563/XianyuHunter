@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   Alert,
   App as AntdApp,
@@ -34,6 +34,7 @@ import TagEditor from '../../components/editors/TagEditor'
 import { useAutoRefresh } from '../../hooks/useAutoRefresh'
 import { formatShortDateTime } from '../../utils/timeFormat'
 import { DiffPreviewModal } from '../../components/DiffPreviewModal'
+import type { AppConfig } from '../../api/types'
 import DataBlock from '../../components/DataBlock'
 import { useFailedSources } from '../../hooks/useFailedSources'
 import {
@@ -91,7 +92,7 @@ type CollectStats = {
   top_failures: Array<{ reason: string; count: number }>
 }
 
-export default function EvalRules() { // NOSONAR S3776：页面级容器组件，主体为组合式子组件与条件渲染；再拆分需跨组件传参与状态提升，回归风险大于收益
+export default function EvalRules() {
   return (
     <AntdApp component={false}>
       <EvalRulesContent />
@@ -99,7 +100,7 @@ export default function EvalRules() { // NOSONAR S3776：页面级容器组件�
   )
 }
 
-function EvalRulesContent() { // NOSONAR S3776：页面级容器组件，主体为组合式子组件与条件渲染；再拆分需跨组件传参与状态提升，回归风险大于收益
+function EvalRulesContent() {
   const { message } = AntdApp.useApp()
   const { token } = theme.useToken()
   const {
@@ -275,98 +276,31 @@ function EvalRulesContent() { // NOSONAR S3776：页面级容器组件，主体�
   }
 
   const header = (
-    <div style={stickyHeaderStyle} data-testid="eval-rules-header">
-      <div style={{ minWidth: 240 }}>
-        <h1 style={{ margin: 0, fontSize: 20, lineHeight: 1.4 }}>评估规则</h1>
-        <div style={{ marginTop: 2, fontSize: 12, color: token.colorTextTertiary }}>
-          调整四维权重、阈值与自动抢单分数；权重总和须为 100
-        </div>
-      </div>
-      <Space wrap align="center">
-        {dirtyCount > 0 && (
-          <Tag color="orange" data-testid="eval-rules-dirty">
-            未保存 {dirtyCount} 项
-          </Tag>
-        )}
-        <TipButton
-          tip="放弃本页未保存的修改并重置"
-          icon={<UndoOutlined />}
-          onClick={handleReset}
-          disabled={!canReset}
-          data-testid="eval-reset"
-        >
-          重置
-        </TipButton>
-        <TipButton
-          tip={
-            validationError
-              ?? (dirtyCount === 0 ? '当前没有需要保存的修改' : '保存评估规则配置')
-          }
-          type="primary"
-          icon={<SaveOutlined />}
-          onClick={() => { void handleSave() }}
-          loading={saving}
-          disabled={!canSave}
-          data-testid="eval-save"
-        >
-          保存
-        </TipButton>
-      </Space>
-    </div>
+    <EvalRulesHeader
+      dirtyCount={dirtyCount}
+      canReset={canReset}
+      canSave={canSave}
+      validationError={validationError}
+      saving={saving}
+      token={token}
+      onReset={handleReset}
+      onSave={() => { void handleSave() }}
+    />
   )
 
   if (!config || !evalConfig || !weights || !thresholds) {
-    let body
-    if (configError) {
-      body = (
-        <Alert
-          type="error"
-          showIcon
-          message="评估规则配置加载失败"
-          description={`${configError}。请检查后端服务或网络后重试，避免在默认值基础上误保存。`}
-          action={
-            <TipButton tip="重新加载配置" size="small" onClick={() => { void load() }} loading={configLoading}>
-              重试
-            </TipButton>
-          }
-          data-testid="eval-config-error"
-        />
-      )
-    } else if (config) {
-      body = (
-        <Alert
-          type="error"
-          showIcon
-          message="评估配置不完整，无法编辑"
-          description="当前配置缺少 eval.weights 或 eval.thresholds 段。请重新加载配置，确认后端返回完整的评估规则。"
-          action={
-            <TipButton tip="重新加载配置" size="small" onClick={() => { void load() }} loading={configLoading}>
-              重试
-            </TipButton>
-          }
-          data-testid="eval-config-error"
-        />
-      )
-    } else {
-      body = (
-        <div
-          data-testid="eval-config-loading"
-          style={{ minHeight: 320, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Spin tip="正在加载评估规则配置…" size="large">
-            <div style={{ width: 260, height: 90 }} />
-          </Spin>
-        </div>
-      )
-    }
     return (
       <div className="page-container" data-testid="eval-rules-page">
         {header}
-        {body}
+        <EvalConfigUnavailable
+          configLoaded={Boolean(config)}
+          configError={configError}
+          configLoading={configLoading}
+          onReload={() => { void load() }}
+        />
       </div>
     )
   }
-
   const updateWeight = (key: keyof EvalWeights, value: number) => {
     if (!Number.isFinite(value)) return
     update({ eval: { ...evalConfig, weights: { ...weights, [key]: value } } })
@@ -433,534 +367,57 @@ function EvalRulesContent() { // NOSONAR S3776：页面级容器组件，主体�
   return (
     <div className="page-container" data-testid="eval-rules-page">
       {header}
-
-      {configError && (
-        <Alert
-          type="warning"
-          showIcon
-          message="配置加载异常，当前显示上次加载的内容"
-          description={`${configError}。请在保存前重试加载。`}
-          action={
-            <TipButton tip="重新加载配置" size="small" onClick={() => { void load() }} loading={configLoading}>
-              重试
-            </TipButton>
-          }
-          style={{ marginBottom: 16 }}
-        />
-      )}
-
-      {weightsTotal !== 100 && (
-        <Alert
-          type="error"
-          showIcon
-          message={`权重总和为 ${weightsTotal}，不能保存`}
-          description="四项权重之和必须精确等于 100；可点击右侧按钮按当前比例自动归一化。"
-          action={
-            <TipButton
-              tip={weightsTotal === 0 ? '权重全为 0，无法归一化' : '将权重总和自动归一化为 100'}
-              size="small"
-              onClick={normalize}
-              disabled={weightsTotal === 0}
-            >
-              一键归一化
-            </TipButton>
-          }
-          style={{ marginBottom: 16 }}
-          data-testid="eval-weights-error"
-          id="eval-weights-error"
-        />
-      )}
-
+      <EvalRulesAlerts
+        configError={configError}
+        configLoading={configLoading}
+        weightsTotal={weightsTotal}
+        onRetryLoad={() => { void load() }}
+        onNormalize={normalize}
+      />
       <div className="config-layout" data-testid="eval-rules-layout">
-        {/* 左侧：权重雷达图 + 权重滑块 + 阈值 */}
         <div>
-          <Card title="4 维权重（雷达图 + 滑块联动）" style={{ marginBottom: 16 }}>
-            <div data-testid="eval-radar">
-              <figure data-testid="eval-radar-role" aria-label={radarAriaLabel} style={{ margin: 0 }}>
-                <ReactECharts option={radarOption} style={{ height: 280 }} />
-              </figure>
-            </div>
-
-            <Divider />
-
-            <WeightSlider
-              label="职业度权重"
-              value={weights.professional}
-              onChange={(v) => updateWeight('professional', v)}
-              help="在售商品 / 30天发布 / 描述中含职业关键词 → 扣分"
-              revertPath="eval.weights.professional"
-              originalValue={getFieldOriginal('eval.weights.professional')}
-              onRevert={revertField}
-              invalid={weightsTotal !== 100}
-              errorId="eval-weights-error"
-            />
-            <WeightSlider
-              label="信誉权重"
-              value={weights.credit}
-              onChange={(v) => updateWeight('credit', v)}
-              help="芝麻信用 / 实名认证 / 注册天数 → 加分"
-              revertPath="eval.weights.credit"
-              originalValue={getFieldOriginal('eval.weights.credit')}
-              onRevert={revertField}
-              invalid={weightsTotal !== 100}
-              errorId="eval-weights-error"
-            />
-            <WeightSlider
-              label="纠纷权重"
-              value={weights.dispute}
-              onChange={(v) => updateWeight('dispute', v)}
-              help="差评数 / 退款率 / 投诉 → 减分"
-              revertPath="eval.weights.dispute"
-              originalValue={getFieldOriginal('eval.weights.dispute')}
-              onRevert={revertField}
-              invalid={weightsTotal !== 100}
-              errorId="eval-weights-error"
-            />
-            <WeightSlider
-              label="价格权重"
-              value={weights.price}
-              onChange={(v) => updateWeight('price', v)}
-              help="商品价 / 市场价比例 → 加分"
-              revertPath="eval.weights.price"
-              originalValue={getFieldOriginal('eval.weights.price')}
-              onRevert={revertField}
-              invalid={weightsTotal !== 100}
-              errorId="eval-weights-error"
-            />
-
-            <Divider />
-            <div style={{ textAlign: 'center' }}>
-              <span
-                className={`weight-total-indicator ${weightsTotal === 100 ? 'weight-total-ok' : 'weight-total-warn'}`}
-                aria-live="polite"
-              >
-                权重总和：{weightsTotal}
-                {weightsTotal === 100 ? ' ✓' : ' ⚠'}
-              </span>
-            </div>
-          </Card>
-
-          <Card title="阈值配置（一票否决标识）">
-            <WeightSlider
-              label="在售数阈值"
-              value={thresholds.on_sale_count}
-              onChange={(v) => updateThreshold('on_sale_count', v)}
-              min={0}
-              max={200}
-              help="超过此值视为职业卖家"
-            />
-            <WeightSlider
-              label="30 天发帖数阈值"
-              value={thresholds.post_count_30d}
-              onChange={(v) => updateThreshold('post_count_30d', v)}
-              min={0}
-              max={100}
-              help="月发布超过此值视为职业"
-            />
-            <WeightSlider
-              label="主营品类占比阈值"
-              value={thresholds.top_category_ratio}
-              onChange={(v) => updateThreshold('top_category_ratio', v)}
-              min={0}
-              max={1}
-              step={0.05}
-              help="单一类目占比超过此值视为职业"
-              formatter={(v) => `${(v * 100).toFixed(0)}%`}
-            />
-
-            <Divider />
-
-            <div style={{ marginBottom: 8 }}>
-              <Tag color="red" icon={<ThunderboltOutlined />}>一票否决</Tag>
-            </div>
-            <WeightSlider
-              label="信用分下限"
-              value={thresholds.credit_score_min}
-              onChange={(v) => updateThreshold('credit_score_min', v)}
-              min={0}
-              max={1000}
-              help="低于此分一票否决（直接拒绝）"
-            />
-            <WeightSlider
-              label="差评数上限"
-              value={thresholds.bad_review_max}
-              onChange={(v) => updateThreshold('bad_review_max', v)}
-              min={0}
-              max={20}
-              help="超过此值一票否决"
-            />
-            <WeightSlider
-              label="注册天数下限"
-              value={thresholds.register_days_min}
-              onChange={(v) => updateThreshold('register_days_min', v)}
-              min={0}
-              max={365}
-              help="注册不满此天数加风险分"
-            />
-          </Card>
+          <EvalWeightsCard
+            weights={weights}
+            weightsTotal={weightsTotal}
+            radarOption={radarOption}
+            radarAriaLabel={radarAriaLabel}
+            onUpdateWeight={updateWeight}
+            getFieldOriginal={getFieldOriginal}
+            onRevert={revertField}
+          />
+          <EvalThresholdsCard thresholds={thresholds} onUpdateThreshold={updateThreshold} />
         </div>
-
-        {/* 右侧：分数阈值、AI 采集、分布与关键词 */}
         <div className="eval-rules-preview">
-          <Card title="通过阈值（双滑块）" style={{ marginBottom: 16 }}>
-            {scoreOrderError && (
-              <Alert
-                type="error"
-                showIcon
-                message={`通过分数（${evalConfig.pass_score}）不能大于自动抢单分数（${evalConfig.auto_buy_score}）`}
-                description="请下调通过分数或上调自动抢单分数；修正前保存按钮保持禁用。"
-                style={{ marginBottom: 12 }}
-                data-testid="eval-score-error"
-                id="eval-score-error"
-              />
-            )}
-
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <Space wrap size={6}>
-                  <strong>通过分数（pass_score）</strong>
-                  <Tag color="green">{evalConfig.pass_score}</Tag>
-                  {typeof originalPassScore === 'number' && evalConfig.pass_score !== originalPassScore && (
-                    <TipButton
-                      tip="恢复 pass_score 原始值"
-                      size="small"
-                      type="link"
-                      aria-label="恢复通过分数原始值"
-                      onClick={() => revertField('eval.pass_score')}
-                      style={{ padding: 0, fontSize: 12 }}
-                    >
-                      ⏪
-                    </TipButton>
-                  )}
-                </Space>
-                <InputNumber
-                  min={0}
-                  max={100}
-                  precision={0}
-                  value={evalConfig.pass_score}
-                  onChange={(v) => { if (typeof v === 'number') updateScore('pass_score', v) }}
-                  style={{ width: 88 }}
-                  aria-label="通过分数"
-                  status={scoreOrderError ? 'error' : undefined}
-                  aria-invalid={scoreOrderError}
-                  aria-describedby={scoreOrderError ? 'eval-score-error' : undefined}
-                />
-              </div>
-              <span style={{ fontSize: 12, color: token.colorTextTertiary }}>≥ 此分数：通知用户</span>
-              <Slider
-                min={0}
-                max={100}
-                value={evalConfig.pass_score}
-                onChange={(v) => updateScore('pass_score', v)}
-                marks={{ 0: '0', 60: '60', 80: '80', 100: '100' }}
-                ariaLabelForHandle="通过分数滑块"
-                ariaValueTextFormatterForHandle={(v) => `${v} 分`}
-                tooltip={{ formatter: (v) => `${v ?? 0} 分` }}
-                style={{ marginTop: 8 }}
-              />
-            </div>
-
-            <div>
-              <div style={{ marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <Space wrap size={6}>
-                  <strong>自动抢单分数（auto_buy_score）</strong>
-                  <Tag color="orange">{evalConfig.auto_buy_score}</Tag>
-                  {typeof originalAutoBuyScore === 'number' && evalConfig.auto_buy_score !== originalAutoBuyScore && (
-                    <TipButton
-                      tip="恢复 auto_buy_score 原始值"
-                      size="small"
-                      type="link"
-                      aria-label="恢复自动抢单分数原始值"
-                      onClick={() => revertField('eval.auto_buy_score')}
-                      style={{ padding: 0, fontSize: 12 }}
-                    >
-                      ⏪
-                    </TipButton>
-                  )}
-                </Space>
-                <InputNumber
-                  min={0}
-                  max={100}
-                  precision={0}
-                  value={evalConfig.auto_buy_score}
-                  onChange={(v) => { if (typeof v === 'number') updateScore('auto_buy_score', v) }}
-                  style={{ width: 88 }}
-                  aria-label="自动抢单分数"
-                  status={scoreOrderError ? 'error' : undefined}
-                  aria-invalid={scoreOrderError}
-                  aria-describedby={scoreOrderError ? 'eval-score-error' : undefined}
-                />
-              </div>
-              <span style={{ fontSize: 12, color: token.colorTextTertiary }}>≥ 此分数：全自动拍下</span>
-              <Slider
-                min={0}
-                max={100}
-                value={evalConfig.auto_buy_score}
-                onChange={(v) => updateScore('auto_buy_score', v)}
-                marks={{ 0: '0', 60: '60', 80: '80', 100: '100' }}
-                ariaLabelForHandle="自动抢单分数滑块"
-                ariaValueTextFormatterForHandle={(v) => `${v} 分`}
-                tooltip={{ formatter: (v) => `${v ?? 0} 分` }}
-                style={{ marginTop: 8 }}
-              />
-            </div>
-          </Card>
-
-          <Card
-            title={
-              <Space>
-                <RobotOutlined />
-                AI 评估与自动采集
-              </Space>
-            }
-            style={{ marginBottom: 16 }}
-          >
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 8 }}>
-                <Space wrap>
-                  <strong>AI 自动评估</strong>
-                  <Tag color={evalConfig.ai_auto_eval ? 'green' : 'default'}>
-                    {evalConfig.ai_auto_eval ? '已开启' : '已关闭'}
-                  </Tag>
-                </Space>
-                <Switch
-                  checked={evalConfig.ai_auto_eval}
-                  onChange={(v) => update({ eval: { ...evalConfig, ai_auto_eval: v } })}
-                  aria-label="AI 自动评估开关"
-                />
-              </div>
-              <div style={{ fontSize: 11, color: token.colorTextTertiary }}>
-                开启后对通过规则评估的商品自动调用 AI 视觉评估（消耗 OpenAI token），结果会实质性影响总分和风险等级
-              </div>
-            </div>
-
-            <Divider />
-
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 8 }}>
-                <Space wrap>
-                  <strong>AI 深度分析</strong>
-                  <Tag color={evalConfig.ai_auto_deep_analyze ? 'green' : 'default'}>
-                    {evalConfig.ai_auto_deep_analyze ? '已开启' : '已关闭'}
-                  </Tag>
-                </Space>
-                <Switch
-                  checked={evalConfig.ai_auto_deep_analyze}
-                  onChange={(v) => update({ eval: { ...evalConfig, ai_auto_deep_analyze: v } })}
-                  aria-label="AI 深度分析开关"
-                />
-              </div>
-              <div style={{ fontSize: 11, color: token.colorTextTertiary }}>
-                对通过 AI 评估的商品自动做深度分析（消耗更多 token），覆盖成色、真伪、性价比等维度
-              </div>
-            </div>
-
-            <Divider />
-
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 8 }}>
-                <Space wrap>
-                  <CloudDownloadOutlined />
-                  <strong>自动官方采集</strong>
-                  <Tag color={evalConfig.auto_collect_official ? 'green' : 'default'}>
-                    {evalConfig.auto_collect_official ? '已开启' : '已关闭'}
-                  </Tag>
-                </Space>
-                <Switch
-                  checked={evalConfig.auto_collect_official}
-                  onChange={(v) => update({ eval: { ...evalConfig, auto_collect_official: v } })}
-                  aria-label="自动官方采集开关"
-                />
-              </div>
-              <div style={{ fontSize: 11, color: token.colorTextTertiary, marginBottom: 8 }}>
-                对通过评估的商品自动调用官方采集，提取评价 / 留言等爬虫拿不到的数据做深度验证
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13 }}>每轮最多采集</span>
-                <InputNumber
-                  size="small"
-                  min={1}
-                  max={20}
-                  precision={0}
-                  value={evalConfig.auto_collect_max_per_run}
-                  onChange={(v) => {
-                    if (typeof v === 'number') update({ eval: { ...evalConfig, auto_collect_max_per_run: v } })
-                  }}
-                  style={{ width: 80 }}
-                  aria-label="每轮最多采集数量"
-                />
-                <span style={{ fontSize: 13 }}>条（避免拖慢 + 反爬）</span>
-              </div>
-            </div>
-
-            {renderCollectStats}
-
-            <Divider style={{ margin: '12px 0' }} />
-
-            <div style={{ marginBottom: 16 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 8 }}>
-                <Space wrap>
-                  <ThunderboltOutlined />
-                  <strong>AI 多轮优化建议</strong>
-                  <Tag color={evalConfig.ai_multi_run_suggestion ? 'green' : 'default'}>
-                    {evalConfig.ai_multi_run_suggestion ? '已开启' : '已关闭'}
-                  </Tag>
-                </Space>
-                <Switch
-                  checked={evalConfig.ai_multi_run_suggestion}
-                  onChange={(v) => update({ eval: { ...evalConfig, ai_multi_run_suggestion: v } })}
-                  aria-label="AI 多轮优化建议开关"
-                />
-              </div>
-              <div style={{ fontSize: 11, color: token.colorTextTertiary, marginBottom: 8 }}>
-                累积多轮运行数据后调用 AI 生成趋势洞察与优化建议，与单轮结论互补
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13 }}>每隔</span>
-                <InputNumber
-                  size="small"
-                  min={2}
-                  max={20}
-                  precision={0}
-                  value={evalConfig.ai_suggestion_interval}
-                  onChange={(v) => {
-                    if (typeof v === 'number') update({ eval: { ...evalConfig, ai_suggestion_interval: v } })
-                  }}
-                  style={{ width: 80 }}
-                  aria-label="AI 优化建议间隔"
-                />
-                <span style={{ fontSize: 13 }}>轮生成一次（太小浪费 token，太大反馈滞后）</span>
-              </div>
-            </div>
-          </Card>
-
-          <Card
-            title={
-              <Space>
-                <DollarCircleOutlined />
-                任务价格区间梯度评分
-              </Space>
-            }
-            style={{ marginBottom: 16 }}
-          >
-            <Alert
-              type="info"
-              showIcon={false}
-              style={{ marginBottom: 12, fontSize: 12 }}
-              message="下表以 600–800 元任务价为例；实际评分按每个任务配置的 min_price / max_price 计算。未配置任务区间时保持旧评分逻辑。"
-            />
-            <Table
-              size="small"
-              pagination={false}
-              rowKey="range"
-              scroll={{ x: 360 }}
-              dataSource={priceRangeGradientRules}
-              columns={[
-                {
-                  title: '任务价示例（元）',
-                  dataIndex: 'range',
-                  key: 'range',
-                  width: 120,
-                  render: (v: string) => <Tag color="blue">{v}</Tag>,
-                },
-                {
-                  title: '评分含义',
-                  dataIndex: 'label',
-                  key: 'label',
-                },
-                {
-                  title: '价格分调整',
-                  dataIndex: 'score',
-                  key: 'score',
-                  width: 110,
-                  render: (v: string, row: { color: string }) => <Tag color={row.color}>{v}</Tag>,
-                },
-              ]}
-            />
-            <div style={{ fontSize: 12, color: token.colorTextTertiary, marginTop: 8 }}>
-              区间中段优先，靠近上下边缘轻扣分；超出区间会按偏离程度加重扣分，避免 1 元引流、配件价或明显偏高商品获得虚高评分。
-            </div>
-          </Card>
-
-          <Card
-            title="评估分布热力图（价格 × 评分）"
-            style={{ marginBottom: 16 }}
-            extra={
-              <TipButton
-                tip="重新获取近 7 天评估分布"
-                size="small"
-                icon={<ReloadOutlined />}
-                onClick={() => { void loadDist(true) }}
-                loading={distLoading}
-                data-testid="eval-dist-refresh"
-                aria-label="刷新评估分布"
-              >
-                刷新
-              </TipButton>
-            }
-          >
-            <div aria-busy={distLoading} data-testid="eval-heatmap-region">
-              {distLoading && !distData ? (
-                <div
-                  data-testid="eval-heatmap-loading"
-                  style={{ minHeight: 280, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <Spin tip="正在加载评估分布…" size="large">
-                    <div style={{ width: 240, height: 80 }} />
-                  </Spin>
-                </div>
-              ) : (
-                <DataBlock
-                  failed={isFailed('dist')}
-                  source={SOURCE_LABELS.dist}
-                  count={distData?.total ?? 0}
-                  emptyText="近 7 天暂无评估分布数据"
-                  onRetry={loadDist}
-                  errorDescription={distError ?? undefined}
-                >
-                  <Spin spinning={distLoading}>
-                    {heatmapOption ? (
-                      <>
-                        <div data-testid="eval-heatmap">
-                          <figure data-testid="eval-heatmap-role" aria-label={heatmapAriaLabel} style={{ margin: 0 }}>
-                            <ReactECharts option={heatmapOption} style={{ height: 280 }} />
-                          </figure>
-                        </div>
-                        <div
-                          data-testid="eval-heatmap-caption"
-                          style={{ fontSize: 11, color: token.colorTextSecondary }}
-                        >
-                          颜色越深表示该价格 × 评分区间的商品数越多（近 7 天，共 {heatmap.pricedTotal} 件有价格样本）。
-                          悬停单元格查看自动抢单 / 通过 / 驳回明细。
-                        </div>
-                      </>
-                    ) : (
-                      <Empty
-                        description="有评估记录，但缺少商品价格，暂无法生成价格 × 评分热力图"
-                        image={Empty.PRESENTED_IMAGE_SIMPLE}
-                      />
-                    )}
-                  </Spin>
-                </DataBlock>
-              )}
-            </div>
-          </Card>
-
-          <Card title="职业关键词（标签编辑器 + 回车添加）">
-            <TagEditor
-              value={evalConfig.professional_keywords}
-              onChange={(v) => update({ eval: { ...evalConfig, professional_keywords: v } })}
-              placeholder="输入职业关键词后回车，如：批发、代理"
-              color="orange"
-              ariaLabel="职业关键词输入"
-            />
-            <div style={{ fontSize: 12, color: token.colorTextTertiary, marginTop: 8 }}>
-              商品描述中包含这些关键词时，职业度评分会被扣减。标签可直接点击关闭移除。
-            </div>
-          </Card>
+          <EvalScoreThresholdCard
+            evalConfig={evalConfig}
+            scoreOrderError={scoreOrderError}
+            originalPassScore={originalPassScore}
+            originalAutoBuyScore={originalAutoBuyScore}
+            token={token}
+            onUpdateScore={updateScore}
+            onRevert={revertField}
+          />
+          <EvalAiCollectCard
+            evalConfig={evalConfig}
+            token={token}
+            onUpdate={update}
+            collectStatsPanel={renderCollectStats}
+          />
+          <EvalPriceTableCard token={token} />
+          <EvalHeatmapCard
+            distLoading={distLoading}
+            distData={distData}
+            distError={distError}
+            failed={isFailed('dist')}
+            heatmapOption={heatmapOption}
+            heatmapAriaLabel={heatmapAriaLabel}
+            pricedTotal={heatmap.pricedTotal}
+            token={token}
+            onLoadDist={loadDist}
+          />
+          <EvalKeywordsCard evalConfig={evalConfig} token={token} onUpdate={update} />
         </div>
       </div>
-
       <DiffPreviewModal
         open={diffModalOpen}
         diffChanges={diffChanges}
@@ -973,6 +430,705 @@ function EvalRulesContent() { // NOSONAR S3776：页面级容器组件，主体�
   )
 }
 
+function EvalRulesHeader({
+  dirtyCount,
+  canReset,
+  canSave,
+  validationError,
+  saving,
+  token,
+  onReset,
+  onSave,
+}: {
+  readonly dirtyCount: number
+  readonly canReset: boolean
+  readonly canSave: boolean
+  readonly validationError: string | null
+  readonly saving: boolean
+  readonly token: ReturnType<typeof theme.useToken>['token']
+  readonly onReset: () => void
+  readonly onSave: () => void
+}) {
+  const saveTip = validationError ?? (dirtyCount === 0 ? '当前没有需要保存的修改' : '保存评估规则配置')
+  return (
+    <div style={stickyHeaderStyle} data-testid="eval-rules-header">
+      <div style={{ minWidth: 240 }}>
+        <h1 style={{ margin: 0, fontSize: 20, lineHeight: 1.4 }}>评估规则</h1>
+        <div style={{ marginTop: 2, fontSize: 12, color: token.colorTextTertiary }}>
+          调整四维权重、阈值与自动抢单分数；权重总和须为 100
+        </div>
+      </div>
+      <Space wrap align="center">
+        {dirtyCount > 0 && (
+          <Tag color="orange" data-testid="eval-rules-dirty">
+            未保存 {dirtyCount} 项
+          </Tag>
+        )}
+        <TipButton
+          tip="放弃本页未保存的修改并重置"
+          icon={<UndoOutlined />}
+          onClick={onReset}
+          disabled={!canReset}
+          data-testid="eval-reset"
+        >
+          重置
+        </TipButton>
+        <TipButton
+          tip={saveTip}
+          type="primary"
+          icon={<SaveOutlined />}
+          onClick={onSave}
+          loading={saving}
+          disabled={!canSave}
+          data-testid="eval-save"
+        >
+          保存
+        </TipButton>
+      </Space>
+    </div>
+  )
+}
+
+function EvalConfigUnavailable({
+  configLoaded,
+  configError,
+  configLoading,
+  onReload,
+}: {
+  readonly configLoaded: boolean
+  readonly configError: string | null
+  readonly configLoading: boolean
+  readonly onReload: () => void
+}) {
+  if (configError) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        message="评估规则配置加载失败"
+        description={`${configError}。请检查后端服务或网络后重试，避免在默认值基础上误保存。`}
+        action={
+          <TipButton tip="重新加载配置" size="small" onClick={onReload} loading={configLoading}>
+            重试
+          </TipButton>
+        }
+        data-testid="eval-config-error"
+      />
+    )
+  }
+  if (configLoaded) {
+    return (
+      <Alert
+        type="error"
+        showIcon
+        message="评估配置不完整，无法编辑"
+        description="当前配置缺少 eval.weights 或 eval.thresholds 段。请重新加载配置，确认后端返回完整的评估规则。"
+        action={
+          <TipButton tip="重新加载配置" size="small" onClick={onReload} loading={configLoading}>
+            重试
+          </TipButton>
+        }
+        data-testid="eval-config-error"
+      />
+    )
+  }
+  return (
+    <div
+      data-testid="eval-config-loading"
+      style={{ minHeight: 320, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Spin tip="正在加载评估规则配置…" size="large">
+        <div style={{ width: 260, height: 90 }} />
+      </Spin>
+    </div>
+  )
+}
+type EvalConfigModel = NonNullable<AppConfig['eval']>
+type EvalThresholds = EvalConfigModel['thresholds']
+type ConfigUpdater = ReturnType<typeof useConfigStore.getState>['update']
+type FieldReverter = ReturnType<typeof useConfigStore.getState>['revertField']
+type FieldOriginalGetter = ReturnType<typeof useConfigStore.getState>['getFieldOriginal']
+
+function EvalRulesAlerts({
+  configError,
+  configLoading,
+  weightsTotal,
+  onRetryLoad,
+  onNormalize,
+}: {
+  readonly configError: string | null
+  readonly configLoading: boolean
+  readonly weightsTotal: number
+  readonly onRetryLoad: () => void
+  readonly onNormalize: () => void
+}) {
+  return (
+    <>
+      {configError && (
+        <Alert
+          type="warning"
+          showIcon
+          message="配置加载异常，当前显示上次加载的内容"
+          description={`${configError}。请在保存前重试加载。`}
+          action={
+            <TipButton tip="重新加载配置" size="small" onClick={onRetryLoad} loading={configLoading}>
+              重试
+            </TipButton>
+          }
+          style={{ marginBottom: 16 }}
+        />
+      )}
+      {weightsTotal !== 100 && (
+        <Alert
+          type="error"
+          showIcon
+          message={`权重总和为 ${weightsTotal}，不能保存`}
+          description="四项权重之和必须精确等于 100；可点击右侧按钮按当前比例自动归一化。"
+          action={
+            <TipButton
+              tip={weightsTotal === 0 ? '权重全为 0，无法归一化' : '将权重总和自动归一化为 100'}
+              size="small"
+              onClick={onNormalize}
+              disabled={weightsTotal === 0}
+            >
+              一键归一化
+            </TipButton>
+          }
+          style={{ marginBottom: 16 }}
+          data-testid="eval-weights-error"
+          id="eval-weights-error"
+        />
+      )}
+    </>
+  )
+}
+
+function EvalWeightsCard({
+  weights,
+  weightsTotal,
+  radarOption,
+  radarAriaLabel,
+  onUpdateWeight,
+  getFieldOriginal,
+  onRevert,
+}: {
+  readonly weights: EvalWeights
+  readonly weightsTotal: number
+  readonly radarOption: ReturnType<typeof buildRadarOption>
+  readonly radarAriaLabel: string
+  readonly onUpdateWeight: (key: keyof EvalWeights, value: number) => void
+  readonly getFieldOriginal: FieldOriginalGetter
+  readonly onRevert: FieldReverter
+}) {
+  const invalid = weightsTotal !== 100
+  const sliders: Array<{ key: keyof EvalWeights; label: string; help: string }> = [
+    { key: 'professional', label: '职业度权重', help: '在售商品 / 30天发布 / 描述中含职业关键词 → 扣分' },
+    { key: 'credit', label: '信誉权重', help: '芝麻信用 / 实名认证 / 注册天数 → 加分' },
+    { key: 'dispute', label: '纠纷权重', help: '差评数 / 退款率 / 投诉 → 减分' },
+    { key: 'price', label: '价格权重', help: '商品价 / 市场价比例 → 加分' },
+  ]
+  return (
+    <Card title="4 维权重（雷达图 + 滑块联动）" style={{ marginBottom: 16 }}>
+      <div data-testid="eval-radar">
+        <figure data-testid="eval-radar-role" aria-label={radarAriaLabel} style={{ margin: 0 }}>
+          <ReactECharts option={radarOption} style={{ height: 280 }} />
+        </figure>
+      </div>
+      <Divider />
+      {sliders.map((item) => (
+        <WeightSlider
+          key={item.key}
+          label={item.label}
+          value={weights[item.key]}
+          onChange={(v) => onUpdateWeight(item.key, v)}
+          help={item.help}
+          revertPath={`eval.weights.${item.key}`}
+          originalValue={getFieldOriginal(`eval.weights.${item.key}`)}
+          onRevert={onRevert}
+          invalid={invalid}
+          errorId="eval-weights-error"
+        />
+      ))}
+      <Divider />
+      <div style={{ textAlign: 'center' }}>
+        <span
+          className={`weight-total-indicator ${weightsTotal === 100 ? 'weight-total-ok' : 'weight-total-warn'}`}
+          aria-live="polite"
+        >
+          权重总和：{weightsTotal}
+          {weightsTotal === 100 ? ' ✓' : ' ⚠'}
+        </span>
+      </div>
+    </Card>
+  )
+}
+
+function EvalThresholdsCard({
+  thresholds,
+  onUpdateThreshold,
+}: {
+  readonly thresholds: EvalThresholds
+  readonly onUpdateThreshold: (key: keyof EvalThresholds, value: number) => void
+}) {
+  return (
+    <Card title="阈值配置（一票否决标识）">
+      <WeightSlider
+        label="在售数阈值"
+        value={thresholds.on_sale_count}
+        onChange={(v) => onUpdateThreshold('on_sale_count', v)}
+        min={0}
+        max={200}
+        help="超过此值视为职业卖家"
+      />
+      <WeightSlider
+        label="30 天发帖数阈值"
+        value={thresholds.post_count_30d}
+        onChange={(v) => onUpdateThreshold('post_count_30d', v)}
+        min={0}
+        max={100}
+        help="月发布超过此值视为职业"
+      />
+      <WeightSlider
+        label="主营品类占比阈值"
+        value={thresholds.top_category_ratio}
+        onChange={(v) => onUpdateThreshold('top_category_ratio', v)}
+        min={0}
+        max={1}
+        step={0.05}
+        help="单一类目占比超过此值视为职业"
+        formatter={(v) => `${(v * 100).toFixed(0)}%`}
+      />
+      <Divider />
+      <div style={{ marginBottom: 8 }}>
+        <Tag color="red" icon={<ThunderboltOutlined />}>一票否决</Tag>
+      </div>
+      <WeightSlider
+        label="信用分下限"
+        value={thresholds.credit_score_min}
+        onChange={(v) => onUpdateThreshold('credit_score_min', v)}
+        min={0}
+        max={1000}
+        help="低于此分一票否决（直接拒绝）"
+      />
+      <WeightSlider
+        label="差评数上限"
+        value={thresholds.bad_review_max}
+        onChange={(v) => onUpdateThreshold('bad_review_max', v)}
+        min={0}
+        max={20}
+        help="超过此值一票否决"
+      />
+      <WeightSlider
+        label="注册天数下限"
+        value={thresholds.register_days_min}
+        onChange={(v) => onUpdateThreshold('register_days_min', v)}
+        min={0}
+        max={365}
+        help="注册不满此天数加风险分"
+      />
+    </Card>
+  )
+}
+
+function ScoreSliderRow({
+  title,
+  tagColor,
+  value,
+  ariaLabel,
+  sliderLabel,
+  description,
+  originalValue,
+  revertPath,
+  error,
+  token,
+  onChange,
+  onRevert,
+}: {
+  readonly title: string
+  readonly tagColor: string
+  readonly value: number
+  readonly ariaLabel: string
+  readonly sliderLabel: string
+  readonly description: string
+  readonly originalValue: unknown
+  readonly revertPath: string
+  readonly error: boolean
+  readonly token: ReturnType<typeof theme.useToken>['token']
+  readonly onChange: (value: number) => void
+  readonly onRevert: FieldReverter
+}) {
+  const dirtyOriginal = typeof originalValue === 'number' && value !== originalValue
+  return (
+    <div style={{ marginBottom: 20 }}>
+      <div style={{ marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <Space wrap size={6}>
+          <strong>{title}</strong>
+          <Tag color={tagColor}>{value}</Tag>
+          {dirtyOriginal && (
+            <TipButton
+              tip={`恢复 ${ariaLabel} 原始值`}
+              size="small"
+              type="link"
+              aria-label={`恢复${ariaLabel}原始值`}
+              onClick={() => onRevert(revertPath)}
+              style={{ padding: 0, fontSize: 12 }}
+            >
+              ⏪
+            </TipButton>
+          )}
+        </Space>
+        <InputNumber
+          min={0}
+          max={100}
+          precision={0}
+          value={value}
+          onChange={(v) => { if (typeof v === 'number') onChange(v) }}
+          style={{ width: 88 }}
+          aria-label={ariaLabel}
+          status={error ? 'error' : undefined}
+          aria-invalid={error}
+          aria-describedby={error ? 'eval-score-error' : undefined}
+        />
+      </div>
+      <span style={{ fontSize: 12, color: token.colorTextTertiary }}>{description}</span>
+      <Slider
+        min={0}
+        max={100}
+        value={value}
+        onChange={onChange}
+        marks={{ 0: '0', 60: '60', 80: '80', 100: '100' }}
+        ariaLabelForHandle={sliderLabel}
+        ariaValueTextFormatterForHandle={(v) => `${v} 分`}
+        tooltip={{ formatter: (v) => `${v ?? 0} 分` }}
+        style={{ marginTop: 8 }}
+      />
+    </div>
+  )
+}
+
+function EvalScoreThresholdCard({
+  evalConfig,
+  scoreOrderError,
+  originalPassScore,
+  originalAutoBuyScore,
+  token,
+  onUpdateScore,
+  onRevert,
+}: {
+  readonly evalConfig: EvalConfigModel
+  readonly scoreOrderError: boolean
+  readonly originalPassScore: unknown
+  readonly originalAutoBuyScore: unknown
+  readonly token: ReturnType<typeof theme.useToken>['token']
+  readonly onUpdateScore: (key: 'pass_score' | 'auto_buy_score', value: number) => void
+  readonly onRevert: FieldReverter
+}) {
+  return (
+    <Card title="通过阈值（双滑块）" style={{ marginBottom: 16 }}>
+      {scoreOrderError && (
+        <Alert
+          type="error"
+          showIcon
+          message={`通过分数（${evalConfig.pass_score}）不能大于自动抢单分数（${evalConfig.auto_buy_score}）`}
+          description="请下调通过分数或上调自动抢单分数；修正前保存按钮保持禁用。"
+          style={{ marginBottom: 12 }}
+          data-testid="eval-score-error"
+          id="eval-score-error"
+        />
+      )}
+      <ScoreSliderRow
+        title="通过分数（pass_score）"
+        tagColor="green"
+        value={evalConfig.pass_score}
+        ariaLabel="通过分数"
+        sliderLabel="通过分数滑块"
+        description="≥ 此分数：通知用户"
+        originalValue={originalPassScore}
+        revertPath="eval.pass_score"
+        error={scoreOrderError}
+        token={token}
+        onChange={(v) => onUpdateScore('pass_score', v)}
+        onRevert={onRevert}
+      />
+      <div>
+        <ScoreSliderRow
+          title="自动抢单分数（auto_buy_score）"
+          tagColor="orange"
+          value={evalConfig.auto_buy_score}
+          ariaLabel="自动抢单分数"
+          sliderLabel="自动抢单分数滑块"
+          description="≥ 此分数：全自动拍下"
+          originalValue={originalAutoBuyScore}
+          revertPath="eval.auto_buy_score"
+          error={scoreOrderError}
+          token={token}
+          onChange={(v) => onUpdateScore('auto_buy_score', v)}
+          onRevert={onRevert}
+        />
+      </div>
+    </Card>
+  )
+}
+
+function SwitchSettingRow({
+  title,
+  description,
+  descriptionColor,
+  checked,
+  ariaLabel,
+  children,
+  onToggle,
+}: {
+  readonly title: ReactNode
+  readonly description: string
+  readonly descriptionColor?: string
+  readonly checked: boolean
+  readonly ariaLabel: string
+  readonly children?: ReactNode
+  readonly onToggle: (checked: boolean) => void
+}) {
+  return (
+    <div style={{ marginBottom: 16 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 8 }}>
+        <Space wrap>
+          {title}
+          <Tag color={checked ? 'green' : 'default'}>{checked ? '已开启' : '已关闭'}</Tag>
+        </Space>
+        <Switch checked={checked} onChange={onToggle} aria-label={ariaLabel} />
+      </div>
+      <div style={{ fontSize: 11, color: descriptionColor ?? 'inherit', marginBottom: 8 }}>{description}</div>
+      {children}
+    </div>
+  )
+}
+
+function EvalAiCollectCard({
+  evalConfig,
+  token,
+  onUpdate,
+  collectStatsPanel,
+}: {
+  readonly evalConfig: EvalConfigModel
+  readonly token: ReturnType<typeof theme.useToken>['token']
+  readonly onUpdate: ConfigUpdater
+  readonly collectStatsPanel: ReactNode
+}) {
+  const patch = (partial: Partial<EvalConfigModel>) => onUpdate({ eval: { ...evalConfig, ...partial } })
+  const numInput = (value: number, min: number, max: number, label: string, onChange: (v: number) => void) => (
+    <InputNumber
+      size="small"
+      min={min}
+      max={max}
+      precision={0}
+      value={value}
+      onChange={(v) => { if (typeof v === 'number') onChange(v) }}
+      style={{ width: 80 }}
+      aria-label={label}
+    />
+  )
+  return (
+    <Card title={<Space><RobotOutlined />AI 评估与自动采集</Space>} style={{ marginBottom: 16 }}>
+      <SwitchSettingRow
+        title={<strong>AI 自动评估</strong>}
+        description="开启后对通过规则评估的商品自动调用 AI 视觉评估（消耗 OpenAI token），结果会实质性影响总分和风险等级"
+        descriptionColor={token.colorTextTertiary}
+        checked={evalConfig.ai_auto_eval}
+        ariaLabel="AI 自动评估开关"
+        onToggle={(v) => patch({ ai_auto_eval: v })}
+      />
+      <Divider />
+      <SwitchSettingRow
+        title={<strong>AI 深度分析</strong>}
+        description="对通过 AI 评估的商品自动做深度分析（消耗更多 token），覆盖成色、真伪、性价比等维度"
+        descriptionColor={token.colorTextTertiary}
+        checked={evalConfig.ai_auto_deep_analyze}
+        ariaLabel="AI 深度分析开关"
+        onToggle={(v) => patch({ ai_auto_deep_analyze: v })}
+      />
+      <Divider />
+      <SwitchSettingRow
+        title={<><CloudDownloadOutlined /><strong>自动官方采集</strong></>}
+        description="对通过评估的商品自动调用官方采集，提取评价 / 留言等爬虫拿不到的数据做深度验证"
+        descriptionColor={token.colorTextTertiary}
+        checked={evalConfig.auto_collect_official}
+        ariaLabel="自动官方采集开关"
+        onToggle={(v) => patch({ auto_collect_official: v })}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13 }}>每轮最多采集</span>
+          {numInput(evalConfig.auto_collect_max_per_run, 1, 20, '每轮最多采集数量', (v) => patch({ auto_collect_max_per_run: v }))}
+          <span style={{ fontSize: 13 }}>条（避免拖慢 + 反爬）</span>
+        </div>
+      </SwitchSettingRow>
+      {collectStatsPanel}
+      <Divider style={{ margin: '12px 0' }} />
+      <SwitchSettingRow
+        title={<><ThunderboltOutlined /><strong>AI 多轮优化建议</strong></>}
+        description="累积多轮运行数据后调用 AI 生成趋势洞察与优化建议，与单轮结论互补"
+        descriptionColor={token.colorTextTertiary}
+        checked={evalConfig.ai_multi_run_suggestion}
+        ariaLabel="AI 多轮优化建议开关"
+        onToggle={(v) => patch({ ai_multi_run_suggestion: v })}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 13 }}>每隔</span>
+          {numInput(evalConfig.ai_suggestion_interval, 2, 20, 'AI 优化建议间隔', (v) => patch({ ai_suggestion_interval: v }))}
+          <span style={{ fontSize: 13 }}>轮生成一次（太小浪费 token，太大反馈滞后）</span>
+        </div>
+      </SwitchSettingRow>
+    </Card>
+  )
+}
+
+function EvalPriceTableCard({ token }: { readonly token: ReturnType<typeof theme.useToken>['token'] }) {
+  return (
+    <Card title={<Space><DollarCircleOutlined />任务价格区间梯度评分</Space>} style={{ marginBottom: 16 }}>
+      <Alert
+        type="info"
+        showIcon={false}
+        style={{ marginBottom: 12, fontSize: 12 }}
+        message="下表以 600–800 元任务价为例；实际评分按每个任务配置的 min_price / max_price 计算。未配置任务区间时保持旧评分逻辑。"
+      />
+      <Table
+        size="small"
+        pagination={false}
+        rowKey="range"
+        scroll={{ x: 360 }}
+        dataSource={priceRangeGradientRules}
+        columns={[
+          {
+            title: '任务价示例（元）',
+            dataIndex: 'range',
+            key: 'range',
+            width: 120,
+            render: (v: string) => <Tag color="blue">{v}</Tag>,
+          },
+          { title: '评分含义', dataIndex: 'label', key: 'label' },
+          {
+            title: '价格分调整',
+            dataIndex: 'score',
+            key: 'score',
+            width: 110,
+            render: (v: string, row: { color: string }) => <Tag color={row.color}>{v}</Tag>,
+          },
+        ]}
+      />
+      <div style={{ fontSize: 12, color: token.colorTextTertiary, marginTop: 8 }}>
+        区间中段优先，靠近上下边缘轻扣分；超出区间会按偏离程度加重扣分，避免 1 元引流、配件价或明显偏高商品获得虚高评分。
+      </div>
+    </Card>
+  )
+}
+
+function EvalHeatmapCard({
+  distLoading,
+  distData,
+  distError,
+  failed,
+  heatmapOption,
+  heatmapAriaLabel,
+  pricedTotal,
+  token,
+  onLoadDist,
+}: {
+  readonly distLoading: boolean
+  readonly distData: EvalDistributionData | null
+  readonly distError: string | null
+  readonly failed: boolean
+  readonly heatmapOption: ReturnType<typeof buildHeatmapOption>
+  readonly heatmapAriaLabel: string
+  readonly pricedTotal: number
+  readonly token: ReturnType<typeof theme.useToken>['token']
+  readonly onLoadDist: (force?: boolean) => Promise<void>
+}) {
+  return (
+    <Card
+      title="评估分布热力图（价格 × 评分）"
+      style={{ marginBottom: 16 }}
+      extra={
+        <TipButton
+          tip="重新获取近 7 天评估分布"
+          size="small"
+          icon={<ReloadOutlined />}
+          onClick={() => { void onLoadDist(true) }}
+          loading={distLoading}
+          data-testid="eval-dist-refresh"
+          aria-label="刷新评估分布"
+        >
+          刷新
+        </TipButton>
+      }
+    >
+      <div aria-busy={distLoading} data-testid="eval-heatmap-region">
+        {distLoading && !distData ? (
+          <div
+            data-testid="eval-heatmap-loading"
+            style={{ minHeight: 280, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Spin tip="正在加载评估分布…" size="large">
+              <div style={{ width: 240, height: 80 }} />
+            </Spin>
+          </div>
+        ) : (
+          <DataBlock
+            failed={failed}
+            source={SOURCE_LABELS.dist}
+            count={distData?.total ?? 0}
+            emptyText="近 7 天暂无评估分布数据"
+            onRetry={onLoadDist}
+            errorDescription={distError ?? undefined}
+          >
+            <Spin spinning={distLoading}>
+              {heatmapOption ? (
+                <>
+                  <div data-testid="eval-heatmap">
+                    <figure data-testid="eval-heatmap-role" aria-label={heatmapAriaLabel} style={{ margin: 0 }}>
+                      <ReactECharts option={heatmapOption} style={{ height: 280 }} />
+                    </figure>
+                  </div>
+                  <div data-testid="eval-heatmap-caption" style={{ fontSize: 11, color: token.colorTextSecondary }}>
+                    颜色越深表示该价格 × 评分区间的商品数越多（近 7 天，共 {pricedTotal} 件有价格样本）。
+                    悬停单元格查看自动抢单 / 通过 / 驳回明细。
+                  </div>
+                </>
+              ) : (
+                <Empty
+                  description="有评估记录，但缺少商品价格，暂无法生成价格 × 评分热力图"
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                />
+              )}
+            </Spin>
+          </DataBlock>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+function EvalKeywordsCard({
+  evalConfig,
+  token,
+  onUpdate,
+}: {
+  readonly evalConfig: EvalConfigModel
+  readonly token: ReturnType<typeof theme.useToken>['token']
+  readonly onUpdate: ConfigUpdater
+}) {
+  return (
+    <Card title="职业关键词（标签编辑器 + 回车添加）">
+      <TagEditor
+        value={evalConfig.professional_keywords}
+        onChange={(v) => onUpdate({ eval: { ...evalConfig, professional_keywords: v } })}
+        placeholder="输入职业关键词后回车，如：批发、代理"
+        color="orange"
+        ariaLabel="职业关键词输入"
+      />
+      <div style={{ fontSize: 12, color: token.colorTextTertiary, marginTop: 8 }}>
+        商品描述中包含这些关键词时，职业度评分会被扣减。标签可直接点击关闭移除。
+      </div>
+    </Card>
+  )
+}
 function CollectStatsPanel({
   stats,
   loading,

@@ -169,7 +169,75 @@ class RiskGuard:
     # ------------------------------------------------------------------
     # 写入
     # ------------------------------------------------------------------
-    def apply(  # NOSONAR - 暂停状态写入按校验/落库/事件广播线性展开，便于审计状态变更
+    def _persist_pauses(self, normalized: list[PauseChange], reason_text: str,
+                        by: str, now: datetime) -> None:
+        with self.repo.engine.begin() as conn:
+            for change in normalized:
+                stmt = sqlite_insert(RuntimePauseRow.__table__).values(
+                    scope=change.scope, paused=bool(change.paused),
+                    reason=reason_text, updated_by=by, updated_at=now,
+                )
+                stmt = stmt.on_conflict_do_update(
+                    index_elements=["scope"],
+                    set_={
+                        "paused": bool(change.paused), "reason": reason_text,
+                        "updated_by": by, "updated_at": now,
+                    },
+                )
+                conn.execute(stmt)
+
+    def _audit_pause_change(self, change: PauseChange, reason_text: str,
+                            by: str, now: datetime) -> int:
+        """写入单条暂停/恢复审计事件与站内告警，失败只告警；返回审计条数。"""
+        event_type = EventType.RISK_PAUSED if change.paused else EventType.RISK_RESUMED
+        label = SCOPE_LABELS[change.scope]
+        message = (
+            f"全局{label}已暂停：{reason_text}"
+            if change.paused
+            else f"全局{label}已恢复：{reason_text}"
+        )
+        audit_entries = 0
+        try:
+            self.repo.save_event({
+                "type": event_type,
+                "stage": "risk.pause",
+                "level": "warning" if change.paused else "info",
+                "message": message,
+                "payload": json.dumps({
+                    "scope": change.scope, "paused": change.paused,
+                    "reason": reason_text, "by": by,
+                }, ensure_ascii=False),
+            })
+            audit_entries = 1
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"[risk_guard] 写全局暂停审计失败 scope={change.scope}: {exc}")
+        if change.paused:
+            self._notify_pause(change, label, reason_text, by, now)
+        return audit_entries
+
+    def _notify_pause(self, change: PauseChange, label: str,
+                      reason_text: str, by: str, now: datetime) -> None:
+        """T06866（FR-17 派生）：events 留痕之外同步推一条通知中心 warning。
+        只推暂停方向（恢复是解除动作，不告警）；dedup 按 scope+小时桶刷新不堆积。
+        """
+        try:
+            self.repo.add_notification(
+                level="warn",
+                category=NotificationCategory.SYSTEM.value,
+                title=f"全局{label}已暂停",
+                message=(
+                    f"触发源：全局运行暂停（操作者 {by}）；原因：{reason_text}。"
+                    f"影响：{SCOPE_DESCRIPTIONS[change.scope]}"
+                    "解除入口：反爬页阶段控制（或账号与风控页）。"
+                ),
+                link="/anticrawl",
+                dedup_key=f"risk_pause:{change.scope}:{now.strftime('%Y%m%d_%H')}",
+                reset_read=True,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"[risk_guard] 全局暂停通知推送失败 scope={change.scope}: {exc}")
+
+    def apply(
         self,
         changes: Iterable[PauseChange | Mapping[str, Any] | tuple[str, bool]],
         reason: str,
@@ -186,77 +254,12 @@ class RiskGuard:
             raise RuntimeError("RiskGuard 未绑定 Repository")
 
         now = datetime.now(timezone.utc).replace(tzinfo=None)
-        with self.repo.engine.begin() as conn:
-            for change in normalized:
-                stmt = sqlite_insert(RuntimePauseRow.__table__).values(
-                    scope=change.scope,
-                    paused=bool(change.paused),
-                    reason=reason_text,
-                    updated_by=by,
-                    updated_at=now,
-                )
-                stmt = stmt.on_conflict_do_update(
-                    index_elements=["scope"],
-                    set_={
-                        "paused": bool(change.paused),
-                        "reason": reason_text,
-                        "updated_by": by,
-                        "updated_at": now,
-                    },
-                )
-                conn.execute(stmt)
+        self._persist_pauses(normalized, reason_text, by, now)
         self.invalidate_cache()
-
-        audit_entries = 0
-        for change in normalized:
-            event_type = EventType.RISK_PAUSED if change.paused else EventType.RISK_RESUMED
-            label = SCOPE_LABELS[change.scope]
-            message = (
-                f"全局{label}已暂停：{reason_text}"
-                if change.paused
-                else f"全局{label}已恢复：{reason_text}"
-            )
-            try:
-                self.repo.save_event(
-                    {
-                        "type": event_type,
-                        "stage": "risk.pause",
-                        "level": "warning" if change.paused else "info",
-                        "message": message,
-                        "payload": json.dumps(
-                            {
-                                "scope": change.scope,
-                                "paused": change.paused,
-                                "reason": reason_text,
-                                "by": by,
-                            },
-                            ensure_ascii=False,
-                        ),
-                    }
-                )
-                audit_entries += 1
-            except Exception as exc:  # noqa: BLE001
-                logger.warning(f"[risk_guard] 写全局暂停审计失败 scope={change.scope}: {exc}")
-            # T06866（FR-17 派生）：events 留痕之外同步推一条通知中心 warning，
-            # 让用户不开账号页也能看到「哪条链路被全局暂停、去哪解除」。
-            # 只推暂停方向（恢复是解除动作，不告警）；dedup 按 scope+小时桶刷新不堆积。
-            if change.paused:
-                try:
-                    self.repo.add_notification(
-                        level="warn",
-                        category=NotificationCategory.SYSTEM.value,
-                        title=f"全局{label}已暂停",
-                        message=(
-                            f"触发源：全局运行暂停（操作者 {by}）；原因：{reason_text}。"
-                            f"影响：{SCOPE_DESCRIPTIONS[change.scope]}"
-                            "解除入口：反爬页阶段控制（或账号与风控页）。"
-                        ),
-                        link="/anticrawl",
-                        dedup_key=f"risk_pause:{change.scope}:{now.strftime('%Y%m%d_%H')}",
-                        reset_read=True,
-                    )
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning(f"[risk_guard] 全局暂停通知推送失败 scope={change.scope}: {exc}")
+        audit_entries = sum(
+            self._audit_pause_change(change, reason_text, by, now)
+            for change in normalized
+        )
         return {
             "status": self.status(),
             "changes": [{"scope": c.scope, "paused": c.paused} for c in normalized],

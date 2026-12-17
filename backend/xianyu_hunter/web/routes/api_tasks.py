@@ -766,8 +766,50 @@ async def _resolve_dry_run_worker(
     return worker, False
 
 
+def _check_dry_run_rate(task_id: str, now: float) -> None:
+    """FR-C3-5 频率限制：同任务 ≥60s 间隔防风控；记账时间由调用方随后写入。"""
+    last = _dry_run_last_triggered.get(task_id, 0.0)
+    wait_left = _DRY_RUN_MIN_INTERVAL_SEC - (now - last)
+    if wait_left > 0:
+        raise HTTPException(
+            status_code=429,
+            detail=f"演练频率限制：同任务需间隔 {_DRY_RUN_MIN_INTERVAL_SEC:.0f} 秒，"
+                   f"请 {int(wait_left) + 1} 秒后再试",
+        )
+
+
+async def _run_dry_run_pass(container: Container, worker: Any, from_scheduler: bool) -> None:
+    if from_scheduler:
+        # 与调度执行共用全局锁：避免演练与真实抢单并发开浏览器
+        async with container.scheduler._run_lock:
+            await worker.run_once()
+    else:
+        await worker.run_once()
+
+
+async def _run_dry_run_job(container: Container, worker: Any, task_id: str,
+                           from_scheduler: bool) -> None:
+    """后台演练任务：临时强制 dry_run，收尾时恢复配置并释放互斥标记。"""
+    # 临时覆盖 task.dry_run（无论任务配置如何，演练入口强制演练），
+    # 执行完恢复原值，避免污染常驻 worker 的任务配置
+    orig = worker.task.dry_run
+    handle = container.scheduler._workers.get(task_id) if from_scheduler else None
+    revision = handle.config_revision if handle is not None else None
+    worker.task.dry_run = True
+    try:
+        await _run_dry_run_pass(container, worker, from_scheduler)
+        logger.info(f"[Task {task_id}] 演练一轮完成")
+    except Exception:  # noqa: BLE001
+        logger.exception(f"[Task {task_id}] 演练执行异常")
+    finally:
+        if handle is None or handle.config_revision == revision:
+            worker.task.dry_run = orig
+        worker._dry_run_report_id = None
+        _dry_run_running.discard(task_id)
+
+
 @router.post("/{task_id}/dry-run")
-async def trigger_dry_run(  # NOSONAR - 演练接口含频控/占用/后台任务创建多步校验，线性流程便于核对
+async def trigger_dry_run(
     task_id: str,
     request: Request,
     container: Container = Depends(get_container),
@@ -779,17 +821,8 @@ async def trigger_dry_run(  # NOSONAR - 演练接口含频控/占用/后台任�
     """
     _check_task_ownership(container, task_id, request)
     user_id = getattr(request.state, "user_id", "default")
-
-    # 频控：触发时刻即记账，防止连续点击绕过等待窗口
     now = time.monotonic()
-    last = _dry_run_last_triggered.get(task_id, 0.0)
-    wait_left = _DRY_RUN_MIN_INTERVAL_SEC - (now - last)
-    if wait_left > 0:
-        raise HTTPException(
-            status_code=429,
-            detail=f"演练频率限制：同任务需间隔 {_DRY_RUN_MIN_INTERVAL_SEC:.0f} 秒，"
-                   f"请 {int(wait_left) + 1} 秒后再试",
-        )
+    _check_dry_run_rate(task_id, now)
     if task_id in _dry_run_running:
         raise HTTPException(status_code=409, detail="该任务已有演练正在执行，请稍候")
 
@@ -812,31 +845,7 @@ async def trigger_dry_run(  # NOSONAR - 演练接口含频控/占用/后台任�
 
     report_id = _rehearsal.new_report_id()
     worker._dry_run_report_id = report_id
-
-    async def _run_dry_run() -> None:
-        # 临时覆盖 task.dry_run（无论任务配置如何，演练入口强制演练），
-        # 执行完恢复原值，避免污染常驻 worker 的任务配置
-        orig = worker.task.dry_run
-        handle = container.scheduler._workers.get(task_id) if from_scheduler else None
-        revision = handle.config_revision if handle is not None else None
-        worker.task.dry_run = True
-        try:
-            if from_scheduler:
-                # 与调度执行共用全局锁：避免演练与真实抢单并发开浏览器
-                async with container.scheduler._run_lock:
-                    await worker.run_once()
-            else:
-                await worker.run_once()
-            logger.info(f"[Task {task_id}] 演练一轮完成")
-        except Exception:  # noqa: BLE001
-            logger.exception(f"[Task {task_id}] 演练执行异常")
-        finally:
-            if handle is None or handle.config_revision == revision:
-                worker.task.dry_run = orig
-            worker._dry_run_report_id = None
-            _dry_run_running.discard(task_id)
-
-    dry_run_task = asyncio.create_task(_run_dry_run())
+    dry_run_task = asyncio.create_task(_run_dry_run_job(container, worker, task_id, from_scheduler))
     # 持有强引用，防止 task 被 GC 后演练中途消失；完成后自动移出集合
     _dry_run_tasks.add(dry_run_task)
     dry_run_task.add_done_callback(_dry_run_tasks.discard)
@@ -892,7 +901,52 @@ def _validate_batch_merge(task: dict[str, Any], updates: dict[str, Any]) -> None
     TaskCreate.model_validate({key: merged.get(key) for key in TaskCreate.model_fields})
 
 
-def _build_batch_preview(  # NOSONAR - 批量预览逐字段校验并汇总错误/危险项，线性遍历便于逐项提示
+def _batch_error_detail(exc: ValueError) -> str:
+    if exc.args and isinstance(exc.args[0], list):
+        return "; ".join(item.get("msg", str(item)) for item in exc.args[0])
+    return str(exc)
+
+
+def _batch_changes(task: dict[str, Any], updates: dict[str, Any],
+                   dangerous_fields: list[str]) -> list[dict[str, Any]]:
+    changes = []
+    for field, raw_new in updates.items():
+        if field not in _BATCH_FIELD_LABELS:
+            continue
+        old = _batch_display_value(field, task.get(field))
+        new = _batch_display_value(field, raw_new)
+        if old == new:
+            continue
+        dangerous = field in _DANGEROUS_BATCH_FIELDS
+        if dangerous and field not in dangerous_fields:
+            dangerous_fields.append(field)
+        changes.append({
+            "field": field, "label": _BATCH_FIELD_LABELS[field],
+            "old": old, "new": new, "dangerous": dangerous,
+        })
+    return changes
+
+
+def _preview_one_task(task_id: str, task: dict[str, Any] | None, user_id: str,
+                      updates: dict[str, Any], dangerous_fields: list[str],
+                      ) -> tuple[dict[str, Any] | None, dict[str, str] | None]:
+    if task is None:
+        return None, {"id": task_id, "message": _TASK_NOT_FOUND}
+    if task.get("user_id") != user_id:
+        return None, {"id": task_id, "message": _FORBIDDEN_TASK}
+    try:
+        _validate_batch_merge(task, updates)
+    except ValueError as exc:
+        return None, {"id": task_id, "message": _batch_error_detail(exc)}
+    changes = _batch_changes(task, updates, dangerous_fields)
+    return {
+        "id": task_id, "name": task.get("name"), "keyword": task.get("keyword"),
+        "status": task.get("status"), "updated_at": task["updated_at"].isoformat(),
+        "changes": changes,
+    }, None
+
+
+def _build_batch_preview(
     body: BatchEditBody | BatchEditPreviewBody, request: Request, container: Container,
 ) -> dict[str, Any]:
     if "status" in body.updates.model_fields_set:
@@ -904,39 +958,14 @@ def _build_batch_preview(  # NOSONAR - 批量预览逐字段校验并汇总错�
     dangerous_fields: list[str] = []
     for task_id in dict.fromkeys(body.task_ids):
         task = container.repo.get_task(task_id)
-        if task is None:
-            errors.append({"id": task_id, "message": _TASK_NOT_FOUND})
+        preview, error = _preview_one_task(
+            task_id, task, user_id, updates, dangerous_fields,
+        )
+        if error is not None:
+            errors.append(error)
             continue
-        if task.get("user_id") != user_id:
-            errors.append({"id": task_id, "message": _FORBIDDEN_TASK})
-            continue
-        try:
-            _validate_batch_merge(task, updates)
-        except ValueError as exc:
-            detail = str(exc)
-            if exc.args and isinstance(exc.args[0], list):
-                detail = "; ".join(item.get("msg", str(item)) for item in exc.args[0])
-            errors.append({"id": task_id, "message": detail})
-            continue
-        changes = []
-        for field, raw_new in updates.items():
-            if field not in _BATCH_FIELD_LABELS:
-                continue
-            old = _batch_display_value(field, task.get(field))
-            new = _batch_display_value(field, raw_new)
-            if old == new:
-                continue
-            dangerous = field in _DANGEROUS_BATCH_FIELDS
-            if dangerous and field not in dangerous_fields:
-                dangerous_fields.append(field)
-            changes.append({
-                "field": field, "label": _BATCH_FIELD_LABELS[field],
-                "old": old, "new": new, "dangerous": dangerous,
-            })
-        tasks.append({
-            "id": task_id, "name": task.get("name"), "keyword": task.get("keyword"),
-            "status": task.get("status"), "updated_at": task["updated_at"].isoformat(), "changes": changes,
-        })
+        if preview is not None:
+            tasks.append(preview)
     return {
         "tasks": tasks, "errors": errors, "dangerous": bool(dangerous_fields),
         "dangerous_fields": dangerous_fields,

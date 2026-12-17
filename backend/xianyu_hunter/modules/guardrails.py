@@ -65,26 +65,35 @@ def parse_guard_config(task: dict | None) -> dict[str, Any]:
     return cfg if isinstance(cfg, dict) else {}
 
 
-def _item_categories(item: dict | None) -> list[str]:  # NOSONAR - 顶层字段与 raw_json 兜底两段取证，线性展开更直观
+def _extract_categories(mapping: dict) -> list[str]:
+    """从单个映射中提取非空类目值（按固定键顺序）。"""
+    found: list[str] = []
+    for key in _CATEGORY_JSON_KEYS:
+        val = mapping.get(key)
+        if isinstance(val, str) and val.strip():
+            found.append(val.strip())
+    return found
+
+
+def _raw_categories(raw: Any, already: list[str]) -> list[str]:
+    """解析 raw_json 兜底来源并追加未出现过的类目值。"""
+    if not raw:
+        return []
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else raw
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    return [c for c in _extract_categories(data) if c not in already]
+
+
+def _item_categories(item: dict | None) -> list[str]:
     """从商品行提取类目证据：顶层字段优先，其次 raw_json 已知键"""
     if not item:
         return []
-    found: list[str] = []
-    for key in _CATEGORY_JSON_KEYS:
-        val = item.get(key)
-        if isinstance(val, str) and val.strip():
-            found.append(val.strip())
-    raw = item.get("raw_json")
-    if raw:
-        try:
-            data = json.loads(raw) if isinstance(raw, str) else raw
-        except (TypeError, ValueError):
-            data = {}
-        if isinstance(data, dict):
-            for key in _CATEGORY_JSON_KEYS:
-                val = data.get(key)
-                if isinstance(val, str) and val.strip() and val.strip() not in found:
-                    found.append(val.strip())
+    found = _extract_categories(item)
+    found.extend(_raw_categories(item.get("raw_json"), found))
     return found
 
 
@@ -97,7 +106,83 @@ def _daily_limit() -> int:
         return 0
 
 
-def verify_execution_guards(  # NOSONAR - 执行前六条护栏规则顺序校验并逐条落 checks，线性流程便于对照规范
+def _check_price(task: dict | None, item: dict | None) -> tuple[bool, str]:
+    max_price = (task or {}).get("max_price")
+    price = (item or {}).get("price")
+    if task is None:
+        return False, "任务不存在，无法校验价格上限"
+    if item is None:
+        return False, "商品记录不存在，无法校验价格上限"
+    if max_price is None:
+        return True, ""
+    if price is not None and float(price) > float(max_price):
+        return False, f"最新价 ¥{price:g} 超过任务上限 ¥{max_price:g}"
+    return True, ""
+
+
+def _check_category(cfg: dict, item: dict | None) -> tuple[bool, str]:
+    allowed = [str(c).strip() for c in (cfg.get("allowed_categories") or []) if str(c).strip()]
+    if not allowed:
+        return True, ""
+    cats = _item_categories(item)
+    if not cats:
+        return False, "商品缺少类目信息，无法命中类目白名单"
+    if any(any(a in c or c in a for a in allowed) for c in cats):
+        return True, ""
+    return False, f"商品类目 {'/'.join(cats)} 不在白名单 {'/'.join(allowed)} 内"
+
+
+def _check_daily(repo, now: datetime) -> tuple[bool, str]:
+    limit = _daily_limit()
+    if limit <= 0:
+        return True, ""
+    today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    used = repo.count_real_orders_since(today_start)
+    if used >= limit:
+        return False, f"单日真实落单上限 {limit} 已用尽（今日已落 {used} 单）"
+    return True, ""
+
+
+def _check_cooldown(repo, cfg: dict, now: datetime) -> tuple[bool, str]:
+    cooldown_sec = cfg.get("cooldown_seconds")
+    if not cooldown_sec or float(cooldown_sec) <= 0:
+        return True, ""
+    last_at = repo.last_real_order_at()
+    if last_at is None:
+        return True, ""
+    gap = (now - last_at).total_seconds()
+    if gap < float(cooldown_sec):
+        return False, (
+            f"距上一笔真实落单仅 {int(gap)}s，未达冷却时间 {int(float(cooldown_sec))}s"
+        )
+    return True, ""
+
+
+def _check_window(item: dict | None, cfg: dict, now: datetime) -> tuple[bool, str]:
+    window_min = cfg.get("confirm_window_minutes")
+    if not window_min or float(window_min) <= 0:
+        return True, ""
+    last_seen = (item or {}).get("last_seen")
+    if not isinstance(last_seen, datetime):
+        return False, "缺少商品最近采集时间，无法确认窗口有效"
+    if last_seen.tzinfo is not None:
+        last_seen = last_seen.astimezone(timezone.utc).replace(tzinfo=None)
+    age_min = (now - last_seen).total_seconds() / 60.0
+    if age_min > float(window_min):
+        return False, (
+            f"价格证据已过期 {int(age_min)} 分钟，超出确认窗口 {int(float(window_min))} 分钟"
+        )
+    return True, ""
+
+
+def _check_duplicate(repo, task: dict | None, task_id: str, item_id: str) -> tuple[bool, str]:
+    existing = repo.find_order_by_task_item(task_id, item_id) if task is not None else None
+    if existing:
+        return False, f"已存在订单 {existing.get('order_no') or existing.get('id')}"
+    return True, ""
+
+
+def verify_execution_guards(
     repo,
     task_id: str,
     item_id: str,
@@ -119,94 +204,20 @@ def verify_execution_guards(  # NOSONAR - 执行前六条护栏规则顺序校�
     task = repo.get_task(task_id, user_id) if user_id is not None else repo.get_task(task_id)
     item = repo.get_item(item_id)
     cfg = parse_guard_config(task)
-    checks: list[dict[str, Any]] = []
 
-    def add(key: str, passed: bool, reason: str = "") -> None:
-        checks.append({"key": key, "label": GUARD_LABELS[key],
-                       "passed": bool(passed), "reason": reason})
-
-    # 1. 价格上限：以 DB 最新采集价复核（决策到执行之间价格可能已变）
-    # None＝查无此记录才判失败；空字段行按"无上限约束"放行，交由价格容差后置校验兜底
-    max_price = (task or {}).get("max_price")
-    price = (item or {}).get("price")
-    if task is None:
-        add("price", False, "任务不存在，无法校验价格上限")
-    elif item is None:
-        add("price", False, "商品记录不存在，无法校验价格上限")
-    elif max_price is None:
-        add("price", True)
-    elif price is not None and float(price) > float(max_price):
-        add("price", False, f"最新价 ¥{price:g} 超过任务上限 ¥{max_price:g}")
-    else:
-        add("price", True)
-
-    # 2. 类目白名单：未配置＝不启用；启用后无类目证据按不通过（fail-closed）
-    allowed = [str(c).strip() for c in (cfg.get("allowed_categories") or []) if str(c).strip()]
-    if not allowed:
-        add("category", True)
-    else:
-        cats = _item_categories(item)
-        if not cats:
-            add("category", False, "商品缺少类目信息，无法命中类目白名单")
-        elif any(any(a in c or c in a for a in allowed) for c in cats):
-            add("category", True)
-        else:
-            add("category", False,
-                f"商品类目 {'/'.join(cats)} 不在白名单 {'/'.join(allowed)} 内")
-
-    # 3. 每日单量：与 Buyer FR-A-4 护栏同口径（UTC 自然日、只计真实单）
-    limit = _daily_limit()
-    if limit <= 0:
-        add("daily", True)
-    else:
-        today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        used = repo.count_real_orders_since(today_start)
-        if used >= limit:
-            add("daily", False, f"单日真实落单上限 {limit} 已用尽（今日已落 {used} 单）")
-        else:
-            add("daily", True)
-
-    # 4. 冷却时间：距最近一笔真实落单须 ≥ cooldown_seconds（未配置＝不启用）
-    cooldown_sec = cfg.get("cooldown_seconds")
-    if not cooldown_sec or float(cooldown_sec) <= 0:
-        add("cooldown", True)
-    else:
-        last_at = repo.last_real_order_at()
-        if last_at is None:
-            add("cooldown", True)
-        else:
-            gap = (now - last_at).total_seconds()
-            if gap < float(cooldown_sec):
-                add("cooldown", False,
-                    f"距上一笔真实落单仅 {int(gap)}s，未达冷却时间 {int(float(cooldown_sec))}s")
-            else:
-                add("cooldown", True)
-
-    # 5. 确认窗口：机会证据（最近一次采集）须在窗口内才允许执行（未配置＝不启用）
-    window_min = cfg.get("confirm_window_minutes")
-    if not window_min or float(window_min) <= 0:
-        add("window", True)
-    else:
-        last_seen = (item or {}).get("last_seen")
-        if not isinstance(last_seen, datetime):
-            add("window", False, "缺少商品最近采集时间，无法确认窗口有效")
-        else:
-            if last_seen.tzinfo is not None:
-                last_seen = last_seen.astimezone(timezone.utc).replace(tzinfo=None)
-            age_min = (now - last_seen).total_seconds() / 60.0
-            if age_min > float(window_min):
-                add("window", False,
-                    f"价格证据已过期 {int(age_min)} 分钟，超出确认窗口 {int(float(window_min))} 分钟")
-            else:
-                add("window", True)
-
-    # 6. 重复检查：同任务同商品已有非失败订单即中止
-    existing = repo.find_order_by_task_item(task_id, item_id) if task is not None else None
-    if existing:
-        add("duplicate", False, f"已存在订单 {existing.get('order_no') or existing.get('id')}")
-    else:
-        add("duplicate", True)
-
+    # 六条护栏按固定顺序校验：价格上限/类目白名单/每日单量/冷却时间/确认窗口/重复检查
+    results = [
+        ("price", _check_price(task, item)),
+        ("category", _check_category(cfg, item)),
+        ("daily", _check_daily(repo, now)),
+        ("cooldown", _check_cooldown(repo, cfg, now)),
+        ("window", _check_window(item, cfg, now)),
+        ("duplicate", _check_duplicate(repo, task, task_id, item_id)),
+    ]
+    checks = [
+        {"key": key, "label": GUARD_LABELS[key], "passed": bool(passed), "reason": reason}
+        for key, (passed, reason) in results
+    ]
     failed = [c for c in checks if not c["passed"]]
     return {
         "version": GUARD_VERSION,

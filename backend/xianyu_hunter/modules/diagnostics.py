@@ -189,7 +189,64 @@ def collect_profiles(repo, user_id: str, *, cookie_dir: str | Path | None = None
     }
 
 
-def diagnose(profiles: dict[str, Any], *, now: datetime | None = None) -> list[dict[str, Any]]:  # NOSONAR - 诊断规则逐项判定并产出可读结论，线性展开便于对照规则清单
+def _diagnose_file(f: dict[str, Any], now: datetime, add) -> None:
+    """文件档案层诊断：缺失/读取失败/缺关键 Cookie/过期/stale token。"""
+    if not f["exists"]:
+        add("file_missing", "critical", "file", "CookieStore JSON 档案不存在")
+        return
+    if f.get("error"):
+        add("file_missing", "critical", "file", f"档案读取失败：{f['error']}")
+    if f.get("missing_key"):
+        add("identity_missing", "critical", "file",
+            f"档案缺少关键 Cookie：{'、'.join(f['missing_key'])}")
+    if f.get("mtime") is not None:
+        age = _age_sec(f["mtime"], now)
+        if age and age > PROFILE_STALE_SEC:
+            add("profile_stale", "warning", "file", f"档案已 {round(age / 3600)} 小时未更新")
+    tk = f.get("token") or {}
+    if tk.get("found") and tk.get("expired"):
+        add("token_stale", "warning", "file",
+            tk.get("error") or f"_m_h5_tk 已超 {TOKEN_TTL_SEC // 60} 分钟 TTL")
+
+
+def _diagnose_db(d: dict[str, Any], f: dict[str, Any], now: datetime, add) -> None:
+    """DB 档案层诊断与 DB/文件漂移。"""
+    if d["count"] == 0:
+        add("db_empty", "critical", "db", "数据库无该账号 Cookie 记录")
+    elif d.get("missing_key"):
+        add("identity_missing", "warning", "db",
+            f"DB 档案缺少关键 Cookie：{'、'.join(d['missing_key'])}")
+    # DB 比文件新 → 浏览器层可能未同步落盘
+    if not f["exists"] or f.get("error") or not d["count"] or d["latest_age_sec"] is None:
+        return
+    file_age = _age_sec(f["mtime"], now)
+    if file_age is not None and d["latest_age_sec"] + 60 < file_age:
+        add("layers_desync", "warning", "db",
+            "DB 档案比 JSON 档案新，Cookie 层与档案已漂移")
+
+
+def _diagnose_session(s: dict[str, Any], add) -> None:
+    """账号会话状态诊断。"""
+    if not s["exists"]:
+        add("identity_missing", "critical", "session", "users 表无该账号")
+    elif s["status"] == "expired":
+        add("session_expired", "critical", "session", "账号状态：登录过期")
+    elif s["status"] == "disabled":
+        add("session_disabled", "critical", "session", "账号状态：已禁用")
+
+
+def _diagnose_layers(lay: list[dict[str, Any]] | None, add) -> None:
+    """浏览器 Cookie 层诊断。"""
+    if lay is None:
+        add("layers_unknown", "info", "layers", "浏览器 Cookie 层状态不可得（未启动采集会话）")
+        return
+    invalid = [x for x in lay if x.get("valid") is False]
+    if invalid:
+        add("layers_invalid", "warning", "layers",
+            f"Cookie 层失效：{'、'.join(str(x.get('name')) for x in invalid[:4])}")
+
+
+def diagnose(profiles: dict[str, Any], *, now: datetime | None = None) -> list[dict[str, Any]]:
     """由档案数据派生问题清单：每条含严重度、可否自愈、对应步骤、下一步文案。"""
     now = now or _now()
     issues: list[dict[str, Any]] = []
@@ -203,52 +260,10 @@ def diagnose(profiles: dict[str, Any], *, now: datetime | None = None) -> list[d
         })
 
     f = profiles["file"]
-    if not f["exists"]:
-        add("file_missing", "critical", "file", "CookieStore JSON 档案不存在")
-    else:
-        if f.get("error"):
-            add("file_missing", "critical", "file", f"档案读取失败：{f['error']}")
-        if f.get("missing_key"):
-            add("identity_missing", "critical", "file",
-                f"档案缺少关键 Cookie：{'、'.join(f['missing_key'])}")
-        if f.get("mtime") is not None:
-            age = _age_sec(f["mtime"], now)
-            if age and age > PROFILE_STALE_SEC:
-                add("profile_stale", "warning", "file", f"档案已 {round(age / 3600)} 小时未更新")
-        tk = f.get("token") or {}
-        if tk.get("found") and tk.get("expired"):
-            add("token_stale", "warning", "file",
-                tk.get("error") or f"_m_h5_tk 已超 {TOKEN_TTL_SEC // 60} 分钟 TTL")
-
-    d = profiles["db"]
-    if d["count"] == 0:
-        add("db_empty", "critical", "db", "数据库无该账号 Cookie 记录")
-    elif d.get("missing_key"):
-        add("identity_missing", "warning", "db",
-            f"DB 档案缺少关键 Cookie：{'、'.join(d['missing_key'])}")
-    # DB 比文件新 → 浏览器层可能未同步落盘
-    if f["exists"] and not f.get("error") and d["count"] and d["latest_age_sec"] is not None:
-        file_age = _age_sec(f["mtime"], now)
-        if file_age is not None and d["latest_age_sec"] + 60 < file_age:
-            add("layers_desync", "warning", "db",
-                "DB 档案比 JSON 档案新，Cookie 层与档案已漂移")
-
-    s = profiles["session"]
-    if not s["exists"]:
-        add("identity_missing", "critical", "session", "users 表无该账号")
-    elif s["status"] == "expired":
-        add("session_expired", "critical", "session", "账号状态：登录过期")
-    elif s["status"] == "disabled":
-        add("session_disabled", "critical", "session", "账号状态：已禁用")
-
-    lay = profiles["layers"]
-    if lay is None:
-        add("layers_unknown", "info", "layers", "浏览器 Cookie 层状态不可得（未启动采集会话）")
-    else:
-        invalid = [x for x in lay if x.get("valid") is False]
-        if invalid:
-            add("layers_invalid", "warning", "layers",
-                f"Cookie 层失效：{'、'.join(str(x.get('name')) for x in invalid[:4])}")
+    _diagnose_file(f, now, add)
+    _diagnose_db(profiles["db"], f, now, add)
+    _diagnose_session(profiles["session"], add)
+    _diagnose_layers(profiles["layers"], add)
 
     order = {"critical": 0, "warning": 1, "info": 2}
     issues.sort(key=lambda i: order.get(i["severity"], 9))
@@ -310,7 +325,54 @@ def _step_outcome(key: str, raw: Any) -> tuple[str, str]:
     return "passed", f"{STEP_LABELS[key]}已执行（原语返回 {raw!r}）"
 
 
-def run_diagnostics(repo, user_id: str, *, heal: bool = False,  # NOSONAR - 诊断执行/自愈/落库过程顺序展开，便于核对副作用
+def _run_heal_steps(
+    triggered: set[str], healer: dict[str, Callable[[], Any]]
+) -> list[dict[str, Any]]:
+    """按固定顺序执行命中的自愈步骤，单步异常归一为 failed。"""
+    steps: list[dict[str, Any]] = []
+    for key in STEP_ORDER:
+        if key not in triggered:
+            continue
+        started = time.monotonic()
+        try:
+            status, detail = _step_outcome(key, healer[key]())
+        except Exception as exc:  # noqa: BLE001 - 失败原因必须可读而非静默
+            status, detail = "failed", f"执行异常：{exc}"
+        steps.append({
+            "step": key, "label": STEP_LABELS[key], "status": status,
+            "detail": detail,
+            "duration_ms": round((time.monotonic() - started) * 1000, 1),
+        })
+    return steps
+
+
+def _skipped_steps(issues: list[dict[str, Any]], heal: bool) -> list[dict[str, Any]]:
+    """未执行自愈时，为命中的步骤补 skipped 记录。"""
+    reason = "只诊断未自愈（heal=false）" if not heal else "无可自愈问题"
+    return [
+        {"step": key, "label": STEP_LABELS[key], "status": "skipped",
+         "detail": reason, "duration_ms": 0}
+        for key in STEP_ORDER
+        if any(i.get("step") == key for i in issues)
+    ]
+
+
+def _summarize_report(
+    issues: list[dict[str, Any]], steps: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """统计诊断结论，判断当前是否具备执行条件。"""
+    blocked = [i for i in issues if i["severity"] == "critical" and not i["self_healable"]]
+    return {
+        "issue_count": len(issues),
+        "critical": sum(1 for i in issues if i["severity"] == "critical"),
+        "self_healable": sum(1 for i in issues if i["self_healable"]),
+        "steps_passed": sum(1 for s in steps if s["status"] == "passed"),
+        "steps_failed": sum(1 for s in steps if s["status"] == "failed"),
+        "can_run": not blocked and not any(s["status"] == "failed" for s in steps),
+    }
+
+
+def run_diagnostics(repo, user_id: str, *, heal: bool = False,
                     healer: dict[str, Callable[[], Any]] | None = None,
                     cookie_dir: str | Path | None = None,
                     layers_provider: Callable[[], list[dict[str, Any]]] | None = None,
@@ -328,31 +390,11 @@ def run_diagnostics(repo, user_id: str, *, heal: bool = False,  # NOSONAR - 诊�
     issues = diagnose(profiles, now=now)
 
     triggered = {i["step"] for i in issues if heal and i.get("self_healable") and i.get("step")}
-    steps: list[dict[str, Any]] = []
     if heal and triggered:
-        healer = healer or _default_healer()
-        for key in STEP_ORDER:
-            if key not in triggered:
-                continue
-            started = time.monotonic()
-            try:
-                status, detail = _step_outcome(key, healer[key]())
-            except Exception as exc:  # noqa: BLE001 - 失败原因必须可读而非静默
-                status, detail = "failed", f"执行异常：{exc}"
-            steps.append({
-                "step": key, "label": STEP_LABELS[key], "status": status,
-                "detail": detail,
-                "duration_ms": round((time.monotonic() - started) * 1000, 1),
-            })
+        steps = _run_heal_steps(triggered, healer or _default_healer())
     else:
-        for key in STEP_ORDER:
-            if any(i.get("step") == key for i in issues):
-                steps.append({"step": key, "label": STEP_LABELS[key], "status": "skipped",
-                              "detail": "只诊断未自愈（heal=false）" if not heal
-                              else "无可自愈问题", "duration_ms": 0})
+        steps = _skipped_steps(issues, heal)
 
-    blocked = [i for i in issues if i["severity"] == "critical" and not i["self_healable"]]
-    next_steps = [i["next_step"] for i in issues if not i["self_healable"]]
     report = {
         "version": DIAG_VERSION,
         "user_id": user_id,
@@ -361,16 +403,8 @@ def run_diagnostics(repo, user_id: str, *, heal: bool = False,  # NOSONAR - 诊�
         "profiles": {k: v for k, v in profiles.items() if k != "cookies_source"},
         "issues": issues,
         "steps": steps,
-        "summary": {
-            "issue_count": len(issues),
-            "critical": sum(1 for i in issues if i["severity"] == "critical"),
-            "self_healable": sum(1 for i in issues if i["self_healable"]),
-            "steps_passed": sum(1 for s in steps if s["status"] == "passed"),
-            "steps_failed": sum(1 for s in steps if s["status"] == "failed"),
-            "can_run": not blocked and not any(
-                s["status"] == "failed" for s in steps),
-        },
-        "next_steps": next_steps,
+        "summary": _summarize_report(issues, steps),
+        "next_steps": [i["next_step"] for i in issues if not i["self_healable"]],
     }
     if audit:
         _audit(repo, report)
@@ -406,7 +440,17 @@ def _audit(repo, report: dict[str, Any]) -> None:
         logger.warning("[Diagnostics] 审计事件写入失败: {}", exc)
 
 
-def list_audit_runs(repo, user_id: str | None = None, limit: int = 20) -> list[dict[str, Any]]:  # NOSONAR - 审计记录读取与字段归一顺序展开，便于核对输出结构
+def _decode_audit_payload(raw: Any) -> dict[str, Any] | None:
+    """把事件 payload 规整为 dict；不可解析则返回 None 以跳过该条。"""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return None
+    return raw if isinstance(raw, dict) else None
+
+
+def list_audit_runs(repo, user_id: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
     """自愈审计历史（时间倒序，摘要字段）"""
     try:
         events = repo.list_events_by_type(DIAG_EVENT_TYPE, limit=max(limit * 3, 30))
@@ -417,13 +461,8 @@ def list_audit_runs(repo, user_id: str | None = None, limit: int = 20) -> list[d
     for e in events:
         if user_id is not None and str(e.get("user_id") or "") != user_id:
             continue
-        payload = e.get("payload")
-        if isinstance(payload, str):
-            try:
-                payload = json.loads(payload)
-            except ValueError:
-                continue
-        if not isinstance(payload, dict):
+        payload = _decode_audit_payload(e.get("payload"))
+        if payload is None:
             continue
         out.append({
             "generated_at": payload.get("generated_at"),

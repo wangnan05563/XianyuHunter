@@ -131,11 +131,197 @@ def _confidence(
     }
 
 
+def _exclude_invalid_price(sample: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "item_id": sample["item_id"], "title": sample["title"],
+        "price": sample["price"], "captured_at": _iso(sample["captured_at"]),
+        "reason": "无效在售价：价格必须大于 0",
+    }
+
+
+def _iqr_outlier_reason(sample: dict[str, Any], lower_bound: float, upper_bound: float) -> str | None:
+    price = sample["price"]
+    if price < lower_bound:
+        return f"低于 IQR 下界 {lower_bound:.2f}"
+    if price > upper_bound:
+        return f"高于 IQR 上界 {upper_bound:.2f}"
+    return None
+
+
+def _iqr_explanation(
+    positive_count: int,
+    q1: float | None,
+    q3: float | None,
+    iqr: float | None,
+    lower_bound: float | None,
+    upper_bound: float | None,
+    outlier_applied: bool,
+) -> str:
+    if outlier_applied:
+        return (
+            f"对 {positive_count} 个正价样本按 P25={q1:.2f}、P75={q3:.2f} 计算 IQR={iqr:.2f}，"
+            f"剔除低于 {lower_bound:.2f} 或高于 {upper_bound:.2f} 的样本。"
+        )
+    if positive_count < MIN_MARKET_SAMPLES:
+        return "有效正价样本少于 5 个，本轮不执行离群剔除。"
+    return "样本离散度不足（IQR=0），本轮不执行离群剔除。"
+
+
+def _apply_iqr_filter(
+    positive: list[dict[str, Any]], excluded: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """按 IQR 规则剔除离群样本，返回有效样本与离群统计信息。"""
+    prices = sorted(sample["price"] for sample in positive)
+    q1 = _percentile(prices, 0.25) if prices else None
+    q3 = _percentile(prices, 0.75) if prices else None
+    lower_bound: float | None = None
+    upper_bound: float | None = None
+    outlier_applied = False
+    iqr: float | None = None
+    valid = positive
+    if len(positive) >= MIN_MARKET_SAMPLES and q1 is not None and q3 is not None:
+        iqr = q3 - q1
+        if iqr > 0:
+            lower_bound = q1 - IQR_MULTIPLIER * iqr
+            upper_bound = q3 + IQR_MULTIPLIER * iqr
+            outlier_applied = True
+            valid, excluded = _split_iqr_samples(positive, excluded, lower_bound, upper_bound)
+    explanation = _iqr_explanation(
+        len(positive), q1, q3, iqr, lower_bound, upper_bound, outlier_applied,
+    )
+    stats = {
+        "q1": q1, "q3": q3, "lower_bound": lower_bound,
+        "upper_bound": upper_bound, "applied": outlier_applied,
+        "explanation": explanation,
+    }
+    return valid, stats
+
+
+def _split_iqr_samples(
+    positive: list[dict[str, Any]],
+    excluded: list[dict[str, Any]],
+    lower_bound: float,
+    upper_bound: float,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    valid: list[dict[str, Any]] = []
+    for sample in positive:
+        reason = _iqr_outlier_reason(sample, lower_bound, upper_bound)
+        if reason is None:
+            valid.append(sample)
+            continue
+        excluded.append({
+            "item_id": sample["item_id"], "title": sample["title"],
+            "price": sample["price"], "captured_at": _iso(sample["captured_at"]),
+            "reason": reason,
+        })
+    return valid, excluded
+
+
+def _tier_for(sample_count: int) -> tuple[str, str, str | None]:
+    if sample_count >= MIN_MARKET_SAMPLES:
+        return "market", "市场基准", None
+    if sample_count > 0:
+        return "reference", "参考价", (
+            f"有效样本不足：当前仅有 {sample_count} 个同款/相近配置在售样本，按参考价展示。"
+        )
+    return "unavailable", "暂无市场基准", "样本不足：当前没有可匹配的同款/相近配置在售样本。"
+
+
+def _current_percentile(current_price: float | None, prices: list[float]) -> float | None:
+    if current_price is None or current_price <= 0 or not prices:
+        return None
+    return round(100 * sum(price <= current_price for price in prices) / len(prices), 1)
+
+
+def _round_or_none(value: float | None) -> float | None:
+    if value is None:
+        return None
+    return round(value, 2)
+
+
+def _resolve_current_item(
+    repo: Repository,
+    item: dict[str, Any] | None,
+    task: dict[str, Any] | None,
+    user_id: str | None,
+) -> tuple[str, str | None, str | None, dict[str, Any] | None]:
+    if item:
+        title = item.get("title", "")
+        task_id = item.get("task_id")
+    else:
+        title = ""
+        task_id = task.get("id") if task else None
+    if task is None and task_id:
+        task = repo.get_task(task_id, user_id=user_id)
+    keyword = task.get("keyword") if task else None
+    return title, task_id, keyword, task
+
+
+def _collect_matched_samples(
+    repo: Repository,
+    item_id: str,
+    *,
+    days: int,
+    user_id: str | None,
+    current_title: str,
+    current_task_id: str | None,
+    task_keyword: str | None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    candidates = repo.list_latest_listing_samples(
+        days=days, user_id=user_id, exclude_item_id=item_id,
+    )
+    matched = []
+    for sample in candidates:
+        match = _match_sample(current_title, current_task_id, task_keyword, sample)
+        if match is not None:
+            matched.append({**sample, **match})
+    return candidates, matched
+
+
+def _partition_positive_samples(
+    matched: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    excluded: list[dict[str, Any]] = []
+    positive: list[dict[str, Any]] = []
+    for sample in matched:
+        if sample["price"] <= 0:
+            excluded.append(_exclude_invalid_price(sample))
+        else:
+            positive.append(sample)
+    return positive, excluded
+
+
+def _compute_market_metrics(
+    valid: list[dict[str, Any]], current_price: float | None,
+) -> dict[str, Any]:
+    valid_prices = sorted(sample["price"] for sample in valid)
+    median_price = _percentile(valid_prices, 0.5) if valid_prices else None
+    p25 = _percentile(valid_prices, 0.25) if valid_prices else None
+    p75 = _percentile(valid_prices, 0.75) if valid_prices else None
+    updated_at = max((sample["captured_at"] for sample in valid), default=None)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    current_percentile = _current_percentile(current_price, valid_prices)
+    current_vs_median_pct = None
+    if current_price is not None and median_price:
+        current_vs_median_pct = round((current_price - median_price) / median_price * 100, 1)
+    return {
+        "valid_prices": valid_prices,
+        "sample_count": len(valid_prices),
+        "median_price": median_price,
+        "p25": p25,
+        "p75": p75,
+        "updated_at": updated_at,
+        "now": now,
+        "current_percentile": current_percentile,
+        "current_vs_median_pct": current_vs_median_pct,
+    }
+
+
 class MarketBenchmarkService:
     def __init__(self, repo: Repository):
         self.repo = repo
 
-    def build(  # NOSONAR - 基准构建流水线按样本过滤/离群值/分位数顺序展开，便于审计口径
+    def build(
         self,
         item_id: str,
         *,
@@ -145,112 +331,24 @@ class MarketBenchmarkService:
         current_price: float | None = None,
     ) -> dict[str, Any]:
         item = self.repo.get_item(item_id, user_id=user_id)
-        if item:
-            current_title = item.get("title", "")
-            current_task_id = item.get("task_id")
-        else:
-            current_title = ""
-            current_task_id = task.get("id") if task else None
-        if task is None and current_task_id:
-            task = self.repo.get_task(current_task_id, user_id=user_id)
-        task_keyword = task.get("keyword") if task else None
-
-        candidates = self.repo.list_latest_listing_samples(
+        current_title, current_task_id, task_keyword, task = _resolve_current_item(
+            self.repo, item, task, user_id,
+        )
+        candidates, matched = _collect_matched_samples(
+            self.repo,
+            item_id,
             days=days,
             user_id=user_id,
-            exclude_item_id=item_id,
+            current_title=current_title,
+            current_task_id=current_task_id,
+            task_keyword=task_keyword,
         )
-        matched: list[dict[str, Any]] = []
-        for sample in candidates:
-            match = _match_sample(current_title, current_task_id, task_keyword, sample)
-            if match is not None:
-                matched.append({**sample, **match})
-
-        excluded: list[dict[str, Any]] = []
-        positive: list[dict[str, Any]] = []
-        for sample in matched:
-            if sample["price"] <= 0:
-                excluded.append({
-                    "item_id": sample["item_id"],
-                    "title": sample["title"],
-                    "price": sample["price"],
-                    "captured_at": _iso(sample["captured_at"]),
-                    "reason": "无效在售价：价格必须大于 0",
-                })
-            else:
-                positive.append(sample)
-
-        sorted_prices = sorted(sample["price"] for sample in positive)
-        q1 = _percentile(sorted_prices, 0.25) if sorted_prices else None
-        q3 = _percentile(sorted_prices, 0.75) if sorted_prices else None
-        lower_bound = None
-        upper_bound = None
-        outlier_applied = False
-        valid = positive
-        if len(positive) >= MIN_MARKET_SAMPLES and q1 is not None and q3 is not None:
-            iqr = q3 - q1
-            if iqr > 0:
-                lower_bound = q1 - IQR_MULTIPLIER * iqr
-                upper_bound = q3 + IQR_MULTIPLIER * iqr
-                outlier_applied = True
-                valid = []
-                for sample in positive:
-                    if sample["price"] < lower_bound or sample["price"] > upper_bound:
-                        excluded.append({
-                            "item_id": sample["item_id"],
-                            "title": sample["title"],
-                            "price": sample["price"],
-                            "captured_at": _iso(sample["captured_at"]),
-                            "reason": (
-                                f"低于 IQR 下界 {lower_bound:.2f}"
-                                if sample["price"] < lower_bound
-                                else f"高于 IQR 上界 {upper_bound:.2f}"
-                            ),
-                        })
-                    else:
-                        valid.append(sample)
-            outlier_explanation = (
-                f"对 {len(positive)} 个正价样本按 P25={q1:.2f}、P75={q3:.2f} 计算 IQR={iqr:.2f}，"
-                f"剔除低于 {lower_bound:.2f} 或高于 {upper_bound:.2f} 的样本。"
-                if outlier_applied
-                else "样本离散度不足（IQR=0），本轮不执行离群剔除。"
-            )
-        elif len(positive) < MIN_MARKET_SAMPLES:
-            outlier_explanation = "有效正价样本少于 5 个，本轮不执行离群剔除。"
-        else:
-            outlier_explanation = "暂无可计算样本。"
-
-        valid_prices = sorted(sample["price"] for sample in valid)
-        sample_count = len(valid_prices)
-        median_price = _percentile(valid_prices, 0.5) if valid_prices else None
-        p25 = _percentile(valid_prices, 0.25) if valid_prices else None
-        p75 = _percentile(valid_prices, 0.75) if valid_prices else None
-        updated_at = max((sample["captured_at"] for sample in valid), default=None)
-        now = datetime.now(timezone.utc).replace(tzinfo=None)
-        current_percentile = None
-        current_vs_median_pct = None
-        if current_price is not None and current_price > 0 and valid_prices:
-            current_percentile = round(
-                100 * sum(price <= current_price for price in valid_prices) / sample_count,
-                1,
-            )
-        if current_price is not None and median_price:
-            current_vs_median_pct = round((current_price - median_price) / median_price * 100, 1)
-
-        if sample_count >= MIN_MARKET_SAMPLES:
-            tier = "market"
-            label = "市场基准"
-            insufficient_reason = None
-        elif sample_count > 0:
-            tier = "reference"
-            label = "参考价"
-            insufficient_reason = f"有效样本不足：当前仅有 {sample_count} 个同款/相近配置在售样本，按参考价展示。"
-        else:
-            tier = "unavailable"
-            label = "暂无市场基准"
-            insufficient_reason = "样本不足：当前没有可匹配的同款/相近配置在售样本。"
-
+        positive, excluded = _partition_positive_samples(matched)
+        valid, stats = _apply_iqr_filter(positive, excluded)
+        metrics = _compute_market_metrics(valid, current_price)
+        tier, label, insufficient_reason = _tier_for(metrics["sample_count"])
         match_modes = {sample["mode"] for sample in valid}
+        valid_prices = metrics["valid_prices"]
         return {
             "price_type": "listing",
             "price_type_label": "采集价（在售价）",
@@ -259,17 +357,19 @@ class MarketBenchmarkService:
             "window_days": days,
             "candidate_count": len(candidates),
             "matched_count": len(matched),
-            "sample_count": sample_count,
+            "sample_count": metrics["sample_count"],
             "excluded_count": len(excluded),
-            "median_price": round(median_price, 2) if median_price is not None else None,
-            "p25_price": round(p25, 2) if p25 is not None else None,
-            "p75_price": round(p75, 2) if p75 is not None else None,
+            "median_price": _round_or_none(metrics["median_price"]),
+            "p25_price": _round_or_none(metrics["p25"]),
+            "p75_price": _round_or_none(metrics["p75"]),
             "min_price": round(valid_prices[0], 2) if valid_prices else None,
             "max_price": round(valid_prices[-1], 2) if valid_prices else None,
-            "current_percentile": current_percentile,
-            "current_vs_median_pct": current_vs_median_pct,
-            "updated_at": _iso(updated_at),
-            "confidence": _confidence(sample_count, updated_at, match_modes, now),
+            "current_percentile": metrics["current_percentile"],
+            "current_vs_median_pct": metrics["current_vs_median_pct"],
+            "updated_at": _iso(metrics["updated_at"]),
+            "confidence": _confidence(
+                metrics["sample_count"], metrics["updated_at"], match_modes, metrics["now"],
+            ),
             "match_summary": {
                 "task_id": current_task_id,
                 "keyword": task_keyword,
@@ -279,12 +379,12 @@ class MarketBenchmarkService:
             "outlier_rule": {
                 "method": "IQR",
                 "multiplier": IQR_MULTIPLIER,
-                "q1": round(q1, 2) if q1 is not None else None,
-                "q3": round(q3, 2) if q3 is not None else None,
-                "lower_bound": round(lower_bound, 2) if lower_bound is not None else None,
-                "upper_bound": round(upper_bound, 2) if upper_bound is not None else None,
-                "applied": outlier_applied,
-                "explanation": outlier_explanation,
+                "q1": _round_or_none(stats["q1"]),
+                "q3": _round_or_none(stats["q3"]),
+                "lower_bound": _round_or_none(stats["lower_bound"]),
+                "upper_bound": _round_or_none(stats["upper_bound"]),
+                "applied": stats["applied"],
+                "explanation": stats["explanation"],
             },
             "excluded_samples": excluded,
             "insufficient_reason": insufficient_reason,

@@ -141,48 +141,54 @@ def _card(
     }
 
 
-def build_action_cards(repo: Repository, row: ActionInboxRow) -> list[dict[str, Any]]:  # NOSONAR - 卡片类型分支固定，逐类型组装便于对照交互契约
+def _approval_cards(row: ActionInboxRow) -> list[dict[str, Any]]:
+    ref_ok = bool(row.ref_id)
+    return [
+        _card("approve", enabled=ref_ok,
+              disabled_reason=None if ref_ok else "缺少机会引用，无法批准"),
+        _card("dry_run", enabled=ref_ok,
+              disabled_reason=None if ref_ok else "缺少机会引用，无法演练"),
+        _card("view", label=_VIEW_LABEL["approval"]),
+    ]
+
+
+def _execution_cards(task_id: str | None, status: str | None) -> list[dict[str, Any]]:
+    task_ok = bool(task_id and status != "deleted")
+    running = bool(task_id and status == "running")
+    return [
+        _card("retry", enabled=task_ok,
+              disabled_reason=None if task_ok else "该订单未关联可重试的任务"),
+        _card("pause", enabled=running,
+              disabled_reason=None if running else "任务当前不在运行中"),
+        _card("dry_run", enabled=running,
+              disabled_reason=None if running else "任务未运行，先启动任务再演练"),
+        _card("view", label=_VIEW_LABEL["execution"]),
+    ]
+
+
+def _price_cards(row: ActionInboxRow) -> list[dict[str, Any]]:
+    # FR-08：降价卡片除了查看价格趋势，还应能就地调整阈值。
+    link_ok = bool(row.deep_link)
+    return [
+        _card("adjust_alert", enabled=link_ok,
+              disabled_reason=None if link_ok else "缺少商品引用，无法调整提醒"),
+        _card("view", label=_VIEW_LABEL["price"]),
+    ]
+
+
+def build_action_cards(repo: Repository, row: ActionInboxRow) -> list[dict[str, Any]]:
     """按卡片类型生成可用动作；按钮是否可用与「事实是否存在」强绑定。"""
-    user_id = row.user_id
-    task_id = _resolve_task_id(repo, user_id, row)
-    status = _task_status(repo, user_id, task_id)
-    cards: list[dict[str, Any]] = []
-
     if row.type == "approval":
-        ref_ok = bool(row.ref_id)
-        cards.append(_card("approve", enabled=ref_ok,
-                           disabled_reason=None if ref_ok else "缺少机会引用，无法批准"))
-        cards.append(_card("dry_run", enabled=ref_ok,
-                           disabled_reason=None if ref_ok else "缺少机会引用，无法演练"))
-        cards.append(_card("view", label=_VIEW_LABEL["approval"]))
-        return cards
-
+        return _approval_cards(row)
     if row.type == "execution":
-        task_ok = bool(task_id and status != "deleted")
-        cards.append(_card("retry", enabled=task_ok,
-                           disabled_reason=None if task_ok else "该订单未关联可重试的任务"))
-        cards.append(_card("pause", enabled=bool(task_id and status == "running"),
-                           disabled_reason=None if task_id and status == "running" else "任务当前不在运行中"))
-        cards.append(_card("dry_run", enabled=bool(task_id and status == "running"),
-                           disabled_reason=None if task_id and status == "running" else "任务未运行，先启动任务再演练"))
-        cards.append(_card("view", label=_VIEW_LABEL["execution"]))
-        return cards
-
+        task_id = _resolve_task_id(repo, row.user_id, row)
+        status = _task_status(repo, row.user_id, task_id)
+        return _execution_cards(task_id, status)
     if row.type == "account":
-        cards.append(_card("self_heal"))
-        cards.append(_card("view", label=_VIEW_LABEL["account"]))
-        return cards
-
+        return [_card("self_heal"), _card("view", label=_VIEW_LABEL["account"])]
     if row.type == "price":
-        # FR-08：降价卡片除了查看价格趋势，还应能就地调整阈值。
-        link_ok = bool(row.deep_link)
-        cards.append(_card("adjust_alert", enabled=link_ok,
-                           disabled_reason=None if link_ok else "缺少商品引用，无法调整提醒"))
-        cards.append(_card("view", label=_VIEW_LABEL["price"]))
-        return cards
-
-    cards.append(_card("view", label=_VIEW_LABEL.get(row.type, "查看")))
-    return cards
+        return _price_cards(row)
+    return [_card("view", label=_VIEW_LABEL.get(row.type, "查看"))]
 
 
 def _mapping_obj(conn: Any, statement: Any) -> Any | None:
@@ -221,7 +227,114 @@ class ActionCardService:
         self.container = container
         self.repo: Repository = container.repo
 
-    async def act(  # NOSONAR - 动作执行按动作类型分派并校验确认令牌，线性分支便于审计权限
+    def _existing_audit_flow(
+        self, existing: ActionAuditRow | None, action: str,
+        confirm: bool, confirmation_token: str | None,
+    ) -> tuple[ActionAuditRow | None, dict[str, Any] | None]:
+        """处理已有审计行：复用/幂等/校验令牌；返回 (可继续执行的 audit, 提前返回响应)。"""
+        if existing is None:
+            return None, None
+        if existing.action != action:
+            raise ValueError("request_id 已用于其他动作，请更换请求编号")
+        if existing.status in _TERMINAL or existing.status == "in_progress":
+            return None, self._response(existing, idempotent=True)
+        if existing.status == "awaiting_confirmation":
+            if not confirm:
+                return None, self._confirmation_response(existing, reused=True)
+            self._validate_token(existing, confirmation_token)
+            return existing, None
+        return None, None
+
+    def _new_audit_flow(
+        self, user_id: str, row: ActionInboxRow, action: str, card: dict[str, Any],
+        request_id: str, note: str | None, confirm: bool,
+    ) -> tuple[ActionAuditRow | None, dict[str, Any] | None]:
+        """新建审计行：危险动作按确认等级返回确认响应或要求二次令牌。"""
+        if not confirm and card["confirmation"] != "none":
+            if card["confirmation"] == "double":
+                audit = self._create_audit(
+                    user_id, row, action, card, request_id, note,
+                    status="awaiting_confirmation",
+                    confirm_token=secrets.token_urlsafe(24),
+                    expires_at=_now_naive() + CONFIRM_TTL,
+                )
+                return None, self._confirmation_response(audit)
+            return None, {
+                "ok": False,
+                "status": "confirmation_required",
+                "requires_confirmation": True,
+                "confirmation_level": card["confirmation"],
+                "confirmation_token": None,
+                "expires_at": None,
+                "trace_id": None,
+                "action": action,
+                "action_label": card["label"],
+                "item_id": row.id,
+                "message": "该动作需要确认后才能执行。",
+            }
+        if card["confirmation"] == "double":
+            raise ValueError("危险动作需要先获取二次确认令牌，请先以 confirm=false 发起确认")
+        audit = self._create_audit(
+            user_id, row, action, card, request_id, note, status="in_progress",
+        )
+        return audit, None
+
+    def _promote_audit(self, audit: ActionAuditRow) -> None:
+        """危险动作的令牌可能来自另一条并发请求；执行前再次校准归属与动作。"""
+        if audit.status == "in_progress":
+            return
+        with self.repo.engine.begin() as conn:
+            conn.execute(
+                update(ActionAuditRow)
+                .where(ActionAuditRow.id == audit.id, ActionAuditRow.status == "awaiting_confirmation")
+                .values(status="in_progress", confirm_token=None)
+            )
+        audit.status = "in_progress"
+
+    async def _execute_audited(
+        self, row: ActionInboxRow, action: str, user_id: str,
+        request_id: str, note: str | None,
+    ) -> dict[str, Any]:
+        task_id = _resolve_task_id(self.repo, user_id, row)
+        try:
+            result = await self._execute(row, action, user_id, request_id, note, task_id)
+        except Exception as exc:  # noqa: BLE001 - 动作失败必须转成审计回执，不能吞掉通知
+            result = {
+                "ok": False,
+                "outcome": "failed",
+                "message": getattr(exc, "detail", None) or f"动作执行失败：{type(exc).__name__}: {exc}",
+                "error_code": "action_execution_failed",
+                "error": str(exc),
+            }
+        if not isinstance(result, dict):
+            result = {"ok": False, "outcome": "failed", "message": "动作没有返回结果"}
+        return result
+
+    def _finalize_act(
+        self, audit: ActionAuditRow, row: ActionInboxRow, user_id: str,
+        action: str, result: dict[str, Any],
+    ) -> dict[str, Any]:
+        ok = bool(result.get("ok"))
+        closes = bool(result.pop("closes_item", _ACTION_META[action]["close"]))
+        status = "success" if ok else "failed"
+        message = str(result.get("message") or ("动作已执行" if ok else "动作执行失败"))
+        finished_at = _now_naive()
+        stored = self._finish_audit(
+            audit_id=audit.id,
+            status=status,
+            result=result,
+            error_code=None if ok else str(result.get("error_code") or "action_failed"),
+            error_message=None if ok else message,
+            finished_at=finished_at,
+        )
+        self._apply_inbox_effect(
+            user_id=user_id, item_id=row.id, ok=ok, closes=closes, finished_at=finished_at,
+        )
+        return self._response(stored, message_override=message, item_status=(
+            "acted" if ok and closes else "open"
+        ))
+
+    async def act(
         self,
         user_id: str,
         item_id: str,
@@ -254,98 +367,18 @@ class ActionCardService:
             raise ValueError(card["disabled_reason"] or "当前动作不可用")
 
         existing = self._load_audit_by_request(user_id, request_id)
-        if existing is not None and existing.action != action:
-            raise ValueError("request_id 已用于其他动作，请更换请求编号")
-
-        if existing is not None and existing.status in _TERMINAL:
-            return self._response(existing, idempotent=True)
-
-        if existing is not None and existing.status == "in_progress":
-            return self._response(existing, idempotent=True)
-
-        if existing is not None and existing.status == "awaiting_confirmation":
-            if not confirm:
-                return self._confirmation_response(existing, reused=True)
-            self._validate_token(existing, confirmation_token)
-            audit = existing
-        else:
-            if not confirm and card["confirmation"] != "none":
-                if card["confirmation"] == "double":
-                    audit = self._create_audit(
-                        user_id, row, action, card, request_id, note,
-                        status="awaiting_confirmation",
-                        confirm_token=secrets.token_urlsafe(24),
-                        expires_at=_now_naive() + CONFIRM_TTL,
-                    )
-                    return self._confirmation_response(audit)
-                return {
-                    "ok": False,
-                    "status": "confirmation_required",
-                    "requires_confirmation": True,
-                    "confirmation_level": card["confirmation"],
-                    "confirmation_token": None,
-                    "expires_at": None,
-                    "trace_id": None,
-                    "action": action,
-                    "action_label": card["label"],
-                    "item_id": row.id,
-                    "message": "该动作需要确认后才能执行。",
-                }
-            if card["confirmation"] == "double":
-                raise ValueError("危险动作需要先获取二次确认令牌，请先以 confirm=false 发起确认")
-            audit = self._create_audit(
-                user_id, row, action, card, request_id, note,
-                status="in_progress",
+        audit, early = self._existing_audit_flow(existing, action, confirm, confirmation_token)
+        if early is not None:
+            return early
+        if audit is None:
+            audit, early = self._new_audit_flow(
+                user_id, row, action, card, request_id, note, confirm,
             )
-
-        # 危险动作的令牌可能来自另一条并发请求；执行前再次校准归属与动作。
-        if audit.status != "in_progress":
-            with self.repo.engine.begin() as conn:
-                conn.execute(
-                    update(ActionAuditRow)
-                    .where(ActionAuditRow.id == audit.id, ActionAuditRow.status == "awaiting_confirmation")
-                    .values(status="in_progress", confirm_token=None)
-                )
-            audit.status = "in_progress"
-
-        task_id = _resolve_task_id(self.repo, user_id, row)
-        try:
-            result = await self._execute(row, action, user_id, request_id, note, task_id)
-        except Exception as exc:  # noqa: BLE001 - 动作失败必须转成审计回执，不能吞掉通知
-            result = {
-                "ok": False,
-                "outcome": "failed",
-                "message": getattr(exc, "detail", None) or f"动作执行失败：{type(exc).__name__}: {exc}",
-                "error_code": "action_execution_failed",
-                "error": str(exc),
-            }
-
-        if not isinstance(result, dict):
-            result = {"ok": False, "outcome": "failed", "message": "动作没有返回结果"}
-        ok = bool(result.get("ok"))
-        closes = bool(result.pop("closes_item", _ACTION_META[action]["close"]))
-        status = "success" if ok else "failed"
-        message = str(result.get("message") or ("动作已执行" if ok else "动作执行失败"))
-
-        finished_at = _now_naive()
-        stored = self._finish_audit(
-            audit_id=audit.id,
-            status=status,
-            result=result,
-            error_code=None if ok else str(result.get("error_code") or "action_failed"),
-            error_message=None if ok else message,
-            finished_at=finished_at,
-        )
-        self._apply_inbox_effect(
-            user_id=user_id,
-            item_id=row.id,
-            ok=ok,
-            closes=closes,
-            finished_at=finished_at,
-        )
-        return self._response(stored, message_override=message, item_status=(
-            "acted" if ok and closes else "open"
-        ))
+            if early is not None:
+                return early
+        self._promote_audit(audit)
+        result = await self._execute_audited(row, action, user_id, request_id, note)
+        return self._finalize_act(audit, row, user_id, action, result)
 
     # ---------- 查询 ----------
 

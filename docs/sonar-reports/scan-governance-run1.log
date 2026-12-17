@@ -1,0 +1,192 @@
+03:25:52.481 INFO  Scanner configuration file: D:\Tools\sonar\sonar-scanner-8.0.1.6346-windows-x64\bin\..\conf\sonar-scanner.properties
+03:25:52.489 INFO  Project root configuration file: D:\Code\XianyuHunter\sonar-project.properties
+03:25:52.521 INFO  SonarScanner CLI 8.0.1.6346
+03:25:52.531 INFO  Windows 10 10.0 amd64
+03:26:22.009 INFO  Communicating with SonarQube Community Build 26.1.0.118079
+03:26:22.011 INFO  JRE provisioning: os[windows], arch[amd64]
+03:26:23.518 INFO  Starting SonarScanner Engine...
+03:26:23.519 INFO  Java 21.0.9 Eclipse Adoptium (64-bit)
+03:26:56.610 INFO  Load global settings
+03:26:56.806 INFO  Load global settings (done) | time=194ms
+03:26:56.812 INFO  Server id: EFF768D4-AaKFQYbnvhUvoNOTg5il
+03:26:56.834 INFO  Loading required plugins
+03:26:56.835 INFO  Load plugins index
+03:26:56.873 INFO  Load plugins index (done) | time=33ms
+03:26:56.874 INFO  Load/download plugins
+03:26:56.966 INFO  Load/download plugins (done) | time=98ms
+03:26:57.668 INFO  Process project properties
+03:26:57.702 INFO  Process project properties (done) | time=35ms
+03:26:57.752 INFO  Project key: xianyu_hunter
+03:26:57.753 INFO  Base dir: D:\Code\XianyuHunter
+03:26:57.753 INFO  Working dir: D:\Code\XianyuHunter\.scannerwork
+03:26:57.773 INFO  Load project settings for component key: 'xianyu_hunter'
+03:26:57.819 INFO  Load quality profiles
+03:26:57.929 INFO  Load quality profiles (done) | time=109ms
+03:26:58.085 INFO  Load active rules
+03:26:58.587 INFO  Load active rules (done) | time=502ms
+03:26:58.626 INFO  Load analysis cache
+03:26:58.635 INFO  Load analysis cache (404) | time=10ms
+03:26:58.794 INFO  Preprocessing files...
+03:27:08.802 INFO  Preprocessed 0 files
+03:27:18.802 INFO  Preprocessed 600 files
+03:27:22.021 INFO  3 languages detected in 841 preprocessed files (done) | time=23226ms
+03:27:22.021 INFO  487 files ignored because of inclusion/exclusion patterns
+03:27:22.021 INFO  5 files ignored because of scm ignore settings
+03:27:22.024 INFO  Loading plugins for detected languages
+03:27:22.024 INFO  Load/download plugins
+03:27:22.051 INFO  Load/download plugins (done) | time=26ms
+03:27:22.445 INFO  Load project repositories
+03:27:22.474 INFO  Load project repositories (done) | time=18ms
+03:27:22.509 INFO  Indexing files...
+03:27:22.509 INFO  Project configuration:
+03:27:22.511 INFO    Excluded sources: **/node_modules/**, **/__pycache__/**, **/*.pyc, **/dist/**, **/build/**, **/.venv/**, **/venv/**, **/coverage/**, **/test-setup.ts, **/vite-env.d.ts, **/*.svg, **/*.ico, **/*.html, **/*.css, **/*.test.ts, **/*.test.tsx, **/__tests__/**, **/test_*.py, **/*_test.py
+03:27:22.512 INFO    Included tests: **/*.test.ts, **/*.test.tsx, **/__tests__/**, **/test_*.py, **/*_test.py
+03:27:22.512 INFO    Excluded sources for coverage: **/test_*.py, **/*_test.py, **/*.test.ts, **/*.test.tsx, tests/**, frontend/src/**/__tests__/**
+03:27:22.513 INFO    Excluded sources for duplication: **/*.yaml, **/*.yml, **/*.json, **/package-lock.json
+03:27:23.223 INFO  841 files indexed (done) | time=713ms
+03:27:23.225 INFO  Quality profile for py: Sonar way
+03:27:23.225 INFO  Quality profile for ts: Sonar way
+03:27:23.225 INFO  Quality profile for yaml: Sonar way
+03:27:23.225 INFO  ------------- Run sensors on module Xianyu Hunter
+03:27:23.282 INFO  Load metrics repository
+03:27:23.315 INFO  Load metrics repository (done) | time=34ms
+03:27:24.469 INFO  Sensor IaC CloudFormation Sensor [iac]
+03:27:24.511 INFO  There are no files to be analyzed for the CloudFormation language
+03:27:24.512 INFO  Sensor IaC CloudFormation Sensor [iac] (done) | time=43ms
+03:27:24.512 INFO  Sensor IaC cfn-lint report Sensor [iac]
+03:27:24.513 INFO  Sensor IaC cfn-lint report Sensor [iac] (done) | time=2ms
+03:27:24.514 INFO  Sensor IaC Kubernetes Sensor [iac]
+03:27:24.672 INFO  There are no files to be analyzed for the Kubernetes language
+03:27:24.672 INFO  Sensor IaC Kubernetes Sensor [iac] (done) | time=158ms
+03:27:24.673 INFO  Sensor IaC hadolint report Sensor [iac]
+03:27:24.673 INFO  Sensor IaC hadolint report Sensor [iac] (done) | time=1ms
+03:27:24.673 INFO  Sensor Java Config Sensor [iac]
+03:27:24.703 INFO  There are no files to be analyzed for the Java language
+03:27:24.703 INFO  Sensor Java Config Sensor [iac] (done) | time=30ms
+03:27:24.703 INFO  Sensor IaC Docker Sensor [iac]
+03:27:24.741 INFO  There are no files to be analyzed for the Docker language
+03:27:24.742 INFO  Sensor IaC Docker Sensor [iac] (done) | time=38ms
+03:27:24.742 INFO  Sensor Python Sensor [python]
+03:27:25.916 INFO  Starting global symbols computation
+03:27:25.921 INFO  514 source files to be analyzed
+03:27:34.270 INFO  514/514 source files have been analyzed
+03:27:34.273 INFO  Finished step global symbols computation in 8353ms
+03:27:34.765 INFO  Starting rules execution
+03:27:34.766 INFO  514 source files to be analyzed
+03:27:44.785 INFO  84/514 files analyzed, current files: api_task_links.py, buyer.py, api_chatbot.py, ...
+03:27:54.787 INFO  264/514 files analyzed, current files: browser_import.py, dealer_detector.py, token_renewer.py, ...
+03:28:04.818 INFO  478/514 files analyzed, current files: browser_login.py, circuit_console.py, decision_explain.py, ...
+03:28:06.552 INFO  514/514 source files have been analyzed
+03:28:06.553 INFO  Finished step rules execution in 31786ms
+03:28:06.553 INFO  The Python analyzer was able to leverage cached data from previous analyses for 0 out of 514 files. These files were not parsed.
+03:28:06.556 INFO  Sensor Python Sensor [python] (done) | time=41815ms
+03:28:06.557 INFO  Sensor Cobertura Sensor for Python coverage [python]
+03:30:31.450 INFO  Python test coverage
+03:30:31.453 INFO  Parsing report 'D:\Code\XianyuHunter\coverage.xml'
+03:30:31.521 INFO  Sensor Cobertura Sensor for Python coverage [python] (done) | time=144965ms
+03:30:31.522 INFO  Sensor PythonXUnitSensor [python]
+03:33:51.906 INFO  Sensor PythonXUnitSensor [python] (done) | time=200385ms
+03:33:51.907 INFO  Sensor Python Dependency Sensor [python]
+03:33:51.912 INFO  Sensor Python Dependency Sensor [python] (done) | time=5ms
+03:33:51.912 INFO  Sensor JavaScript/TypeScript analysis [javascript]
+03:33:56.712 INFO  Detected os: Windows 10 arch: amd64 alpine: false. Platform: WIN_X64
+03:33:56.712 INFO  Deploy location C:\Users\hspcadmin\.sonar\js\node-runtime, tagetRuntime: C:\Users\hspcadmin\.sonar\js\node-runtime\node.exe,  version: C:\Users\hspcadmin\.sonar\js\node-runtime\version.txt
+03:33:58.914 INFO  Using embedded Node.js runtime.
+03:33:58.914 INFO  Using Node.js executable: 'C:\Users\hspcadmin\.sonar\js\node-runtime\node.exe'.
+03:34:03.503 ERROR [baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+03:34:04.149 INFO  Memory configuration: OS (65264 MB), Node.js (4288 MB).
+03:34:04.326 INFO  WebSocket client connected on /ws
+03:34:04.330 INFO  Plugin version: [11.7.1.36988]
+03:34:08.449 ERROR [baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+03:34:09.854 INFO  Resolving provided TSConfig files using 'D:/Code/XianyuHunter/frontend/tsconfig.json'
+03:38:44.022 INFO  Found 1 tsconfig.json file(s): [D:/Code/XianyuHunter/frontend/tsconfig.json]
+03:38:44.022 INFO  323 source files to be analyzed
+03:38:44.022 INFO  Creating TypeScript program
+03:38:44.022 INFO  TypeScript(5.9.3) configuration file D:/Code/XianyuHunter/frontend/tsconfig.json
+03:38:44.025 INFO  323/323 source files have been analyzed
+03:38:44.061 INFO  Hit the cache for 0 out of 323
+03:38:44.061 INFO  Miss the cache for 323 out of 323: ANALYSIS_MODE_INELIGIBLE [323/323]
+03:38:44.062 INFO  Sensor JavaScript/TypeScript analysis [javascript] (done) | time=292150ms
+03:38:44.062 INFO  Sensor JavaScript inside YAML analysis [javascript]
+03:38:44.074 INFO  No input files found for analysis
+03:38:44.074 INFO  Hit the cache for 0 out of 0
+03:38:44.074 INFO  Miss the cache for 0 out of 0
+03:38:44.074 INFO  Sensor JavaScript inside YAML analysis [javascript] (done) | time=12ms
+03:38:44.075 INFO  Sensor CSS Rules [javascript]
+03:38:44.075 INFO  No CSS, PHP, HTML or VueJS files are found in the project. CSS analysis is skipped.
+03:38:44.075 INFO  Sensor CSS Rules [javascript] (done) | time=2ms
+03:38:44.076 INFO  Sensor JavaScript/TypeScript Coverage [javascript]
+03:44:49.759 INFO  No LCOV files were found using frontend/coverage/lcov.info
+03:44:49.760 WARN  No coverage information will be saved because all LCOV files cannot be found.
+03:44:49.760 INFO  Sensor JavaScript/TypeScript Coverage [javascript] (done) | time=365684ms
+03:44:49.760 INFO  Sensor TextAndSecretsSensor [text]
+03:44:49.854 INFO  Available processors: 8
+03:44:49.855 INFO  Using 8 threads for analysis.
+03:44:50.218 INFO  Start fetching files for the text and secrets analysis
+03:44:52.112 INFO  Using Git CLI to retrieve untracked files
+03:44:53.729 INFO  Retrieving language associated files and files included via "sonar.text.inclusions" that are tracked by git
+03:44:53.732 INFO  Starting the text and secrets analysis
+03:44:53.738 INFO  838 source files to be analyzed for the text and secrets analysis
+03:44:54.990 INFO  838/838 source files have been analyzed for the text and secrets analysis
+03:44:54.993 INFO  Sensor TextAndSecretsSensor [text] (done) | time=5233ms
+03:44:54.997 INFO  ------------- Run sensors on project
+03:44:55.173 INFO  Sensor Zero Coverage Sensor
+03:44:59.557 INFO  Sensor Zero Coverage Sensor (done) | time=4383ms
+03:44:59.557 INFO  ------------- Gather SCA dependencies on project
+03:44:59.562 INFO  Dependency analysis skipped
+03:44:59.568 INFO  SCM Publisher SCM provider for this project is: git
+03:44:59.570 INFO  SCM Publisher 834 source files to be analyzed
+03:45:09.582 INFO  
+03:45:19.595 INFO  
+03:45:29.602 INFO  
+03:45:39.611 INFO  
+03:45:49.618 INFO  484/834 source files have been analyzed
+03:45:51.898 INFO  SCM Publisher 802/834 source files have been analyzed (done) | time=52327ms
+03:45:51.899 WARN  Missing blame information for the following files:
+03:45:51.899 WARN    * backend/xianyu_hunter/web/services/action_inbox.py
+03:45:51.899 WARN    * frontend/src/pages/Evaluations/index.tsx
+03:45:51.899 WARN    * backend/xianyu_hunter/web/routes/api_opportunities.py
+03:45:51.900 WARN    * backend/xianyu_hunter/web/services/notification_digest.py
+03:45:51.900 WARN    * frontend/src/pages/Config/AIConfig/index.tsx
+03:45:51.900 WARN    * frontend/src/pages/Config/EvalRules.tsx
+03:45:51.900 WARN    * frontend/src/pages/Tasks/TaskEditor.tsx
+03:45:51.900 WARN    * backend/xianyu_hunter/modules/risk_guard.py
+03:45:51.900 WARN    * frontend/src/pages/Config/PriceStrategy.tsx
+03:45:51.901 WARN    * backend/xianyu_hunter/modules/proposal.py
+03:45:51.901 WARN    * backend/xianyu_hunter/web/routes/api_tasks.py
+03:45:51.901 WARN    * backend/xianyu_hunter/modules/market_benchmark.py
+03:45:51.901 WARN    * backend/xianyu_hunter/modules/price_watch.py
+03:45:51.901 WARN    * frontend/src/pages/Opportunities/OpportunityDetailDrawer.tsx
+03:45:51.901 WARN    * backend/xianyu_hunter/modules/replay.py
+03:45:51.902 WARN    * backend/xianyu_hunter/modules/guardrails.py
+03:45:51.902 WARN    * frontend/src/pages/Chatbot/Config.tsx
+03:45:51.902 WARN    * backend/xianyu_hunter/modules/notifier/outbox.py
+03:45:51.902 WARN    * backend/xianyu_hunter/modules/scheduler.py
+03:45:51.902 WARN    * frontend/src/pages/Opportunities/OpportunitiesPage.tsx
+03:45:51.902 WARN    * backend/xianyu_hunter/web/middleware/auth.py
+03:45:51.903 WARN    * backend/xianyu_hunter/modules/diagnostics.py
+03:45:51.903 WARN    * backend/xianyu_hunter/modules/notifier/templates.py
+03:45:51.903 WARN    * frontend/src/pages/Maintenance/Tunnel.tsx
+03:45:51.903 WARN    * backend/xianyu_hunter/web/services/action_cards.py
+03:45:51.903 WARN    * backend/xianyu_hunter/modules/collector/_base.py
+03:45:51.903 WARN    * frontend/src/pages/Config/BuyerStrategy.tsx
+03:45:51.903 WARN    * frontend/src/pages/Config/NotifierChannels/index.tsx
+03:45:51.904 WARN    * backend/xianyu_hunter/modules/circuit_console.py
+03:45:51.904 WARN    * backend/xianyu_hunter/modules/decision_explain.py
+03:45:51.904 WARN    * backend/xianyu_hunter/modules/notifier/hub.py
+03:45:51.904 WARN    * backend/xianyu_hunter/web/routes/api_orders.py
+03:45:51.905 WARN  This may lead to missing/broken features in SonarQube
+03:45:52.349 INFO  CPD Executor 25 files had no CPD blocks
+03:45:52.351 INFO  CPD Executor Calculating CPD for 571 files
+03:45:56.780 INFO  CPD Executor CPD calculation finished (done) | time=4427ms
+03:45:56.860 INFO  SCM revision ID '13dbdf06249a01b8ebf8174daae7f1935c3b8d24'
+03:46:28.959 INFO  Analysis report generated in 17414ms, dir size=23.9 MB
+03:47:12.802 INFO  Analysis report compressed in 43837ms, zip size=13.3 MB
+03:47:17.824 INFO  Analysis report uploaded in 5022ms
+03:47:17.843 INFO  ANALYSIS SUCCESSFUL, you can find the results at: http://127.0.0.1:19120/dashboard?id=xianyu_hunter
+03:47:17.843 INFO  Note that you will be able to access the updated dashboard once the server has processed the submitted analysis report
+03:47:17.843 INFO  More about the report processing at http://127.0.0.1:19120/api/ce/task?id=ff676ee6-260e-4caa-9c9b-a8457bf229f2
+03:49:51.802 INFO  Analysis total time: 22:54.687 s
+03:49:51.812 INFO  SonarScanner Engine completed successfully
+03:49:52.468 INFO  EXECUTION SUCCESS
+03:49:52.469 INFO  Total time: 23:59.994s

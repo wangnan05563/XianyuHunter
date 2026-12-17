@@ -1,0 +1,26 @@
+ DEPRECATED  'basic' reporter is deprecated and will be removed in Vitest v3.
+
+Remove 'basic' from 'reporters' option. To match 'basic' reporter 100%, use configuration:
+{
+  "test": {
+    "reporters": [
+      [
+        "default",
+        {
+          "summary": false
+        }
+      ]
+    ]
+  }
+}
+[1m[46m RUN [49m[22m [36mv3.2.4 [39m[90mD:/Code/XianyuHunter/frontend[39m
+
+ [32m✓[39m src/__tests__/desktopSilentFallback.test.ts [2m([22m[2m62 tests[22m[2m)[22m[33m 679[2mms[22m[39m
+   [33m[2m✓[22m[39m 桌面端空块 catch 全站清零（T02899）[2m > [22msrc/pages 下不存在吞掉 reject 的空块 catch [33m 541[2mms[22m[39m
+
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m62 passed[39m[22m[90m (62)[39m
+[2m   Start at [22m 06:11:18
+[2m   Duration [22m 45.69s[2m (transform 184ms, setup 3.77s, collect 156ms, tests 679ms, environment 36.35s, prepare 2.53s)[22m
+

@@ -130,74 +130,59 @@ class BearerAuthMiddleware(BaseHTTPMiddleware):
                 return False
         return True
 
-    async def dispatch(self, request: Request, call_next):  # NOSONAR - 认证中间件需顺序处理前缀归一/白名单/token 校验，线性流程便于审计安全边界
-        path = request.url.path
-        # 域名模式归一化：前端以 /xianyu/ 子路径部署，API 经 /xianyu/api/ 透传后端。
-        # 剥离命名空间前缀后 /api/* 与 /xianyu/api/* 走同一套白名单与 401 逻辑，
-        # 既避免双份维护，也防止 /xianyu/api/* 被 blanket 放行而免认证面扩大。
-        #   /xianyu/        -> /          （SPA 根，按根路径放行）
-        #   /xianyu/login   -> /login     （SPA 页面，非 API，无 token 也放行）
-        #   /xianyu/api/me  -> /api/me    （API，沿用 /api 白名单与 401 逻辑）
-        if path.startswith("/xianyu"):
-            norm_path = path[7:] or "/"
-        else:
-            norm_path = path
+    @staticmethod
+    def _normalize_path(path: str) -> str:
+        """域名模式归一化：/xianyu/api/me -> /api/me，/xianyu -> /。"""
+        return path[7:] or "/" if path.startswith("/xianyu") else path
 
-        # 公开路径直接放行（已归一化）
-        for prefix in PUBLIC_PREFIXES:
-            if norm_path.startswith(prefix):
-                return await call_next(request)
+    def _is_loopback_write_allowed(self, request: Request, norm_path: str) -> bool:
+        """T06890：写端点仅本地回环免认证，远程来源（含隧道转发）落入认证逻辑。"""
+        if not any(norm_path.startswith(p) for p in LOOPBACK_ONLY_WRITE_PREFIXES):
+            return False
+        return self._client_is_loopback(request)
 
-        # T06890：写端点仅本地回环免认证，远程来源（含隧道转发）落入下方认证逻辑
-        for prefix in LOOPBACK_ONLY_WRITE_PREFIXES:
-            if norm_path.startswith(prefix):
-                if self._client_is_loopback(request):
-                    return await call_next(request)
-                break
-
-        # 根路径放行（前端会处理认证跳转）
-        if norm_path == "/":
-            return await call_next(request)
-
+    async def _authenticate(self, request: Request, norm_path: str, call_next):
+        """按 token 候选依次尝试管理令牌、会话令牌、配对设备令牌。"""
         from xianyu_hunter.config import get_settings
         from loguru import logger
 
-        # 从 Authorization header 和 cookie 中取 token（提取到辅助方法降低认知复杂度）
         candidate_tokens = self._extract_candidate_tokens(request)
-
         if not candidate_tokens:
             if norm_path.startswith("/api/"):
                 return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
             return await call_next(request)
-
         web_token = get_settings().web_token
-
-        # 路径 1：WEB_TOKEN 管理令牌直通（向后兼容单用户模式）
         for req_token in candidate_tokens:
             if hmac.compare_digest(req_token.encode(), web_token.encode()):
                 request.state.user_id = "default"
                 return await call_next(request)
-
-        # 路径 2：session_token 多用户会话校验（提取到辅助方法降低认知复杂度）
         user_id = self._verify_session_token(candidate_tokens, logger)
         if user_id:
             request.state.user_id = user_id
             return await call_next(request)
-
-        # 路径 2.5：FR-33 配对设备令牌（移动端 PWA）
         device = self._verify_device_token(candidate_tokens, logger)
         if device:
             request.state.user_id = device["user_id"]
             request.state.paired_device = device["device_name"]
             return await call_next(request)
-
-        # 路径 3：校验失败
         logger.debug(
             f"[Auth] path={norm_path} has_cookie={'xh_token' in request.cookies} web_token_match=False session_invalid=True",
         )
         if norm_path.startswith("/api/"):
             return JSONResponse(status_code=401, content={"detail": "Unauthorized"})
         return await call_next(request)
+
+    async def dispatch(self, request: Request, call_next):
+        norm_path = self._normalize_path(request.url.path)
+        # 公开路径直接放行（已归一化）
+        if any(norm_path.startswith(prefix) for prefix in PUBLIC_PREFIXES):
+            return await call_next(request)
+        if self._is_loopback_write_allowed(request, norm_path):
+            return await call_next(request)
+        # 根路径放行（前端会处理认证跳转）
+        if norm_path == "/":
+            return await call_next(request)
+        return await self._authenticate(request, norm_path, call_next)
 
 
 def setup_auth_middleware(app: FastAPI) -> None:

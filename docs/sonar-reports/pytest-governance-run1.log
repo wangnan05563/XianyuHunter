@@ -1,0 +1,293 @@
+........................................................................ [  2%]
+........................................................................ [  4%]
+........................................................................ [  6%]
+........................................................................ [  8%]
+........................................................................ [ 10%]
+........................................................................ [ 12%]
+........................................................................ [ 14%]
+........................................................................ [ 17%]
+........................................................................ [ 19%]
+........................................................................ [ 21%]
+........................................................................ [ 23%]
+........................................................................ [ 25%]
+........................................................................ [ 27%]
+........................................................................ [ 29%]
+........................................................................ [ 31%]
+........................................................................ [ 34%]
+........................................................................ [ 36%]
+........................................................................ [ 38%]
+........................................................................ [ 40%]
+........................................................................ [ 42%]
+........................................................................ [ 44%]
+.......ss.....s......................................................... [ 46%]
+........................................................................ [ 48%]
+........................................................................ [ 51%]
+........................................................................ [ 53%]
+........................................................................ [ 55%]
+........................................................................ [ 57%]
+........................................................................ [ 59%]
+........................................................................ [ 61%]
+........................................................................ [ 63%]
+........................................................................ [ 65%]
+........................................................................ [ 68%]
+........................................................................ [ 70%]
+........................................................................ [ 72%]
+........................................................................ [ 74%]
+........................................................................ [ 76%]
+........................................................................ [ 78%]
+........................................................................ [ 80%]
+.......FF............................................................... [ 82%]
+........................................................................ [ 85%]
+........................................................................ [ 87%]
+........................................................................ [ 89%]
+........................................................................ [ 91%]
+........................................................................ [ 93%]
+........................................................................ [ 95%]
+........................................................................ [ 97%]
+........................................................................ [100%]
+================================== FAILURES ===================================
+_______________________ test_retry_success_writes_event _______________________
+
+tmp_repo = <xianyu_hunter.infra.repository.Repository object at 0x0000016CD32426F0>
+client = <starlette.testclient.TestClient object at 0x0000016CD5C0C8F0>
+retry_env = <function retry_env.<locals>._install at 0x0000016CD6455620>
+
+    def test_retry_success_writes_event(tmp_repo, client, retry_env):
+        _seed_task(tmp_repo)
+        _seed_item(tmp_repo)
+        _seed_order(tmp_repo, order_id="o1", status="failed",
+                    created_at=_utcnow() - timedelta(days=1))
+        buyer = _FakeBuyer(result=_success_result())
+        _, lock = retry_env(cooldown=0, max_retry=3, buyer=buyer)
+        res = client.post("/api/orders/o1/retry", headers=_headers())
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["ok"] is True and body["outcome"] == "success"
+        # attempts 语义=历史落单尝试数（含被重试的失败单 o1），本次为累计第 2 次尝试
+        assert body["retry"] == {"source_order_id": "o1", "attempt": 2, "max_retry": 3}
+        assert buyer.calls[0]["task_id"] == "t1"
+        assert buyer.calls[0]["item_id"] == "i1"
+        assert lock.acquired == 1 and lock.released == 1
+        events = [e for e in tmp_repo.list_events(task_id="t1", limit=50)
+                  if e["type"] == "task.buy_retry"]
+>       assert len(events) == 1
+E       assert 0 == 1
+E        +  where 0 = len([])
+
+tests\test_replay_fr13.py:514: AssertionError
+---------------------------- Captured stderr call -----------------------------
+2026-12-18 03:46:13.265 | INFO     | xianyu_hunter.web.routes.api_orders:retry_failed_order:873 - [OrderRetry] 用户重试失败单 order=o1 task=t1 item=i1 attempt=2/3
+2026-12-18 03:46:13.265 | WARNING  | xianyu_hunter.web.routes.api_orders:_save_retry_event:811 - [OrderRetry] 执行记录写入失败: name 'json' is not defined
+________________ test_retry_buyer_failure_writes_warning_event ________________
+
+tmp_repo = <xianyu_hunter.infra.repository.Repository object at 0x0000016CD5BF18E0>
+client = <starlette.testclient.TestClient object at 0x0000016CD5C0EEA0>
+retry_env = <function retry_env.<locals>._install at 0x0000016CCF42F6A0>
+
+    def test_retry_buyer_failure_writes_warning_event(tmp_repo, client, retry_env):
+        _seed_task(tmp_repo)
+        _seed_item(tmp_repo)
+        _seed_order(tmp_repo, order_id="o1", status="failed",
+                    created_at=_utcnow() - timedelta(days=1))
+        buyer = _FakeBuyer(exc=RuntimeError("浏览器断连"))
+        _, lock = retry_env(cooldown=0, buyer=buyer)
+        res = client.post("/api/orders/o1/retry", headers=_headers())
+        assert res.status_code == 500
+        assert "浏览器断连" in res.json()["detail"]
+        assert lock.acquired == 1 and lock.released == 1
+        events = [e for e in tmp_repo.list_events(task_id="t1", limit=50)
+                  if e["type"] == "task.buy_retry"]
+>       assert len(events) == 1 and events[0]["level"] == "warning"
+E       assert (0 == 1)
+E        +  where 0 = len([])
+
+tests\test_replay_fr13.py:534: AssertionError
+---------------------------- Captured stderr call -----------------------------
+2026-12-18 03:47:00.642 | INFO     | xianyu_hunter.web.routes.api_orders:retry_failed_order:873 - [OrderRetry] 用户重试失败单 order=o1 task=t1 item=i1 attempt=2/3
+2026-12-18 03:47:00.642 | WARNING  | xianyu_hunter.web.routes.api_orders:_save_retry_event:811 - [OrderRetry] 执行记录写入失败: name 'json' is not defined
+2026-12-18 03:47:00.642 | WARNING  | xianyu_hunter.web.middleware.exception_handler:http_exception_handler:125 - HTTPException path=/api/orders/o1/retry status=500 | 重试抢单失败：浏览器断连
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\code\XianyuHunter\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+backend\xianyu_hunter\web\startup.py:893: 1 warning
+tests/test_api_tunnel.py: 3 warnings
+tests/test_cache_capacity.py: 1 warning
+tests/test_cookie_import_endpoint.py: 14 warnings
+tests/test_cookie_inject_routes.py: 1 warning
+tests/test_cookie_samesite.py: 2 warnings
+tests/test_health_unified.py: 10 warnings
+tests/test_log_level_filter.py: 7 warnings
+tests/test_menu_contract.py: 10 warnings
+tests/test_notifications_batch_read.py: 7 warnings
+tests/test_notifications_contract.py: 5 warnings
+tests/test_order_stats_and_notif_batch.py: 10 warnings
+tests/test_order_status_source_of_truth.py: 2 warnings
+tests/test_orders_date_filter.py: 6 warnings
+tests/test_orders_sort_param.py: 5 warnings
+tests/test_orders_type_filter.py: 4 warnings
+tests/test_price_history.py: 1 warning
+tests/test_regress_logs_user_isolation.py: 1 warning
+tests/test_regress_notification_category_single_source.py: 4 warnings
+tests/test_regress_notification_user_scope.py: 1 warning
+tests/test_regress_order_write_user_isolation.py: 1 warning
+tests/test_regress_ux_phase3_metrics.py: 10 warnings
+tests/test_task_dry_run_api.py: 4 warnings
+tests/test_task_dry_run_trigger.py: 3 warnings
+tests/test_task_links_units.py: 1 warning
+tests/test_task_schedule_policy.py: 3 warnings
+  D:\code\XianyuHunter\backend\xianyu_hunter\web\startup.py:893: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("startup")
+
+.venv\Lib\site-packages\fastapi\applications.py:4598: 2 warnings
+tests/test_api_tunnel.py: 6 warnings
+tests/test_cache_capacity.py: 2 warnings
+tests/test_cookie_import_endpoint.py: 28 warnings
+tests/test_cookie_inject_routes.py: 2 warnings
+tests/test_cookie_samesite.py: 4 warnings
+tests/test_health_unified.py: 20 warnings
+tests/test_log_level_filter.py: 14 warnings
+tests/test_menu_contract.py: 20 warnings
+tests/test_notifications_batch_read.py: 14 warnings
+tests/test_notifications_contract.py: 10 warnings
+tests/test_order_stats_and_notif_batch.py: 20 warnings
+tests/test_order_status_source_of_truth.py: 4 warnings
+tests/test_orders_date_filter.py: 12 warnings
+tests/test_orders_sort_param.py: 10 warnings
+tests/test_orders_type_filter.py: 8 warnings
+tests/test_price_history.py: 2 warnings
+tests/test_regress_logs_user_isolation.py: 2 warnings
+tests/test_regress_notification_category_single_source.py: 8 warnings
+tests/test_regress_notification_user_scope.py: 2 warnings
+tests/test_regress_order_write_user_isolation.py: 2 warnings
+tests/test_regress_ux_phase3_metrics.py: 20 warnings
+tests/test_task_dry_run_api.py: 8 warnings
+tests/test_task_dry_run_trigger.py: 6 warnings
+tests/test_task_links_units.py: 2 warnings
+tests/test_task_schedule_policy.py: 6 warnings
+  D:\code\XianyuHunter\.venv\Lib\site-packages\fastapi\applications.py:4598: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    return self.router.on_event(event_type)  # ty: ignore[deprecated]
+
+backend\xianyu_hunter\web\startup.py:929: 1 warning
+tests/test_api_tunnel.py: 3 warnings
+tests/test_cache_capacity.py: 1 warning
+tests/test_cookie_import_endpoint.py: 14 warnings
+tests/test_cookie_inject_routes.py: 1 warning
+tests/test_cookie_samesite.py: 2 warnings
+tests/test_health_unified.py: 10 warnings
+tests/test_log_level_filter.py: 7 warnings
+tests/test_menu_contract.py: 10 warnings
+tests/test_notifications_batch_read.py: 7 warnings
+tests/test_notifications_contract.py: 5 warnings
+tests/test_order_stats_and_notif_batch.py: 10 warnings
+tests/test_order_status_source_of_truth.py: 2 warnings
+tests/test_orders_date_filter.py: 6 warnings
+tests/test_orders_sort_param.py: 5 warnings
+tests/test_orders_type_filter.py: 4 warnings
+tests/test_price_history.py: 1 warning
+tests/test_regress_logs_user_isolation.py: 1 warning
+tests/test_regress_notification_category_single_source.py: 4 warnings
+tests/test_regress_notification_user_scope.py: 1 warning
+tests/test_regress_order_write_user_isolation.py: 1 warning
+tests/test_regress_ux_phase3_metrics.py: 10 warnings
+tests/test_task_dry_run_api.py: 4 warnings
+tests/test_task_dry_run_trigger.py: 3 warnings
+tests/test_task_links_units.py: 1 warning
+tests/test_task_schedule_policy.py: 3 warnings
+  D:\code\XianyuHunter\backend\xianyu_hunter\web\startup.py:929: DeprecationWarning: 
+          on_event is deprecated, use lifespan event handlers instead.
+  
+          Read more about it in the
+          [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+          
+    @app.on_event("shutdown")
+
+tests/test_account_matrix_fr15.py: 11 warnings
+tests/test_audit_events_user_isolation.py: 6 warnings
+tests/test_briefing_today.py: 15 warnings
+tests/test_circuit_console_fr17.py: 10 warnings
+tests/test_maintenance_cleanup.py: 15 warnings
+tests/test_menu_contract.py: 26 warnings
+tests/test_order_stats_cache_invalidation.py: 2 warnings
+tests/test_order_status_source_of_truth.py: 3 warnings
+tests/test_stats_async_p3.py: 2 warnings
+tests/test_task_schedule_policy.py: 1 warning
+  D:\code\XianyuHunter\.venv\Lib\site-packages\sqlalchemy\engine\default.py:952: DeprecationWarning: The default datetime adapter is deprecated as of Python 3.12; see the sqlite3 documentation for suggested replacement recipes
+    cursor.execute(statement, parameters)
+
+tests/test_api_anticrawl.py: 57 warnings
+tests/test_auth_middleware_mu2.py: 1 warning
+tests/test_cookie_health_browser_fallback.py: 5 warnings
+tests/test_cookie_layer_sync_fix.py: 10 warnings
+tests/test_cookie_layers_sync_repro.py: 13 warnings
+tests/test_navbar_cookie_user_resolution.py: 1 warning
+tests/test_slow_lane.py: 1 warning
+  D:\code\XianyuHunter\.venv\Lib\site-packages\starlette\testclient.py:459: DeprecationWarning: Setting per-request cookies=<...> is being deprecated, because the expected behaviour on cookie persistence is ambiguous. Set cookies directly on the client instance instead.
+    return super().request(
+
+tests/test_browser_import_integration.py::test_import_cdp_e2e
+  D:\code\XianyuHunter\backend\xianyu_hunter\modules\login_orchestrator.py:782: RuntimeWarning: coroutine 'TokenRenewer._renew_loop' was never awaited
+    return False
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_copilot_fr28.py::test_price_aggregation_real_numbers
+tests/test_copilot_fr28.py::test_price_aggregation_real_numbers
+tests/test_copilot_fr28.py::test_price_aggregation_real_numbers
+  D:\Code\XianyuHunter\tests\test_copilot_fr28.py:79: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    user_id=1, captured_at=datetime.utcnow(),
+
+tests/test_copilot_fr28.py::test_price_aggregation_real_numbers
+  D:\Code\XianyuHunter\tests\test_copilot_fr28.py:83: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    user_id=1, captured_at=datetime.utcnow(),
+
+tests/test_copilot_fr28.py::test_accounts_never_leak_cookies
+  D:\Code\XianyuHunter\tests\test_copilot_fr28.py:100: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    status="active", created_at=datetime.utcnow(),
+
+tests/test_copilot_fr28.py::test_execution_counts_and_events_window
+  D:\Code\XianyuHunter\tests\test_copilot_fr28.py:121: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.utcnow()
+
+tests/test_copilot_fr28.py::test_opportunity_queue_projection_covers_pending_and_observing
+  D:\Code\XianyuHunter\tests\test_copilot_fr28.py:154: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+    now = datetime.utcnow()
+
+tests/test_task_links_units.py::test_wait_for_inflight_search_paths
+  D:\code\XianyuHunter\backend\xianyu_hunter\web\routes\api_task_links.py:1415: RuntimeWarning: coroutine 'Event.wait' was never awaited
+    return {"stage": "error", "detail": "搜索耗时较长，请稍后重试", "status": 503}
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_task_links_units.py::test_maybe_retry_live_search_variants
+  D:\code\XianyuHunter\backend\xianyu_hunter\web\routes\api_task_links.py:1500: RuntimeWarning: coroutine 'AsyncMockMixin._execute_mock_call' was never awaited
+    return raw_results, {"stage": "error", "detail": "实时搜索重试超时，请稍后再试", "status": 504}
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_task_links_units.py::test_execute_live_search_with_retry_variants
+  D:\code\XianyuHunter\backend\xianyu_hunter\web\routes\api_task_links.py:1529: RuntimeWarning: coroutine 'AsyncMockMixin._execute_mock_call' was never awaited
+    return [], {"stage": "error", "detail": "实时搜索超时，请稍后重试或重启服务", "status": 504}
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+
+tests/test_task_scheduler_config.py::test_app_config_loads_task_scheduler_from_yaml
+  D:\code\XianyuHunter\.venv\Lib\site-packages\pydantic\main.py:732: UserWarning: auto_search_concurrency=2 当前未生效（前端固定串行队列），前端实际并发仍为 1。如需并行搜索请先完成浏览器锁改造
+    return cls.__pydantic_validator__.validate_python(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/test_replay_fr13.py::test_retry_success_writes_event - assert 0 ...
+FAILED tests/test_replay_fr13.py::test_retry_buyer_failure_writes_warning_event
+2 failed, 3379 passed, 3 skipped, 660 warnings in 1505.43s (0:25:05)

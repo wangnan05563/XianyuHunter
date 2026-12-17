@@ -127,12 +127,14 @@ def _notification_priority(level: str, category: str) -> str:
     return "attention" if level == "err" else "digest"
 
 
-def _notification_deep_link(row: dict[str, Any]) -> str:  # NOSONAR - 通知分类到深链的映射按类别顺序展开，便于对照路由表
-    category = str(row.get("category") or "")
-    dedup = str(row.get("dedup_key") or "")
-    existing = str(row.get("link") or "")
-    if existing.startswith("http://") or existing.startswith("https://"):
-        return existing
+def _nested_dedup_ref(dedup: str, prefix: str) -> str | None:
+    parts = dedup.split(":")
+    if len(parts) >= 2 and parts[0] == prefix and parts[1]:
+        return parts[1]
+    return None
+
+
+def _category_deep_link(category: str, existing: str, dedup: str) -> str | None:
     if category == NotificationCategory.AUTH.value:
         return "/accounts"
     if category == NotificationCategory.PRICE.value:
@@ -140,17 +142,25 @@ def _notification_deep_link(row: dict[str, Any]) -> str:  # NOSONAR - 通知分�
         # 只有旧通知没写 link 时才回退 dedup 解析出的 /items?focus=...
         if existing.startswith("/"):
             return existing
-        parts = dedup.split(":")
-        if len(parts) >= 2 and parts[0] == "price_drop" and parts[1]:
-            return f"/items?focus={quote(parts[1], safe='')}"
-        return "/price"
+        ref = _nested_dedup_ref(dedup, "price_drop")
+        return f"/items?focus={quote(ref, safe='')}" if ref else "/price"
     if category == NotificationCategory.ORDER.value:
-        parts = dedup.split(":")
-        if len(parts) >= 2 and parts[0] == "order_timeout" and parts[1]:
-            return f"/orders?ref={quote(parts[1], safe='')}"
-        return "/orders"
+        ref = _nested_dedup_ref(dedup, "order_timeout")
+        return f"/orders?ref={quote(ref, safe='')}" if ref else "/orders"
     if category == NotificationCategory.TASK.value:
         return "/tasks"
+    return None
+
+
+def _notification_deep_link(row: dict[str, Any]) -> str:
+    category = str(row.get("category") or "")
+    dedup = str(row.get("dedup_key") or "")
+    existing = str(row.get("link") or "")
+    if existing.startswith("http://") or existing.startswith("https://"):
+        return existing
+    link = _category_deep_link(category, existing, dedup)
+    if link is not None:
+        return link
     if existing:
         return existing
     return "/inbox"
@@ -262,7 +272,30 @@ def _approval_items(repo: Repository, user_id: str) -> list[dict[str, Any]]:
     return out
 
 
-def _execution_item(repo: Repository, user_id: str, now: datetime | None = None) -> dict[str, Any] | None:  # NOSONAR - 最近执行记录按优先级挑选并兼容缺省，线性逻辑便于核对
+def _pick_execution_choice(rows: list[OrderRow]) -> tuple[OrderRow, str, str] | None:
+    for row in rows:
+        if row.status in _ACTIVE_ORDER_STATUS:
+            return row, "critical", "需要人工接管，否则超时会被取消"
+        if row.type == "real" and row.status == OrderStatus.FAILED.value:
+            return row, "critical", "执行失败，需要人工排查后重试"
+        if row.type == "dry_run" and row.status == OrderStatus.DRY_RUN.value:
+            return row, "normal", "演练完成，未产生真实订单"
+        if row.type == "real" and row.status == OrderStatus.SUCCEEDED.value:
+            return row, "normal", "订单已完成"
+    return None
+
+
+def _execution_head(row: OrderRow, order_no: Any) -> str:
+    if row.status in _ACTIVE_ORDER_STATUS:
+        return f"订单 #{order_no} 等待支付"
+    if row.status == OrderStatus.FAILED.value:
+        return f"订单 #{order_no} 执行失败"
+    if row.type == "dry_run":
+        return "演练完成：未产生真实订单"
+    return f"订单 #{order_no} 已完成"
+
+
+def _execution_item(repo: Repository, user_id: str, now: datetime | None = None) -> dict[str, Any] | None:
     """最近 7 天里最需要用户注意的一条执行记录。
 
     一条就够：收件箱是「现在要处理的事」，不是订单流水；同一时刻用户只需要知道
@@ -287,35 +320,13 @@ def _execution_item(repo: Repository, user_id: str, now: datetime | None = None)
             ).all()
         }
 
-    chosen: tuple[OrderRow, str, str] | None = None
-    for row in rows:
-        if row.status in _ACTIVE_ORDER_STATUS:
-            chosen = (row, "critical", "需要人工接管，否则超时会被取消")
-            break
-        if row.type == "real" and row.status == OrderStatus.FAILED.value:
-            chosen = (row, "critical", "执行失败，需要人工排查后重试")
-            break
-        if row.type == "dry_run" and row.status == OrderStatus.DRY_RUN.value:
-            chosen = (row, "normal", "演练完成，未产生真实订单")
-            break
-        if row.type == "real" and row.status == OrderStatus.SUCCEEDED.value:
-            chosen = (row, "normal", "订单已完成")
-            break
+    chosen = _pick_execution_choice(rows)
     if chosen is None:
         return None
-
     row, priority, hint = chosen
     item = items.get(row.item_id)
     title = item.title if item and item.title else row.item_id
     order_no = row.order_no or row.id
-    if row.status in _ACTIVE_ORDER_STATUS:
-        head = f"订单 #{order_no} 等待支付"
-    elif row.status == OrderStatus.FAILED.value:
-        head = f"订单 #{order_no} 执行失败"
-    elif row.type == "dry_run":
-        head = "演练完成：未产生真实订单"
-    else:
-        head = f"订单 #{order_no} 已完成"
     body_parts = [f"{title} · ¥{float(row.price or 0.0):,.2f}", hint]
     if row.error:
         body_parts.append(str(row.error))
@@ -323,7 +334,7 @@ def _execution_item(repo: Repository, user_id: str, now: datetime | None = None)
         "item_key": f"execution:{row.id}",
         "type": "execution",
         "priority": priority,
-        "title": head,
+        "title": _execution_head(row, order_no),
         "body": "；".join(body_parts),
         "source": "orders",
         "source_label": "抢单记录" if row.type != "dry_run" else "演练记录",
@@ -531,6 +542,62 @@ def _age_minutes(created_at: datetime | None, now: datetime) -> int | None:
     return max(0, int((now - created).total_seconds() // 60))
 
 
+def _inbox_sort_key(row: ActionInboxRow) -> tuple[int, float]:
+    return (
+        INBOX_PRIORITY_VALUES.index(row.priority)
+        if row.priority in INBOX_PRIORITY_VALUES
+        else len(INBOX_PRIORITY_VALUES),
+        -_as_utc(row.created_at).timestamp() if row.created_at else 0,
+    )
+
+
+def _count_inbox_rows(rows: list[ActionInboxRow]) -> tuple[dict[str, int], dict[str, int], int]:
+    type_counts = dict.fromkeys(INBOX_TYPE_VALUES, 0)
+    priority_counts = dict.fromkeys(INBOX_PRIORITY_VALUES, 0)
+    unread = 0
+    for row in rows:
+        if row.type in type_counts:
+            type_counts[row.type] += 1
+        if row.priority in priority_counts:
+            priority_counts[row.priority] += 1
+        if row.read_at is None:
+            unread += 1
+    return type_counts, priority_counts, unread
+
+
+def _filter_inbox_rows(
+    rows: list[ActionInboxRow], types: Iterable[str] | None,
+    read_status: str | None, priority: str | None,
+) -> tuple[list[ActionInboxRow], list[str]]:
+    normalized_types = [t for t in (types or []) if t in INBOX_TYPE_VALUES]
+    if priority and priority in INBOX_PRIORITY_VALUES:
+        rows = [row for row in rows if row.priority == priority]
+    elif priority:
+        rows = []
+    if normalized_types:
+        rows = [row for row in rows if row.type in normalized_types]
+    if read_status == "unread":
+        return [row for row in rows if row.read_at is None], normalized_types
+    if read_status == "read":
+        return [row for row in rows if row.read_at is not None], normalized_types
+    return rows, normalized_types
+
+
+def _build_inbox_groups(mapped: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    groups = []
+    for p in INBOX_PRIORITY_VALUES:
+        group_items = [item for item in mapped if item["priority"] == p]
+        if group_items:
+            groups.append({
+                "priority": p,
+                "priority_label": INBOX_PRIORITY_LABELS[p],
+                "items": group_items,
+                "total": len(group_items),
+                "unread": sum(1 for item in group_items if item["unread"]),
+            })
+    return groups
+
+
 class ActionInboxService:
     """收件箱服务：同步来源 → 查统一表 → 返回分组列表与计数。"""
 
@@ -542,7 +609,34 @@ class ActionInboxService:
         _upsert_items(self.repo, user_id, items)
         return items
 
-    def list(  # NOSONAR - 收件箱列表含过滤/排序/计数/分页多步查询，线性流程便于核对返回结构
+    def _load_inbox_rows(self, user_id: str, keys: list[str]) -> list[ActionInboxRow]:
+        with self.repo.engine.connect() as conn:
+            rows = conn.execute(
+                select(ActionInboxRow)
+                .where(
+                    ActionInboxRow.user_id == user_id,
+                    ActionInboxRow.item_key.in_(keys),
+                    ActionInboxRow.status == "open",
+                )
+            ).all()
+        rows.sort(key=_inbox_sort_key)
+        return rows
+
+    def _decorate_inbox_page(
+        self, page: list[ActionInboxRow], now_utc: datetime,
+    ) -> list[dict[str, Any]]:
+        mapped = [_row_to_item(row) for row in page]
+        from xianyu_hunter.web.services.action_cards import build_action_cards
+
+        for item, row in zip(mapped, page):
+            item["actions"] = build_action_cards(self.repo, row)
+            item["age_minutes"] = _age_minutes(
+                datetime.fromisoformat(item["created_at"].replace("Z", "+00:00")),
+                now_utc,
+            )
+        return mapped
+
+    def list(
         self,
         user_id: str,
         *,
@@ -560,70 +654,13 @@ class ActionInboxService:
         if not keys:
             return self._empty_response(types=types, limit=limit, offset=offset, now=now_utc)
 
-        with self.repo.engine.connect() as conn:
-            rows = conn.execute(
-                select(ActionInboxRow)
-                .where(
-                    ActionInboxRow.user_id == user_id,
-                    ActionInboxRow.item_key.in_(keys),
-                    ActionInboxRow.status == "open",
-                )
-            ).all()
-
-        rows.sort(
-            key=lambda row: (
-                INBOX_PRIORITY_VALUES.index(row.priority)
-                if row.priority in INBOX_PRIORITY_VALUES
-                else len(INBOX_PRIORITY_VALUES),
-                -_as_utc(row.created_at).timestamp() if row.created_at else 0,
-            )
-        )
-        type_counts = dict.fromkeys(INBOX_TYPE_VALUES, 0)
-        priority_counts = dict.fromkeys(INBOX_PRIORITY_VALUES, 0)
-        unread = 0
-        for row in rows:
-            if row.type in type_counts:
-                type_counts[row.type] += 1
-            if row.priority in priority_counts:
-                priority_counts[row.priority] += 1
-            if row.read_at is None:
-                unread += 1
-
-        normalized_types = [t for t in (types or []) if t in INBOX_TYPE_VALUES]
-        if priority and priority in INBOX_PRIORITY_VALUES:
-            rows = [row for row in rows if row.priority == priority]
-        if priority and priority not in INBOX_PRIORITY_VALUES:
-            rows = []
-        if normalized_types:
-            rows = [row for row in rows if row.type in normalized_types]
-        if read_status == "unread":
-            rows = [row for row in rows if row.read_at is None]
-        elif read_status == "read":
-            rows = [row for row in rows if row.read_at is not None]
-
+        rows = self._load_inbox_rows(user_id, keys)
+        type_counts, priority_counts, unread = _count_inbox_rows(rows)
+        rows, normalized_types = _filter_inbox_rows(rows, types, read_status, priority)
         total = len(rows)
         page = rows[offset:offset + limit]
-        mapped = [_row_to_item(row) for row in page]
-        from xianyu_hunter.web.services.action_cards import build_action_cards
-
-        for item, row in zip(mapped, page):
-            item["actions"] = build_action_cards(self.repo, row)
-            item["age_minutes"] = _age_minutes(
-                datetime.fromisoformat(item["created_at"].replace("Z", "+00:00")),
-                now_utc,
-            )
-
-        groups = []
-        for p in INBOX_PRIORITY_VALUES:
-            group_items = [item for item in mapped if item["priority"] == p]
-            if group_items:
-                groups.append({
-                    "priority": p,
-                    "priority_label": INBOX_PRIORITY_LABELS[p],
-                    "items": group_items,
-                    "total": len(group_items),
-                    "unread": sum(1 for item in group_items if item["unread"]),
-                })
+        mapped = self._decorate_inbox_page(page, now_utc)
+        groups = _build_inbox_groups(mapped)
 
         return {
             "items": mapped,

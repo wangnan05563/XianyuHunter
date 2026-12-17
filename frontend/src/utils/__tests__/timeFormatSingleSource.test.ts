@@ -419,8 +419,8 @@ describe('dayjs 的字面量格式串不许出现在展示位（T02911）', () =
       tokens: { 'YYYY-MM-DDTHH:mm:ss': 2 },
     },
     'pages/Config/NotifierChannels/index.tsx': {
-      why: '免打扰时段（开始/结束）与每日摘要时间的配置值，落库给后端读（T08695 补齐 digest_time）',
-      tokens: { 'HH:mm': 3 },
+      why: '免打扰时段（开始/结束共用 QuietTimeField 一处转换）与每日摘要时间的配置值，落库给后端读（T08695 补齐 digest_time）',
+      tokens: { 'HH:mm': 2 },
     },
   }
 

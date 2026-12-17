@@ -534,7 +534,7 @@ function TunnelHeader() {
   )
 }
 
-export default function Tunnel() { // NOSONAR S3776：页面级容器组件，主体为组合式子组件与条件渲染；再拆分需跨组件传参与状态提升，回归风险大于收益
+export default function Tunnel() {
   const { message: messageApi, modal: modalApi } = App.useApp()
   const [status, setStatus] = useState<TunnelStatus | null>(null)
   const [config, setConfig] = useState<TunnelConfig | null>(null)
@@ -738,8 +738,6 @@ export default function Tunnel() { // NOSONAR S3776：页面级容器组件，�
   }
 
   const isRunning = status?.status === 'running'
-  const isCloudflare = formProvider === 'cloudflare'
-  const isTailscale = formProvider === 'tailscale'
 
   // 运行中保存＝立刻断线，必须先讲清后果再落刀（T02573 / 危险操作文案规范 B 档）
   const handleSaveClick = async () => {
@@ -768,382 +766,487 @@ export default function Tunnel() { // NOSONAR S3776：页面级容器组件，�
     )
   }
 
-  // 顶部状态卡片的标签跟随当前表单选择（formProvider），让用户切换 provider 时立即看到变化。
-  // 已保存/运行态的差异由后端 status 字段在保存或启动后覆盖。
   const displayProvider = status?.provider && status.status === 'running' ? status.provider : formProvider
   const isCloudflareDisplay = displayProvider === 'cloudflare'
-
-  // 保存按钮提示：配置没读到时不能假装能保存（点了会拿默认值覆盖真实配置）
   const saveButtonTip = resolveSaveButtonTip(config, isRunning)
 
   return (
     <div className="page-container" data-testid="tunnel-page" style={{ marginRight: 80 }}>
       <TunnelHeader />
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      {/* 4.6-3：加载失败如实渲染并可重试，而不是让页面继续显示一个编出来的「已停止」 */}
-      {(loadErrors.status || loadErrors.config) && (
-        <Alert
-          type="error"
-          showIcon
-          message="隧道信息未能加载"
-          description={
-            <Space direction="vertical" size={4}>
-              {loadErrors.status && <Text>状态：{loadErrors.status}</Text>}
-              {loadErrors.config && (
-                <Text>配置：{loadErrors.config}（配置缺失时表单回落默认值、固定域名向导不会显示）</Text>
-              )}
-              <Text type="secondary" style={{ fontSize: 12 }}>
-                恢复前请勿依据本页展示判断隧道真实状态；点击「重试」或重新登录后再看。
-              </Text>
-            </Space>
-          }
-          action={
-            <TipButton tip="重新加载隧道状态与配置" size="small" onClick={() => void reloadAll()}>
-              重试
-            </TipButton>
-          }
+        <TunnelLoadErrorAlert loadErrors={loadErrors} onRetry={() => void reloadAll()} />
+        <TunnelStatusCard
+          status={status}
+          loadErrors={loadErrors}
+          config={config}
+          displayProvider={displayProvider}
+          isCloudflareDisplay={isCloudflareDisplay}
+          isRunning={isRunning}
+          starting={starting}
+          stopping={stopping}
+          onStart={() => { void handleStart() }}
+          onStop={() => { void handleStop() }}
         />
-      )}
+        {downloadError && <TunnelDownloadErrorAlert error={downloadError} />}
+        {tailscaleAuthError && <TailscaleAuthNotice error={tailscaleAuthError} />}
+        <TunnelProviderConfigCard
+          formProvider={formProvider}
+          onProviderChange={setFormProvider}
+          formTunnelMode={formTunnelMode}
+          onTunnelModeChange={setFormTunnelMode}
+          formAuthtoken={formAuthtoken}
+          onAuthtokenChange={setFormAuthtoken}
+          formPort={formPort}
+          onPortChange={setFormPort}
+          formBinaryPath={formBinaryPath}
+          onBinaryPathChange={setFormBinaryPath}
+          formAutoStart={formAutoStart}
+          onAutoStartChange={setFormAutoStart}
+          config={config}
+          onConfigChanged={loadConfig}
+          isRunning={isRunning}
+          dirtyFields={dirtyFields}
+          saveButtonTip={saveButtonTip}
+          savingConfig={savingConfig}
+          onSaveClick={() => { void handleSaveClick() }}
+        />
+        <TunnelUsageAlert
+          isCloudflare={formProvider === 'cloudflare'}
+          isTailscale={formProvider === 'tailscale'}
+          formTunnelMode={formTunnelMode}
+        />
+      </Space>
+    </div>
+  )
+}
 
-      {/* 状态卡片 */}
-      <Card>
-        <Row align="middle" gutter={[16, 16]}>
-          <Col flex="auto">
-            <Space direction="vertical" size="small" style={{ width: '100%' }}>
-              <Space>
-                {loadErrors.status ? (
-                  <Tag color="orange">状态未知（读取失败）</Tag>
-                ) : (
-                  <Tag color={isRunning ? 'green' : 'default'}>
-                    {isRunning ? '● 运行中' : '○ 已停止'}
-                  </Tag>
-                )}
-                <Tag icon={<CloudServerOutlined />}>
-                  {TUNNEL_PROVIDERS[displayProvider]?.label || displayProvider}
-                </Tag>
-                {isCloudflareDisplay && config?.tunnel_mode === 'named' && config?.hostname && (
-                  <Tag color="blue">固定域名</Tag>
-                )}
-              </Space>
-              {status?.public_url ? (
-                <Paragraph
-                  copyable={{
-                    text: status.public_url,
-                    tooltips: ['复制', '已复制'],
-                  }}
-                  style={{ margin: 0 }}
-                >
-                  <Text type="success" strong>{status.public_url}</Text>
-                </Paragraph>
+function TunnelLoadErrorAlert({
+  loadErrors,
+  onRetry,
+}: {
+  readonly loadErrors: { status: string | null; config: string | null }
+  readonly onRetry: () => void
+}) {
+  if (!loadErrors.status && !loadErrors.config) return null
+  return (
+    <Alert
+      type="error"
+      showIcon
+      message="隧道信息未能加载"
+      description={(
+        <Space direction="vertical" size={4}>
+          {loadErrors.status && <Text>状态：{loadErrors.status}</Text>}
+          {loadErrors.config && (
+            <Text>配置：{loadErrors.config}（配置缺失时表单回落默认值、固定域名向导不会显示）</Text>
+          )}
+          <Text type="secondary" style={{ fontSize: 12 }}>
+            恢复前请勿依据本页展示判断隧道真实状态；点击「重试」或重新登录后再看。
+          </Text>
+        </Space>
+      )}
+      action={(
+        <TipButton tip="重新加载隧道状态与配置" size="small" onClick={onRetry}>
+          重试
+        </TipButton>
+      )}
+    />
+  )
+}
+
+function TunnelStatusCard({
+  status,
+  loadErrors,
+  config,
+  displayProvider,
+  isCloudflareDisplay,
+  isRunning,
+  starting,
+  stopping,
+  onStart,
+  onStop,
+}: {
+  readonly status: TunnelStatus | null
+  readonly loadErrors: { status: string | null; config: string | null }
+  readonly config: TunnelConfig | null
+  readonly displayProvider: string
+  readonly isCloudflareDisplay: boolean
+  readonly isRunning: boolean
+  readonly starting: boolean
+  readonly stopping: boolean
+  readonly onStart: () => void
+  readonly onStop: () => void
+}) {
+  const statusUnavailable = loadErrors.status != null || config == null
+  return (
+    <Card>
+      <Row align="middle" gutter={[16, 16]}>
+        <Col flex="auto">
+          <Space direction="vertical" size="small" style={{ width: '100%' }}>
+            <Space>
+              {loadErrors.status ? (
+                <Tag color="orange">状态未知（读取失败）</Tag>
               ) : (
-                <Text type="secondary">
-                  {loadErrors.status ? '状态读取失败，暂无法确认公网地址' : '隧道未启动，暂无公网地址'}
-                </Text>
+                <Tag color={isRunning ? 'green' : 'default'}>
+                  {isRunning ? '● 运行中' : '○ 已停止'}
+                </Tag>
               )}
+              <Tag icon={<CloudServerOutlined />}>
+                {TUNNEL_PROVIDERS[displayProvider]?.label || displayProvider}
+              </Tag>
+              {isCloudflareDisplay && config?.tunnel_mode === 'named' && config?.hostname && (
+                <Tag color="blue">固定域名</Tag>
+              )}
+            </Space>
+            {status?.public_url ? (
+              <Paragraph copyable={{ text: status.public_url, tooltips: ['复制', '已复制'] }} style={{ margin: 0 }}>
+                <Text type="success" strong>{status.public_url}</Text>
+              </Paragraph>
+            ) : (
+              <Text type="secondary">
+                {loadErrors.status ? '状态读取失败，暂无法确认公网地址' : '隧道未启动，暂无公网地址'}
+              </Text>
+            )}
+          </Space>
+        </Col>
+        <Col>
+          <Space>
+            <TipButton
+              tip={resolveStartButtonTip(isRunning, statusUnavailable)}
+              type="primary"
+              icon={<PlayCircleOutlined />}
+              loading={starting}
+              disabled={isRunning || statusUnavailable}
+              onClick={onStart}
+            >
+              启动隧道
+            </TipButton>
+            <TipButton
+              tip="停止当前隧道"
+              danger
+              icon={<StopOutlined />}
+              loading={stopping}
+              disabled={!isRunning}
+              onClick={onStop}
+            >
+              停止
+            </TipButton>
+            {status?.public_url && (
+              <TipButton
+                tip="在新窗口打开公网地址"
+                aria-label="打开公网地址"
+                icon={<LinkOutlined />}
+                onClick={() => window.open(status.public_url!, '_blank')}
+              />
+            )}
+          </Space>
+        </Col>
+      </Row>
+    </Card>
+  )
+}
+
+function TunnelDownloadErrorAlert({ error }: { readonly error: TunnelDownloadError }) {
+  return (
+    <Alert
+      type="error"
+      showIcon
+      icon={<ExclamationCircleOutlined />}
+      message="二进制下载失败"
+      description={(
+        <Space direction="vertical" size="small">
+          <Text>{error.detail}</Text>
+          <Text strong>请手动下载并放置到以下路径：</Text>
+          <Text code copyable>{error.manual_path}</Text>
+          <Space wrap>
+            {error.download_urls.map((url) => (
+              <TipButton
+                key={url}
+                tip="下载 cloudflared 二进制文件"
+                type="link"
+                size="small"
+                href={url}
+                target="_blank"
+                style={{ padding: 0 }}
+              >
+                {url.length > 60 ? url.slice(0, 60) + '...' : url}
+              </TipButton>
+            ))}
+          </Space>
+          <Text type="secondary">放置后重新点击"启动隧道"即可</Text>
+        </Space>
+      )}
+    />
+  )
+}
+
+function TailscaleAuthNotice({ error }: { readonly error: TunnelTailscaleAuthError }) {
+  return (
+    <Card
+      size="small"
+      style={{ marginTop: 8, borderColor: '#faad14', borderWidth: 1 }}
+      title={(
+        <Space>
+          <SafetyCertificateOutlined style={{ color: '#faad14' }} />
+          <Text>Tailscale Funnel 首次授权向导</Text>
+        </Space>
+      )}
+    >
+      <Steps
+        size="small"
+        current={0}
+        style={{ marginBottom: 16 }}
+        items={[
+          { title: '打开授权页', description: '浏览器访问授权链接' },
+          { title: '启用 Funnel', description: '在 Tailscale 后台开启' },
+          { title: '重新启动', description: '回到本页点击启动' },
+        ]}
+      />
+      <Space direction="vertical" size="small" style={{ width: '100%' }}>
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          Tailscale Funnel 是将本地服务暴露到公网的功能，首次使用需要在 Tailscale 管理后台完成一次性授权。
+        </Text>
+        <Text strong>操作步骤：</Text>
+        <Text>① 点击下方按钮，浏览器将打开 Tailscale 授权页面（含当前节点标识）</Text>
+        <Text>② 在页面中确认并启用 Funnel 功能（可能需要登录 Tailscale 账号）</Text>
+        <Text>③ 授权完成后，回到本页面重新点击"启动隧道"</Text>
+        <TipButton
+          tip="打开 Tailscale Funnel 授权页面"
+          type="primary"
+          icon={<LinkOutlined />}
+          href={error.auth_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ marginTop: 8 }}
+        >
+          打开 Tailscale Funnel 授权页面
+        </TipButton>
+        <Text type="secondary" style={{ fontSize: 12 }} copyable>
+          授权链接：{error.auth_url}
+        </Text>
+      </Space>
+    </Card>
+  )
+}
+
+function TunnelProviderConfigCard({
+  formProvider,
+  onProviderChange,
+  formTunnelMode,
+  onTunnelModeChange,
+  formAuthtoken,
+  onAuthtokenChange,
+  formPort,
+  onPortChange,
+  formBinaryPath,
+  onBinaryPathChange,
+  formAutoStart,
+  onAutoStartChange,
+  config,
+  onConfigChanged,
+  isRunning,
+  dirtyFields,
+  saveButtonTip,
+  savingConfig,
+  onSaveClick,
+}: {
+  readonly formProvider: string
+  readonly onProviderChange: (value: string) => void
+  readonly formTunnelMode: 'quick' | 'named'
+  readonly onTunnelModeChange: (value: 'quick' | 'named') => void
+  readonly formAuthtoken: string
+  readonly onAuthtokenChange: (value: string) => void
+  readonly formPort: number
+  readonly onPortChange: (value: number) => void
+  readonly formBinaryPath: string
+  readonly onBinaryPathChange: (value: string) => void
+  readonly formAutoStart: boolean
+  readonly onAutoStartChange: (value: boolean) => void
+  readonly config: TunnelConfig | null
+  readonly onConfigChanged: () => Promise<void>
+  readonly isRunning: boolean
+  readonly dirtyFields: string[]
+  readonly saveButtonTip: string
+  readonly savingConfig: boolean
+  readonly onSaveClick: () => void
+}) {
+  const isCloudflare = formProvider === 'cloudflare'
+  const isTailscale = formProvider === 'tailscale'
+  const cpolarConfigured = Boolean(config?.cpolar_authtoken_configured)
+  const portPlaceholder = isTailscale
+    ? '留空自动检测系统安装，或指定 tailscale.exe 路径'
+    : '留空自动下载，或指定手动放置路径'
+  const dirtyCount = dirtyFields.length
+  return (
+    <Card title={<><SafetyCertificateOutlined /> Provider 配置</>}>
+      <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+        <div>
+          <Text strong>穿透服务</Text>
+          <Select
+            aria-label="穿透服务"
+            value={formProvider}
+            onChange={onProviderChange}
+            style={{ width: '100%', marginTop: 4 }}
+            options={TUNNEL_PROVIDER_OPTIONS}
+          />
+          <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>
+            {TUNNEL_PROVIDERS[formProvider]?.description}
+          </Text>
+        </div>
+        {isCloudflare && (
+          <div>
+            <Text strong>隧道模式</Text>
+            <Radio.Group
+              aria-label="隧道模式"
+              value={formTunnelMode}
+              onChange={(e) => onTunnelModeChange(e.target.value)}
+              style={{ marginTop: 4, display: 'block' }}
+            >
+              <Radio value="quick">快速模式（临时域名，每次重启变化）</Radio>
+              <Radio value="named">固定域名模式（需 Cloudflare 账号 + 托管域名）</Radio>
+            </Radio.Group>
+          </div>
+        )}
+        {isCloudflare && formTunnelMode === 'named' && config && (
+          <NamedTunnelWizard config={config} onConfigChanged={onConfigChanged} />
+        )}
+        {isTailscale && (
+          <Alert
+            type="info"
+            showIcon
+            message="使用免费的固定 ts.net 地址"
+            description={(
+              <Space direction="vertical" size={4}>
+                <Text>
+                  启动前请先安装 Tailscale、登录账号，并保持后台服务运行。
+                  首次启用 Funnel 时可能会打开浏览器请求授权。
+                </Text>
+                <a href={TUNNEL_PROVIDERS.tailscale.installUrl} target="_blank" rel="noopener noreferrer">
+                  下载 Tailscale for Windows
+                </a>
+              </Space>
+            )}
+          />
+        )}
+        {formProvider === 'cpolar' && (
+          <div>
+            <Text strong>cpolar Authtoken</Text>
+            {cpolarConfigured && (
+              <Tag color="blue" style={{ marginLeft: 8 }}>已配置（{config?.cpolar_authtoken_masked}）</Tag>
+            )}
+            <Input.Password
+              aria-label="cpolar Authtoken"
+              value={formAuthtoken}
+              onChange={(e) => onAuthtokenChange(e.target.value)}
+              placeholder={cpolarConfigured ? '已配置，留空表示不修改' : '请输入 cpolar authtoken'}
+              style={{ marginTop: 4 }}
+            />
+            <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>
+              访问{' '}
+              <a href="https://dashboard.cpolar.com/signup" target="_blank" rel="noopener noreferrer">
+                cpolar 控制台
+              </a>{' '}
+              注册并获取 Authtoken
+            </Text>
+          </div>
+        )}
+        <Row gutter={16}>
+          <Col span={12}>
+            <Text strong>本地端口</Text>
+            <InputNumber
+              aria-label="本地端口"
+              value={formPort}
+              onChange={(v) => onPortChange(v || 0)}
+              min={0}
+              max={65535}
+              style={{ width: '100%', marginTop: 4 }}
+              placeholder="0 表示从 server.port 继承"
+            />
+          </Col>
+          <Col span={12}>
+            <Text strong>二进制路径（可选）</Text>
+            <Input
+              aria-label="二进制路径（可选）"
+              value={formBinaryPath}
+              onChange={(e) => onBinaryPathChange(e.target.value)}
+              placeholder={portPlaceholder}
+              style={{ marginTop: 4 }}
+            />
+          </Col>
+        </Row>
+        <Row align="middle" gutter={16}>
+          <Col>
+            <Space>
+              <Switch aria-label="开机自启动" checked={formAutoStart} onChange={onAutoStartChange} />
+              <Text>开机自启动</Text>
             </Space>
           </Col>
           <Col>
-            <Space>
-              <TipButton
-                tip={resolveStartButtonTip(isRunning, loadErrors.status != null || config == null)}
-                type="primary"
-                icon={<PlayCircleOutlined />}
-                loading={starting}
-                disabled={isRunning || loadErrors.status != null || config == null}
-                onClick={handleStart}
-              >
-                启动隧道
-              </TipButton>
-              <TipButton
-                tip="停止当前隧道"
-                danger
-                icon={<StopOutlined />}
-                loading={stopping}
-                disabled={!isRunning}
-                onClick={handleStop}
-              >
-                停止
-              </TipButton>
-              {status?.public_url && (
-                <TipButton
-                  tip="在新窗口打开公网地址"
-                  aria-label="打开公网地址"
-                  icon={<LinkOutlined />}
-                  onClick={() => window.open(status.public_url!, '_blank')}
-                />
-              )}
-            </Space>
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              开启后，后端服务启动时自动在后台线程启动隧道
+            </Text>
           </Col>
         </Row>
-      </Card>
-
-      {/* 下载失败指引 */}
-      {downloadError && (
-        <Alert
-          type="error"
-          showIcon
-          icon={<ExclamationCircleOutlined />}
-          message="二进制下载失败"
-          description={
-            <Space direction="vertical" size="small">
-              <Text>{downloadError.detail}</Text>
-              <Text strong>请手动下载并放置到以下路径：</Text>
-              <Text code copyable>{downloadError.manual_path}</Text>
-              <Space wrap>
-                {downloadError.download_urls.map((url) => (
-                  <TipButton
-                    key={url}
-                    tip="下载 cloudflared 二进制文件"
-                    type="link"
-                    size="small"
-                    href={url}
-                    target="_blank"
-                    style={{ padding: 0 }}
-                  >
-                    {url.length > 60 ? url.slice(0, 60) + '...' : url}
-                  </TipButton>
-                ))}
-              </Space>
-              <Text type="secondary">放置后重新点击"启动隧道"即可</Text>
-            </Space>
-          }
-        />
-      )}
-
-      {/* Tailscale Funnel 授权指引（类似固定域名向导的体验） */}
-      {tailscaleAuthError && (
-        <Card
-          size="small"
-          style={{ marginTop: 8, borderColor: '#faad14', borderWidth: 1 }}
-          title={
-            <Space>
-              <SafetyCertificateOutlined style={{ color: '#faad14' }} />
-              <Text>Tailscale Funnel 首次授权向导</Text>
-            </Space>
-          }
-        >
-          <Steps
-            size="small"
-            current={0}
-            style={{ marginBottom: 16 }}
-            items={[
-              { title: '打开授权页', description: '浏览器访问授权链接' },
-              { title: '启用 Funnel', description: '在 Tailscale 后台开启' },
-              { title: '重新启动', description: '回到本页点击启动' },
-            ]}
-          />
-          <Space direction="vertical" size="small" style={{ width: '100%' }}>
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              Tailscale Funnel 是将本地服务暴露到公网的功能，首次使用需要在 Tailscale 管理后台完成一次性授权。
-            </Text>
-            <Text strong>操作步骤：</Text>
-            <Text>① 点击下方按钮，浏览器将打开 Tailscale 授权页面（含当前节点标识）</Text>
-            <Text>② 在页面中确认并启用 Funnel 功能（可能需要登录 Tailscale 账号）</Text>
-            <Text>③ 授权完成后，回到本页面重新点击"启动隧道"</Text>
-            <TipButton
-              tip="打开 Tailscale Funnel 授权页面"
-              type="primary"
-              icon={<LinkOutlined />}
-              href={tailscaleAuthError.auth_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ marginTop: 8 }}
-            >
-              打开 Tailscale Funnel 授权页面
-            </TipButton>
-            <Text type="secondary" style={{ fontSize: 12 }} copyable>
-              授权链接：{tailscaleAuthError.auth_url}
-            </Text>
-          </Space>
-        </Card>
-      )}
-
-      {/* 配置卡片 */}
-      <Card title={<><SafetyCertificateOutlined /> Provider 配置</>}>
-        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-          <div>
-            <Text strong>穿透服务</Text>
-            <Select
-              aria-label="穿透服务"
-              value={formProvider}
-              onChange={setFormProvider}
-              style={{ width: '100%', marginTop: 4 }}
-              options={TUNNEL_PROVIDER_OPTIONS}
-            />
-            <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>
-              {TUNNEL_PROVIDERS[formProvider]?.description}
-            </Text>
-          </div>
-
-          {/* Cloudflare 模式选择 */}
-          {isCloudflare && (
-            <div>
-              <Text strong>隧道模式</Text>
-              <Radio.Group
-                aria-label="隧道模式"
-                value={formTunnelMode}
-                onChange={(e) => setFormTunnelMode(e.target.value)}
-                style={{ marginTop: 4, display: 'block' }}
-              >
-                <Radio value="quick">快速模式（临时域名，每次重启变化）</Radio>
-                <Radio value="named">固定域名模式（需 Cloudflare 账号 + 托管域名）</Radio>
-              </Radio.Group>
-            </div>
-          )}
-
-          {/* Named Tunnel 配置向导 */}
-          {isCloudflare && formTunnelMode === 'named' && config && (
-            <NamedTunnelWizard
-              config={config}
-              onConfigChanged={loadConfig}
-            />
-          )}
-
-          {isTailscale && (
-            <Alert
-              type="info"
-              showIcon
-              message="使用免费的固定 ts.net 地址"
-              description={
-                <Space direction="vertical" size={4}>
-                  <Text>
-                    启动前请先安装 Tailscale、登录账号，并保持后台服务运行。
-                    首次启用 Funnel 时可能会打开浏览器请求授权。
-                  </Text>
-                  <a
-                    href={TUNNEL_PROVIDERS.tailscale.installUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    下载 Tailscale for Windows
-                  </a>
-                </Space>
-              }
-            />
-          )}
-
-          {formProvider === 'cpolar' && (
-            <div>
-              <Text strong>cpolar Authtoken</Text>
-              {config?.cpolar_authtoken_configured && (
-                <Tag color="blue" style={{ marginLeft: 8 }}>已配置（{config.cpolar_authtoken_masked}）</Tag>
-              )}
-              <Input.Password
-                aria-label="cpolar Authtoken"
-                value={formAuthtoken}
-                onChange={(e) => setFormAuthtoken(e.target.value)}
-                placeholder={config?.cpolar_authtoken_configured ? '已配置，留空表示不修改' : '请输入 cpolar authtoken'}
-                style={{ marginTop: 4 }}
-              />
-              <Text type="secondary" style={{ fontSize: 12, display: 'block', marginTop: 4 }}>
-                访问{' '}
-                <a href="https://dashboard.cpolar.com/signup" target="_blank" rel="noopener noreferrer">
-                  cpolar 控制台
-                </a>{' '}
-                注册并获取 Authtoken
-              </Text>
-            </div>
-          )}
-
-          <Row gutter={16}>
-            <Col span={12}>
-              <Text strong>本地端口</Text>
-              <InputNumber
-                aria-label="本地端口"
-                value={formPort}
-                onChange={(v) => setFormPort(v || 0)}
-                min={0}
-                max={65535}
-                style={{ width: '100%', marginTop: 4 }}
-                placeholder="0 表示从 server.port 继承"
-              />
-            </Col>
-            <Col span={12}>
-              <Text strong>二进制路径（可选）</Text>
-              <Input
-                aria-label="二进制路径（可选）"
-                value={formBinaryPath}
-                onChange={(e) => setFormBinaryPath(e.target.value)}
-                placeholder={isTailscale
-                  ? '留空自动检测系统安装，或指定 tailscale.exe 路径'
-                  : '留空自动下载，或指定手动放置路径'}
-                style={{ marginTop: 4 }}
-              />
-            </Col>
-          </Row>
-
-          <Row align="middle" gutter={16}>
-            <Col>
-              <Space>
-                <Switch
-                  aria-label="开机自启动"
-                  checked={formAutoStart}
-                  onChange={setFormAutoStart}
-                />
-                <Text>开机自启动</Text>
-              </Space>
-            </Col>
-            <Col>
+        {config && dirtyCount > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            message={`有 ${dirtyCount} 项未保存的修改：${dirtyFields.join('、')}`}
+            description={(
               <Text type="secondary" style={{ fontSize: 12 }}>
-                开启后，后端服务启动时自动在后台线程启动隧道
+                {isRunning
+                  ? '当前运行中的隧道用的仍是已保存的配置。点「保存配置」会立即重建隧道并断开当前连接；点「启动隧道」会先自动保存这些修改。'
+                  : '当前已保存的配置尚未更新。点「保存配置」立即落库；点「启动隧道」会先自动保存这些修改再启动。'}
               </Text>
-            </Col>
-          </Row>
-
-          {/* 4.6-2：表单脏了要显式说，不能让「改了没生效」静默发生 */}
-          {config && dirtyFields.length > 0 && (
-            <Alert
-              type="warning"
-              showIcon
-              message={`有 ${dirtyFields.length} 项未保存的修改：${dirtyFields.join('、')}`}
-              description={
-                <Text type="secondary" style={{ fontSize: 12 }}>
-                  {isRunning
-                    ? '当前运行中的隧道用的仍是已保存的配置。点「保存配置」会立即重建隧道并断开当前连接；点「启动隧道」会先自动保存这些修改。'
-                    : '当前已保存的配置尚未更新。点「保存配置」立即落库；点「启动隧道」会先自动保存这些修改再启动。'}
-                </Text>
-              }
-            />
-          )}
-
-          <TipButton
-            tip={saveButtonTip}
-            type="primary"
-            danger={isRunning}
-            loading={savingConfig}
-            disabled={config == null}
-            onClick={() => void handleSaveClick()}
-          >
-            保存配置
-          </TipButton>
-        </Space>
-      </Card>
-
-      {/* 使用说明 */}
-      <Alert
-        type="info"
-        showIcon
-        message="使用说明"
-        description={
-          <Space direction="vertical" size="small">
-            <Text>1. 选择 Provider 和模式并保存配置（表单改动需点「保存配置」才落库；点「启动隧道」会自动先保存）</Text>
-            <Text>2. 固定域名模式：按向导完成授权 → 创建隧道 → 配置 DNS 三步，向导每一步即时保存，无需再点「保存配置」</Text>
-            <Text>3. 点击"启动隧道"，系统将检测或准备 Provider CLI 并建立公网连接</Text>
-            <Text>4. 复制公网地址，在手机浏览器打开即可远程访问</Text>
-            <Text>5. 隧道运行期间请勿关闭本程序</Text>
-            {isCloudflare && formTunnelMode === 'quick' && (
-              <Text type="secondary">注意：快速模式域名随机且会变化，重启隧道后需更新手机端地址。如需固定地址，请切换到"固定域名模式"。</Text>
             )}
-            {isCloudflare && formTunnelMode === 'named' && (
-              <Text type="secondary">固定域名模式：首次配置需 3 步向导，之后每次启动地址不变。</Text>
-            )}
-            {isTailscale && (
-              <Text type="secondary">Tailscale Funnel：首次授权后获得固定 ts.net 地址，无需购买域名。</Text>
-            )}
-          </Space>
-        }
-      />
+          />
+        )}
+        <TipButton
+          tip={saveButtonTip}
+          type="primary"
+          danger={isRunning}
+          loading={savingConfig}
+          disabled={config == null}
+          onClick={onSaveClick}
+        >
+          保存配置
+        </TipButton>
       </Space>
-    </div>
+    </Card>
+  )
+}
+
+function TunnelUsageAlert({
+  isCloudflare,
+  isTailscale,
+  formTunnelMode,
+}: {
+  readonly isCloudflare: boolean
+  readonly isTailscale: boolean
+  readonly formTunnelMode: 'quick' | 'named'
+}) {
+  return (
+    <Alert
+      type="info"
+      showIcon
+      message="使用说明"
+      description={(
+        <Space direction="vertical" size="small">
+          <Text>1. 选择 Provider 和模式并保存配置（表单改动需点「保存配置」才落库；点「启动隧道」会自动先保存）</Text>
+          <Text>2. 固定域名模式：按向导完成授权 → 创建隧道 → 配置 DNS 三步，向导每一步即时保存，无需再点「保存配置」</Text>
+          <Text>3. 点击"启动隧道"，系统将检测或准备 Provider CLI 并建立公网连接</Text>
+          <Text>4. 复制公网地址，在手机浏览器打开即可远程访问</Text>
+          <Text>5. 隧道运行期间请勿关闭本程序</Text>
+          {isCloudflare && formTunnelMode === 'quick' && (
+            <Text type="secondary">注意：快速模式域名随机且会变化，重启隧道后需更新手机端地址。如需固定地址，请切换到"固定域名模式"。</Text>
+          )}
+          {isCloudflare && formTunnelMode === 'named' && (
+            <Text type="secondary">固定域名模式：首次配置需 3 步向导，之后每次启动地址不变。</Text>
+          )}
+          {isTailscale && (
+            <Text type="secondary">Tailscale Funnel：首次授权后获得固定 ts.net 地址，无需购买域名。</Text>
+          )}
+        </Space>
+      )}
+    />
   )
 }

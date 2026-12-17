@@ -139,62 +139,60 @@ def _default_iso(v: Any) -> str | None:
     return str(v) if v else None
 
 
-def collect_snapshot(  # NOSONAR - 五类熔断源固定字段聚合，线性展开便于逐源核对
-    repo: Any,
-    *,
-    waf_guard: Any = None,
-    risk_guard: Any = None,
-    task_failure_threshold: int = 3,
-    captcha_window_min: int = 15,
-    iso: Callable[[Any], str | None] = _default_iso,
-) -> dict[str, Any]:
-    """聚合五类熔断源当前状态。"""
-    sources: list[dict[str, Any]] = []
-
-    # 1) consecutive_failures（WAF）
-    waf_paused = bool(getattr(waf_guard, "is_paused", lambda: False)())
-    waf_count = int(getattr(waf_guard, "current_failure_count", 0) or 0)
-    waf_threshold = int(getattr(waf_guard, "threshold", 0) or 0)
-    waf_window = int(getattr(waf_guard, "window_sec", 0) or 0)
-    sources.append({
-        "key": "consecutive_failures",
-        "label": SOURCE_LABELS["consecutive_failures"],
-        "description": SOURCE_DESCRIPTIONS["consecutive_failures"],
-        "triggered": waf_paused,
-        "scopes": list(SOURCE_SCOPES["consecutive_failures"]),
-        "affected_task_ids": [],
-        "affected_user_ids": [],
-        "detail": {
-            "failure_count": waf_count,
-            "threshold": waf_threshold,
-            "window_sec": waf_window,
-        },
+def _source_entry(key: str, *, triggered: bool, scopes: list[str],
+                  affected_task_ids: list[str], affected_user_ids: list[str],
+                  detail: dict[str, Any]) -> dict[str, Any]:
+    """构造单个熔断源的标准上报条目（五类源字段结构一致）。"""
+    return {
+        "key": key,
+        "label": SOURCE_LABELS[key],
+        "description": SOURCE_DESCRIPTIONS[key],
+        "triggered": triggered,
+        "scopes": list(SOURCE_SCOPES[key]) if scopes is None else scopes,
+        "affected_task_ids": affected_task_ids,
+        "affected_user_ids": affected_user_ids,
+        "detail": detail,
         "released_at": None,
         "requires_confirm": True,
-    })
+    }
 
-    # 2) captcha_block
-    captcha_events = _iter_recent_events(repo, "captcha.", window_min=captcha_window_min) + \
+
+def _waf_source(waf_guard: Any) -> dict[str, Any]:
+    paused = bool(getattr(waf_guard, "is_paused", lambda: False)())
+    return _source_entry(
+        "consecutive_failures",
+        triggered=paused,
+        scopes=list(SOURCE_SCOPES["consecutive_failures"]),
+        affected_task_ids=[],
+        affected_user_ids=[],
+        detail={
+            "failure_count": int(getattr(waf_guard, "current_failure_count", 0) or 0),
+            "threshold": int(getattr(waf_guard, "threshold", 0) or 0),
+            "window_sec": int(getattr(waf_guard, "window_sec", 0) or 0),
+        },
+    )
+
+
+def _captcha_source(repo: Any, captcha_window_min: int, iso: Callable[[Any], str | None]) -> dict[str, Any]:
+    events = _iter_recent_events(repo, "captcha.", window_min=captcha_window_min) + \
         _iter_recent_events(repo, "waf.blocked", window_min=captcha_window_min)
-    sources.append({
-        "key": "captcha_block",
-        "label": SOURCE_LABELS["captcha_block"],
-        "description": SOURCE_DESCRIPTIONS["captcha_block"],
-        "triggered": bool(captcha_events),
-        "scopes": list(SOURCE_SCOPES["captcha_block"]),
-        "affected_task_ids": [],
-        "affected_user_ids": sorted({e.get("user_id") for e in captcha_events if e.get("user_id")}),
-        "detail": {
-            "recent_count": len(captcha_events),
+    latest = events[0] if events else {}
+    return _source_entry(
+        "captcha_block",
+        triggered=bool(events),
+        scopes=list(SOURCE_SCOPES["captcha_block"]),
+        affected_task_ids=[],
+        affected_user_ids=sorted({e.get("user_id") for e in events if e.get("user_id")}),
+        detail={
+            "recent_count": len(events),
             "window_min": captcha_window_min,
-            "latest_at": iso(captcha_events[0].get("created_at")) if captcha_events else None,
-            "latest_message": (captcha_events[0].get("message") or "")[:120] if captcha_events else "",
+            "latest_at": iso(latest.get("created_at")) if events else None,
+            "latest_message": (latest.get("message") or "")[:120] if events else "",
         },
-        "released_at": None,
-        "requires_confirm": True,
-    })
+    )
 
-    # 3) abnormal_login
+
+def _abnormal_login_source(repo: Any) -> dict[str, Any]:
     try:
         with repo.engine.connect() as conn:
             risky = conn.execute(sa_text(
@@ -202,41 +200,36 @@ def collect_snapshot(  # NOSONAR - 五类熔断源固定字段聚合，线性展
             )).mappings().all()
     except Exception:
         risky = []
-    sources.append({
-        "key": "abnormal_login",
-        "label": SOURCE_LABELS["abnormal_login"],
-        "description": SOURCE_DESCRIPTIONS["abnormal_login"],
-        "triggered": bool(risky),
-        "scopes": list(SOURCE_SCOPES["abnormal_login"]),
-        "affected_task_ids": [],
-        "affected_user_ids": [r["user_id"] for r in risky],
-        "detail": {
+    return _source_entry(
+        "abnormal_login",
+        triggered=bool(risky),
+        scopes=list(SOURCE_SCOPES["abnormal_login"]),
+        affected_task_ids=[],
+        affected_user_ids=[r["user_id"] for r in risky],
+        detail={
             "users": [{"user_id": r["user_id"], "status": r["status"]} for r in risky],
         },
-        "released_at": None,
-        "requires_confirm": True,
-    })
+    )
 
-    # 4) task_failure_threshold —— 以 batch_refresh_history failed 为观察面
+
+def _task_failure_source(repo: Any, threshold: int, iso: Callable[[Any], str | None]) -> dict[str, Any]:
     try:
         with repo.engine.connect() as conn:
             failed_runs = conn.execute(sa_text(
                 "SELECT id, task_id, consecutive_failures, completed_at FROM batch_refresh_history "
                 "WHERE status='failed' AND consecutive_failures >= :threshold "
                 "ORDER BY completed_at DESC LIMIT 20"
-            ), {"threshold": task_failure_threshold}).mappings().all()
+            ), {"threshold": threshold}).mappings().all()
     except Exception:
         failed_runs = []
-    sources.append({
-        "key": "task_failure_threshold",
-        "label": SOURCE_LABELS["task_failure_threshold"],
-        "description": SOURCE_DESCRIPTIONS["task_failure_threshold"],
-        "triggered": bool(failed_runs),
-        "scopes": list(SOURCE_SCOPES["task_failure_threshold"]),
-        "affected_task_ids": [str(r["task_id"]) for r in failed_runs],
-        "affected_user_ids": [],
-        "detail": {
-            "threshold": task_failure_threshold,
+    return _source_entry(
+        "task_failure_threshold",
+        triggered=bool(failed_runs),
+        scopes=list(SOURCE_SCOPES["task_failure_threshold"]),
+        affected_task_ids=[str(r["task_id"]) for r in failed_runs],
+        affected_user_ids=[],
+        detail={
+            "threshold": threshold,
             "runs": [
                 {
                     "id": str(r["id"]),
@@ -248,25 +241,38 @@ def collect_snapshot(  # NOSONAR - 五类熔断源固定字段聚合，线性展
                 for r in failed_runs
             ],
         },
-        "released_at": None,
-        "requires_confirm": True,
-    })
+    )
 
-    # 5) global_pause
-    gp_status = risk_guard.status() if risk_guard is not None else {"any_paused": False, "paused_scopes": []}
-    sources.append({
-        "key": "global_pause",
-        "label": SOURCE_LABELS["global_pause"],
-        "description": SOURCE_DESCRIPTIONS["global_pause"],
-        "triggered": bool(gp_status.get("any_paused")),
-        "scopes": list(gp_status.get("paused_scopes") or []),
-        "affected_task_ids": [],
-        "affected_user_ids": [],
-        "detail": gp_status,
-        "released_at": None,
-        "requires_confirm": True,
-    })
 
+def _global_pause_source(risk_guard: Any) -> dict[str, Any]:
+    status = risk_guard.status() if risk_guard is not None else {"any_paused": False, "paused_scopes": []}
+    return _source_entry(
+        "global_pause",
+        triggered=bool(status.get("any_paused")),
+        scopes=list(status.get("paused_scopes") or []),
+        affected_task_ids=[],
+        affected_user_ids=[],
+        detail=status,
+    )
+
+
+def collect_snapshot(
+    repo: Any,
+    *,
+    waf_guard: Any = None,
+    risk_guard: Any = None,
+    task_failure_threshold: int = 3,
+    captcha_window_min: int = 15,
+    iso: Callable[[Any], str | None] = _default_iso,
+) -> dict[str, Any]:
+    """聚合五类熔断源当前状态。"""
+    sources = [
+        _waf_source(waf_guard),
+        _captcha_source(repo, captcha_window_min, iso),
+        _abnormal_login_source(repo),
+        _task_failure_source(repo, task_failure_threshold, iso),
+        _global_pause_source(risk_guard),
+    ]
     triggered = [s for s in sources if s["triggered"]]
     all_scopes: set[str] = set()
     for s in triggered:
@@ -296,32 +302,11 @@ class ReleaseError(ValueError):
     pass
 
 
-def release(  # NOSONAR - 解除流程按来源分支逐项校验并写审计事件，线性流程可读性更高
-    repo: Any,
-    source: str,
-    reason: str,
-    *,
-    confirm: bool,
-    by: str = "manual",
-    waf_guard: Any = None,
-    risk_guard: Any = None,
-    ramp_seconds: float = RAMP_SECONDS_DEFAULT,
-) -> dict[str, Any]:
-    """解除一个熔断源；未 confirm 返回 confirmation_required，不进入 ramp。"""
-    if source not in SOURCES:
-        raise ReleaseError(f"未知熔断源: {source}")
-    raw_reason = (reason or "").strip()
-    if not raw_reason:
-        raise ReleaseError("解除熔断必须填写原因")
-    if not confirm:
-        return {
-            "status": "confirmation_required",
-            "requires_confirmation": True,
-            "message": "解除熔断需要二次确认，请勾选后再次提交。",
-            "source": source,
-            "audit_entries": 0,
-        }
-
+def _release_source(
+    repo: Any, source: str, raw_reason: str, *,
+    by: str, waf_guard: Any, risk_guard: Any,
+) -> list[str]:
+    """执行单个熔断源的解除动作，返回动作清单（供审计）。"""
     actions: list[str] = []
     try:
         if source == "consecutive_failures":
@@ -353,9 +338,14 @@ def release(  # NOSONAR - 解除流程按来源分支逐项校验并写审计事
         raise
     except Exception as exc:  # noqa: BLE001
         raise ReleaseError(f"解除动作执行失败：{exc}") from exc
+    return actions
 
-    start_ramp(ramp_seconds)
 
+def _save_release_audit(
+    repo: Any, source: str, raw_reason: str, by: str,
+    actions: list[str], ramp_seconds: float,
+) -> int:
+    """写入解除审计事件，失败不阻断（返回实际写入条数）。"""
     audit_payload = {
         "source": source,
         "reason": raw_reason,
@@ -371,10 +361,41 @@ def release(  # NOSONAR - 解除流程按来源分支逐项校验并写审计事
             "message": f"熔断解除：{SOURCE_LABELS[source]}（{raw_reason}）",
             "payload": json.dumps(audit_payload, ensure_ascii=False),
         })
-        audit_entries = 1
     except Exception:  # noqa: BLE001
-        audit_entries = 0
+        return 0
+    return 1
 
+
+def release(
+    repo: Any,
+    source: str,
+    reason: str,
+    *,
+    confirm: bool,
+    by: str = "manual",
+    waf_guard: Any = None,
+    risk_guard: Any = None,
+    ramp_seconds: float = RAMP_SECONDS_DEFAULT,
+) -> dict[str, Any]:
+    """解除一个熔断源；未 confirm 返回 confirmation_required，不进入 ramp。"""
+    if source not in SOURCES:
+        raise ReleaseError(f"未知熔断源: {source}")
+    raw_reason = (reason or "").strip()
+    if not raw_reason:
+        raise ReleaseError("解除熔断必须填写原因")
+    if not confirm:
+        return {
+            "status": "confirmation_required",
+            "requires_confirmation": True,
+            "message": "解除熔断需要二次确认，请勾选后再次提交。",
+            "source": source,
+            "audit_entries": 0,
+        }
+    actions = _release_source(
+        repo, source, raw_reason, by=by, waf_guard=waf_guard, risk_guard=risk_guard,
+    )
+    start_ramp(ramp_seconds)
+    audit_entries = _save_release_audit(repo, source, raw_reason, by, actions, ramp_seconds)
     return {
         "status": "released",
         "requires_confirmation": False,

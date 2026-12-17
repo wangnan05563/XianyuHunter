@@ -330,81 +330,77 @@ class NotifierHub:
         """绕过免打扰直发（摘要收口后由服务调用；也供测试显式外发）"""
         return await self._dispatch(event)
 
-    async def _dispatch(self, event: Event, *, track_outbox: bool = True) -> list[NotifyResult]:  # NOSONAR - Outbox 入队/外发/结果落库单流程，保持原子顺序可读性更高
+    def _enqueue_outbox(self, outbox: Any, event: Event) -> int | None:
+        """先把投递意图落 Outbox；失败只告警不影响本次推送。"""
+        try:
+            from xianyu_hunter.modules.notifier.outbox import make_event_dedup_key
+            payload = event.payload if isinstance(event.payload, dict) else {}
+            # 额外身份：摘要用 digest_key（否则所有摘要共用 "notify_sent:::"，
+            # 首条之后再也不会有 Outbox 行）；普通事件退回 request_id。
+            extra = str(
+                payload.get("digest_key") or payload.get("dedup_key")
+                or getattr(event, "request_id", "") or ""
+            )
+            stamp = event.timestamp.isoformat() if isinstance(event.timestamp, datetime) else ""
+            key = make_event_dedup_key(
+                event.type.value, event.task_id, event.item_id,
+                str(getattr(event, "user_id", "") or "default"), extra, stamp,
+            )
+            return outbox.enqueue(
+                event.type.value, key,
+                _outbox_payload(event),
+                user_id=str(getattr(event, "user_id", "") or "default"),
+                # 直发还在进行时不要把同一行判为 due；失败/崩溃由重投线程
+                # 在延迟后排空，成功则由本次 mark_sent 收口。
+                retry_after_s=self._outbox_enqueue_delay_s,
+            )
+        except Exception as ob_err:  # noqa: BLE001
+            logger.warning(f"[outbox] hub 入队失败（不影响本次推送）: {ob_err}")
+            return None
+
+    def _record_notify_event(self, event: Event, results: list[NotifyResult], ok: int) -> None:
+        """把推送结果写入 events 表，供 business_kpi 推送失败率 KPI 统计。"""
+        repo = getattr(self, "_repo", None)
+        if repo is None:
+            return
+        try:
+            failed_channels = [r.channel for r in results if not r.success]
+            is_any_failed = bool(failed_channels)
+            message = f"{event.type.value} → {ok}/{len(results)} 渠道成功"
+            if is_any_failed:
+                message += f"，失败渠道: {','.join(failed_channels)}"
+            repo.save_event({
+                "type": event.type.value,
+                "task_id": event.task_id,
+                "item_id": event.item_id,
+                "stage": "notify",
+                "level": "error" if is_any_failed else "info",
+                "message": message,
+                "payload": None,
+            })
+        except Exception as log_err:
+            # 落库失败不影响推送主流程，仅记录告警
+            logger.warning(f"[NotifierHub] 写入 notify 事件失败: {log_err}")
+
+    async def _dispatch(self, event: Event, *, track_outbox: bool = True) -> list[NotifyResult]:
         """纯 fan-out + 推送结果落库；quiet/digest 判定都在 send() 中"""
         if not self._notifiers:
             logger.warning("NotifierHub 未配置任何渠道，事件被丢弃")
             return []
-
         # NFR-04 Outbox（T06804）：先落投递意图，再外发。
-        # 为什么必须先入队：外发中途进程崩溃时意图已持久化，重启后由重投线程补发；
-        # 全部渠道成功才 mark_sent，部分失败留 pending。
         # 重投路径（track_outbox=False）不再入队，避免自我放大。
         outbox = getattr(self, "_outbox", None) if track_outbox else None
-        row_id = None
-        if outbox is not None:
-            try:
-                from xianyu_hunter.modules.notifier.outbox import make_event_dedup_key
-                payload = event.payload if isinstance(event.payload, dict) else {}
-                # 额外身份：摘要用 digest_key（否则所有摘要共用 "notify_sent:::"，
-                # 首条之后再也不会有 Outbox 行）；普通事件退回 request_id。
-                extra = str(
-                    payload.get("digest_key") or payload.get("dedup_key")
-                    or getattr(event, "request_id", "") or ""
-                )
-                stamp = event.timestamp.isoformat() if isinstance(event.timestamp, datetime) else ""
-                key = make_event_dedup_key(
-                    event.type.value, event.task_id, event.item_id,
-                    str(getattr(event, "user_id", "") or "default"), extra, stamp,
-                )
-                row_id = outbox.enqueue(
-                    event.type.value, key,
-                    _outbox_payload(event),
-                    user_id=str(getattr(event, "user_id", "") or "default"),
-                    # 直发还在进行时不要把同一行判为 due；失败/崩溃由重投线程
-                    # 在延迟后排空，成功则由本次 mark_sent 收口。
-                    retry_after_s=self._outbox_enqueue_delay_s,
-                )
-            except Exception as ob_err:  # noqa: BLE001
-                logger.warning(f"[outbox] hub 入队失败（不影响本次推送）: {ob_err}")
-
+        row_id = self._enqueue_outbox(outbox, event) if outbox is not None else None
         results = await asyncio.gather(
             *(n.send(event) for n in self._notifiers),
             return_exceptions=False,  # Notifier 内部已捕获异常，不会抛
         )
         if outbox is not None and row_id is not None and results and all(r.success for r in results):
             outbox.mark_sent(row_id)
-        # 日志：成功/失败汇总
+        # 日志：成功/失败汇总（静默与未配置渠道不落库，避免污染统计）
         ok = sum(1 for r in results if r.success)
-        logger.info(
-            f"推送 {event.type.value} → {ok}/{len(results)} 渠道成功"
-        )
-        # 写入推送结果到 events 表，供 business_kpi 推送失败率 KPI 统计
-        # 为什么落库：原 KPI 查询 stage like '%notify%' 永远命中 0 行，因为推送
-        # 流程从未写入 EventRow。此处补齐数据采集，让仪表盘能反映真实推送成功率。
-        # 静默（quiet hours）和未配置渠道的场景不写入，避免污染统计。
-        # 用 getattr 兼容测试中 __new__ 跳过 __init__ 的场景
-        repo = getattr(self, "_repo", None)
-        if repo is not None:
-            try:
-                failed_channels = [r.channel for r in results if not r.success]
-                is_any_failed = bool(failed_channels)
-                level = "error" if is_any_failed else "info"
-                message = f"{event.type.value} → {ok}/{len(results)} 渠道成功"
-                if is_any_failed:
-                    message += f"，失败渠道: {','.join(failed_channels)}"
-                repo.save_event({
-                    "type": event.type.value,
-                    "task_id": event.task_id,
-                    "item_id": event.item_id,
-                    "stage": "notify",
-                    "level": level,
-                    "message": message,
-                    "payload": None,
-                })
-            except Exception as log_err:
-                # 落库失败不影响推送主流程，仅记录告警
-                logger.warning(f"[NotifierHub] 写入 notify 事件失败: {log_err}")
+        logger.info(f"推送 {event.type.value} → {ok}/{len(results)} 渠道成功")
+        self._record_notify_event(event, results, ok)
         return list(results)
 
     def attach(self, bus: "EventBus", events: set[EventType] | None = None) -> None:

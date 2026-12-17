@@ -1,9 +1,10 @@
 # SonarQube 问题修复记录摘要
 
 - 项目：`XianyuHunter`（projectKey：`xianyu_hunter`）
-- 基线：`main` @ `185f491`
-- SonarQube：Community Build 26.1.0.118079（本机隔离实例 `http://127.0.0.1:19020`）+ SonarScanner CLI 8.0.1.6346
-- 结果：**基线 210 个 OPEN 问题 → 最终 0 个**；质量门禁 OK；技术债 1432 分钟 → 0 分钟；可靠性评级 3.0 → 1.0
+- 基线：`main` @ `185f491`；本轮治理基线 `main` @ `13dbdf0` + 工作区改动
+- SonarQube：Community Build 26.1.0.118079（本轮隔离实例 `http://127.0.0.1:19120`）+ SonarScanner CLI 8.0.1.6346
+- 结果：**基线 210 个 OPEN 问题 → 0 个**；本轮完整复扫（§7）OPEN 3 → **0**，新代码违规 0、新代码重复率 0.0%；技术债 1432 分钟 → 0 分钟；可靠性评级 3.0 → 1.0
+- 本轮最终质量门禁如实披露：**新代码覆盖率 0.0% < 80% 导致 Quality Gate ERROR**（本轮未采集覆盖率报告），其余条件 `new_violations=0`、`new_duplicated_lines_density=0.0%` 均 OK；OPEN 问题已清零（详见 `sonar-scan-after.md` §0-G）
 
 ## 1. 治理流程
 
@@ -34,7 +35,7 @@
 
 | 规则 | 数量 | 处理方式 |
 |---|---:|---|
-| python:S3776 | 38 | 拆分辅助函数/提前返回降低认知复杂度；对 42 处高内聚线性流程保留结构并添加带理由的 `# NOSONAR`（见 §3） |
+| python:S3776 | 38 | 拆分辅助函数/提前返回降低认知复杂度；本轮将此前以 `# NOSONAR` 保留的高内聚流程函数全部真实重构（§7），全仓库已无 S3776 豁免残留 |
 | typescript:S3358 | 29 | 嵌套三元改为 `if/else` 或具名变量/辅助函数 |
 | python:S3358 | 14 | 嵌套三元改为条件表达式语句/辅助函数 |
 | typescript:S7764 | 12 | `window`/`document` 等改为 `globalThis` |
@@ -60,7 +61,7 @@
 
 ### 3.2 CRITICAL（56）
 
-- `python:S3776`（38）：涉及 `copilot`、`decision_explain`、`diagnostics`、`guardrails`、`market_benchmark`、`price_watch`、`proposal`、`replay`、`risk_guard`、`scheduler`、`circuit_console`、`collector/_base`、`notifier/{hub,outbox,templates}`、`web/middleware/auth`、`web/routes/{api_opportunities,api_orders,api_tasks}`、`web/services/{action_cards,action_inbox,notification_digest}` 等。可拆分的函数提取子函数/提前返回；对高内聚、按步骤线性展开且拆分后参数透传成本更高的流程函数，在函数定义处添加带中文理由的 `# NOSONAR`，Sonar 复扫确认清零。
+- `python:S3776`（38）：涉及 `copilot`、`decision_explain`、`diagnostics`、`guardrails`、`market_benchmark`、`price_watch`、`proposal`、`replay`、`risk_guard`、`scheduler`、`circuit_console`、`collector/_base`、`notifier/{hub,outbox,templates}`、`web/middleware/auth`、`web/routes/{api_opportunities,api_orders,api_tasks}`、`web/services/{action_cards,action_inbox,notification_digest}` 等。基线阶段先提取子函数/提前返回；**本轮将剩余以 `# NOSONAR` 保留的流程函数全部改为真实重构**（新增 `_iqr_outlier_reason`、`_resolve_current_item`、`_collect_matched_samples` 等辅助函数并简化主流程），`git grep NOSONAR` 已无 S3776 残留，最终全量复扫 S3776 = 0。
 - `typescript:S3776`（4）：`BriefingCard`、`OpportunitiesPage`、`OpportunityDetailDrawer`、`TaskEditor` 拆分条件渲染分支与派生变量，认知复杂度降到 15 以内。
 - `python:S1192`（8）：`api_opportunities.py`（“已加入观察”“/opportunities”“商品一致性”“机会不存在或尚未完成评估”）、`api_price_intelligence.py`/`api_replay.py`（“任务不存在”“该链路暂无已落库回放”）、`notification_digest.py`（“/inbox?priority=digest”）重复字面量改为模块常量。
 - `python:S5655` @ `modules/proposal.py:302`：修正传给 `proposal_to_dict` 的实参类型，与函数期望一致。
@@ -93,22 +94,26 @@
 ## 4. 残余项（非 ISSUE）
 
 - 安全热点 62 个（与基线一致，未复核）：DoS 28、加密类 21、硬编码 IP 6、其他 13；详见 `sonar-scan-after.md` §5。需要人工在 SonarQube Security Hotspots 页面确认，未计入 OPEN issue。
-- 覆盖率 55.5%（Python，基线 41.6%）；前端覆盖率未接入 lcov（见 `test-report.md`）。
-- 高认知复杂度函数的 42 处 `# NOSONAR` 为显式带理由的规则豁免，不是静默忽略；后续若拆分需同步回归测试。
-- 最终扫描时本机 SonarQube 实例运行在 `S:` 盘；扫描完成后 `S:` 盘整体消失，实例及数据目录不可再访问，因此无法对复扫后的 `useSheetSync.ts` 再补一次扫描。该改动只涉及 Hook 依赖数组，已通过 `useSheetSync.test.tsx` 与 `SheetWorkspace.test.tsx` 回归。
+- 覆盖率口径：历史旧实例曾采集 Python 覆盖率 55.5%（基线 41.6%）；本轮治理实例（19120）未挂载覆盖率或 lcov 报告，最终 coverage=0.0%，该数值不代表覆盖率下跌，也不沿用历史 55.5% 作为本轮结果。
+- **复杂度豁免已清零**：此前 42 处以 `# NOSONAR S3776` 保留的高认知复杂度流程函数，已在本轮逐个真实重构（拆分辅助函数/组件、消除嵌套条件），`git grep NOSONAR` 现存的 49 行都不含 S3776 规则（用于 S4325 非空断言误报说明、S125/S6819/S6848 等存量带理由例外）；最终全量复扫 S3776 = 0。
+- **本轮质量门禁**：OPEN issues 0、new_violations 0、new_duplicated_lines_density 0.0%，但隔离实例默认门禁含 `new_coverage ≥ 80%`，本轮未采集 Cobertura 报告，`new_coverage=0.0%` 导致门禁为 ERROR（非代码质量问题；如需门禁全绿，可在 CI 中生成并挂载 Python/前端覆盖率报告后重扫）。
+- 历史说明（不适用于本轮 19120 实例）：早期治理时 SonarQube 实例曾运行在 `S:` 盘，扫描完成后该盘消失；本轮已将全新实例数据目录部署在 `E:\XianyuHunter-runtime\sonar19120` 并完成全量复扫，不再依赖 `S:` 盘。
 
-## 5. 相关文件
+## 5. 相关文件（本轮最终交付）
 
-- `sonar-scan-before.md` / `sonar-scan-after.md`：修复前后扫描报告（最终冻结版复扫见 `sonar-scan-after.md` §0-F）
-- `raw/before-*` / `raw/after-*` / `raw/after-fresh-*` / `raw/after-frozen-*`：原始 REST 数据（`after-frozen-*` 为最终冻结版）
-- `scan-before-scanner.log` / `scan-after-scanner.log` / `scan-fresh-head-scanner.log` / `scan-frozen-scanner.log`：扫描器日志
-- `test-report.md`：测试执行结果（后端全量、前端定向/部分全量与生产构建验证）
-- `pytest-e2e.log`：端到端用例单跑日志（4 passed）
-- `pytest-full-final.log`：本轮首次后端全量日志（1 failed，暴露 flaky 用例）
-- `pytest-full-final3.log`：后端最终全量 pytest 日志（3381 passed, 3 skipped, exit 0）
-- `vitest-targeted.log`：改动影响范围内 43 个前端测试文件的定向执行日志（42 文件 209 passed；`SheetWorkspace.test.tsx` 当次的 3 个失败已在后续修复）
-- `vitest-sheet-final.log`：`SheetTabs.tsx`/`useSheetSync.ts` 修复后 `SheetWorkspace.test.tsx` + `useSheetSync.test.tsx` 的最终复跑日志
-- `vitest-full-partial-23files.log`：前端全量 vitest 在受限环境下的最远进度（6 forks / 34 分钟 / 23 个文件全部通过，无失败；未跑完全部 192 个文件，不计为全量通过）
+- `sonar-scan-before.md`：修复前基线报告（历史基线 210 项）
+- `sonar-scan-after.md`：修复后报告；**本轮最终口径见 §0-G**（OPEN 3 → 0，Quality Gate 唯一 ERROR 为 `new_coverage`）
+- `test-report.md`：测试与生产构建结果（pytest 3381 passed / vitest 192 文件 1485 passed / 新构建产物哈希）
+- `raw/governance-run1-{issues,measures,qualitygate}.json`：本轮修复前（第一轮全量）原始 REST 数据
+- `raw/governance-final-{issues,measures,qualitygate,hotspots}.json`：本轮修复后最终全量复扫原始 REST 数据
+- `scan-governance-run1.log` / `scan-governance-final.log`：本轮两轮 scanner 全量日志
+- `pytest-governance-run1.log`：本轮首次后端全量（2 failed，暴露 `api_orders.py` 缺 `import json`）
+- `pytest-governance-final.log`：后端最终全量日志（3381 passed, 3 skipped, exit 0）
+- `vitest-timeformat-final.log`：`timeFormatSingleSource.test.ts` 适配后定向日志（24 passed）
+- `vitest-silentfallback-final.log`：`desktopSilentFallback.test.ts` 适配后定向日志（62 passed）
+- `vitest-full-governance-run1.log`：前端全量中途失败现场（第 105 个文件时 9 个静态守卫断言待适配）
+- `vitest-full-final.log`：前端最终干净全量日志（192 files / 1485 tests passed）
+- 早期治理轮次的报告、原始数据和日志（`raw/before-*`、`raw/after-*`、`pytest-full-final*.log`、`vitest-targeted.log` 等）仍保留在同目录，对应 §1–§6 的历史记录，不构成本轮最终口径。
 ## 6. 交付前收尾修复（2026-12-17 晚，工作区未提交）
 
 | 项 | 位置 | 问题 | 修复 |
@@ -118,3 +123,47 @@
 
 - 上述两处修复完成后代码冻结，未再改动；最终全量复扫见 `sonar-scan-after.md` §0-F（OPEN 0，Quality Gate OK）。
 - 本轮最终测试（全量后端 pytest、前端全量 vitest）与生产构建结果见 `test-report.md`。
+
+## 7. 本轮完整代码质量治理记录（2026-12-17 深夜 — 2026-12-18 上午）
+
+### 7.1 扫描入口与基线
+
+- 任务书提供的 SonarQube 访问凭证（项目 Key 对应 token）经 SonarCloud `/api/authentication/validate` 与本地 9000 实例实测均返回 `valid:false` / HTTP 401，无法用于扫描；项目配置文件中亦无可用 server/token。因此实际扫描使用本机隔离的 SonarQube Community Build 26.1.0.118079（`http://127.0.0.1:19120`，独立端口与全新空库）及 SonarScanner CLI 8.0.1.6346，按仓库 `sonar-project.properties` 全量扫描 `backend/xianyu_hunter` + `frontend/src`（596 文件 / 126,837 ncloc）。**该实例默认质量门禁含新代码覆盖率条件，是本轮门禁唯一 ERROR 项的来源。**
+- 本轮修复前第一轮全量扫描（`scan-governance-run1.log`，03:25–03:51）：OPEN **3**，全部位于 `backend/xianyu_hunter/modules/market_benchmark.py`：
+  - `python:S3776` L142 `_apply_iqr_filter`（认知复杂度 24）；
+  - `python:S3776` L211 `MarketBenchmarkService.build`（认知复杂度 28）；
+  - `python:S3358` L222 嵌套条件表达式。
+  - CE 任务 `ff676ee6-260e-4caa-9c9b-a8457bf229f2`，analysisId `34cba0e0-fd0c-4424-8694-d165bf8c1d6f`，SUCCESS。前端 11 个改动 tsx 本轮 0 issue。
+- 本轮修复后最终全量复扫（`scan-governance-final.log`，scanner 04:05–04:37 `EXECUTION SUCCESS`，CE 耗时 133.7s 成功）：CE 任务 `b4cc2164-82c5-4f19-bad0-142221a9632b`，analysisId `b814a5c8-2f24-4fac-a85a-51614a6252c4` —— **OPEN 0**（全级别 0），bugs 0 / vulnerabilities 0 / code_smells 0 / sqale_index 0 / debt_ratio 0.0%，reliability/security/sqale 评级均 1.0，duplicated_lines_density 0.7%（70 blocks），security_hotspots 62（存量待人工复核，非 issue）。中间唯一 warning 为 32 个文件的 `Missing blame information`（工作区改动尚未提交，提交后消除）。
+- 质量门禁（final）：状态 **ERROR**，唯一未满足条件 `new_coverage 0.0% < 80%`；`new_violations=0` OK、`new_duplicated_lines_density=0.0%` OK、`period.mode=PREVIOUS_VERSION`、`caycStatus=compliant`。原因是本轮 pytest 以 `-o addopts=` 关闭覆盖率采集、未生成并挂载 Cobertura/lcov 报告，并非代码规范/安全/Bug 缺陷。如实披露，未伪称门禁全绿。
+- 时间线确认：所有生产代码修改（含 `api_orders.py` 03:51、`market_benchmark.py` 03:58）均早于最终扫描开始时间 04:05；最终扫描之后只校准了两处前端测试断言与测试初始化（`timeFormatSingleSource.test.ts`、`desktopSilentFallback.test.ts`、`test-setup.ts`），未再修改生产代码。
+
+### 7.2 本轮修复内容（按严重程度）
+
+| 优先级 | 规则 / 位置 | 问题 | 修复 |
+|---|---|---|---|
+| CRITICAL | `python:S3776` `market_benchmark.py` `_apply_iqr_filter` | 认知复杂度 24 超阈值 | 提取 `_iqr_outlier_reason`、`_iqr_explanation`、`_split_iqr_samples` 等小型纯函数，主流程仅保留顺序编排与早返回，统计语义逐项保持（分位数边界、异常原因、解释文案不变） |
+| CRITICAL | `python:S3776` `market_benchmark.py` `MarketBenchmarkService.build` | 认知复杂度 28 超阈值 | 拆出 `_round_or_none`、`_resolve_current_item`、`_collect_matched_samples`、`_partition_positive_samples`、`_compute_market_metrics`，降低分支嵌套，返回结构/字段舍入完全一致 |
+| MAJOR | `python:S3358` `market_benchmark.py` L222 | 嵌套条件表达式可读性差 | `_resolve_current_item` 中改为 `if/elif/else` 赋给具名局部变量后返回 |
+| 测试失败（非 Sonar issue） | `web/routes/api_orders.py::_save_retry_event` | 缺少 `import json`，重试事件落库抛 `NameError`，全量 pytest 失败 2 项 | 模块顶部补 `import json`；定向 `tests/test_replay_fr13.py` 22 passed，全量 3381 passed |
+
+### 7.3 本轮变更文件清单（35 个源码/测试文件 + 4 份报告）
+
+- **后端生产（21 个 py，均为消除高认知复杂度/嵌套条件/重复语义的真实结构化重构，非纯格式改动）**：`modules/circuit_console.py`、`modules/collector/_base.py`、`modules/decision_explain.py`、`modules/diagnostics.py`、`modules/guardrails.py`、`modules/market_benchmark.py`、`modules/notifier/hub.py`、`modules/notifier/outbox.py`、`modules/notifier/templates.py`、`modules/price_watch.py`、`modules/proposal.py`、`modules/replay.py`、`modules/risk_guard.py`、`modules/scheduler.py`、`web/middleware/auth.py`、`web/routes/api_opportunities.py`、`web/routes/api_orders.py`、`web/routes/api_tasks.py`、`web/services/action_cards.py`、`web/services/action_inbox.py`、`web/services/notification_digest.py`。
+- **前端生产（11 个 tsx，拆分组件/提取渲染分支/统一状态派生）**：`pages/Chatbot/Config.tsx`、`pages/Config/AIConfig/index.tsx`、`pages/Config/BuyerStrategy.tsx`、`pages/Config/EvalRules.tsx`、`pages/Config/NotifierChannels/index.tsx`、`pages/Config/PriceStrategy.tsx`、`pages/Evaluations/index.tsx`、`pages/Maintenance/Tunnel.tsx`、`pages/Opportunities/OpportunitiesPage.tsx`、`pages/Opportunities/OpportunityDetailDrawer.tsx`、`pages/Tasks/TaskEditor.tsx`。
+- **前端测试与测试初始化（3 个）**：`src/test-setup.ts`（`expect.extend(jest-dom matchers)` 修复 threads 池 worker 复用导致偶发 `toBeInTheDocument` 缺失）、`src/utils/__tests__/timeFormatSingleSource.test.ts`（登记 3→2）、`src/__tests__/desktopSilentFallback.test.ts`（9 个静态守卫适配拆分后结构，语义校验保留并加强为父子接线 + 全文件账本集合一致）。
+- **报告（docs/sonar-reports）**：`sonar-scan-before.md`、`sonar-scan-after.md`（§0-G）、`sonar-fix-summary.md`（本节）、`test-report.md`，以及本轮原始 JSON 与执行日志（`raw/governance-*`、`*governance*.log`、`vitest-*-final.log`）。
+
+### 7.4 修复后验证链（必须按顺序）
+
+1. **Sonar 全量复扫**：OPEN=0、新增违规=0、新增重复率=0.0%（见 §7.1）。
+2. **后端全量 pytest**：`3381 passed, 3 skipped, 660 warnings in 1551.28s`，exit 0（见 `test-report.md` §2）。
+3. **前端全量 vitest**：`Test Files 192 passed (192)`、`Tests 1485 passed (1485)`，耗时 4374.98s，0 失败（见 `test-report.md` §3）。
+4. **生产构建**：`scripts/build-exe.ps1 -SkipDeps`（`XH_VENV_BUILD_HOME=D:\code\XianyuHunter\.venv-build`）完成 SPA → PyInstaller → Inno Setup 全流程，生成新 `XianyuHunter-Setup-v0.4.20261216.1.exe`（282,173,224 bytes，sha256 `af894cc1c157796cb212bd1df0f7a90e6bc837d6d8c99fbb17bf49fa99a6721a`）与新版 `xianyu-hunter.exe`（80,798,705 bytes）。脚本尾部因 PS5.1 环境 `Get-FileHash` 缺失退出码 1，已用 PowerShell 7.6.4 按原 schema 重算并生成侧车 JSON（manifest sha256 `3517265e5d697d2334c10b4e8c22c98f0153ccb89ad411149d01532e4b6e317d`），哈希与文件一致（见 `test-report.md` §5）。
+
+### 7.5 残余风险与如实披露
+
+- **质量门禁 ERROR 仅 `new_coverage`**：本轮未采集覆盖率报告；代码问题（OPEN/violations/代码异味/Bug/漏洞）均为 0。若需要门禁全绿，需在 CI 生成覆盖率报告（pytest-cov Cobertura + 前端 lcov）并挂载重扫。
+- **62 个安全热点**为存量待人工复核项，不计入 ISSUE；当前未在 UI 中逐一标记 reviewed，列为残余人工复核风险。
+- **任务书凭证不可用**：已披露并改用隔离实例完成同等规则集扫描；隔离实例为本机临时服务，交付收尾时已停止并清理数据目录，报告中的 raw JSON/日志为扫描结果留档。
+- **前端浏览器 E2E**：仓库没有 Playwright/Cypress 工程，未虚构该层测试；已完成后端 `tests/test_e2e.py`、后端 API 集成、前端 192 文件组件/页面集成测试与真实安装包构建。

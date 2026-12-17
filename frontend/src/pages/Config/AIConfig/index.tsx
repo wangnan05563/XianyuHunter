@@ -45,7 +45,422 @@ const SOURCE_LABELS: Record<AIConfigSource, string> = {
 
 const EMPTY_CONFIG = normalizeAIConfig(null)
 
-function AIConfigPage() { // NOSONAR S3776：页面级容器组件，主体为组合式子组件与条件渲染；再拆分需跨组件传参与状态提升，回归风险大于收益
+function AIConfigHeader({
+  headerStyle,
+  tertiaryColor,
+  configLoading,
+  failedConfig,
+  dirtyCount,
+  dirtyLabel,
+  validationError,
+  configSaving,
+  hasConfig,
+  canSave,
+  canReset,
+  onReset,
+  onSave,
+}: {
+  readonly headerStyle: CSSProperties
+  readonly tertiaryColor: string
+  readonly configLoading: boolean
+  readonly failedConfig: boolean
+  readonly dirtyCount: number
+  readonly dirtyLabel: string
+  readonly validationError: string | null
+  readonly configSaving: boolean
+  readonly hasConfig: boolean
+  readonly canSave: boolean
+  readonly canReset: boolean
+  readonly onReset: () => void
+  readonly onSave: () => void
+}) {
+  const dirty = !configLoading && !failedConfig && dirtyCount > 0
+  const resetTip = dirtyCount > 0 ? '放弃本页未保存的修改并恢复服务端配置' : '当前没有可重置的修改'
+  const saveTip = validationError ?? (dirtyCount === 0 ? '当前没有需要保存的修改' : '保存 AI 服务配置')
+  return (
+    <header style={headerStyle} data-testid="ai-config-header" className="ai-config-header">
+      <div className="ai-config-header-title">
+        <h1 style={{ margin: 0, fontSize: 20, lineHeight: 1.4 }}>AI 服务</h1>
+        <div style={{ marginTop: 3, fontSize: 12, color: tertiaryColor }}>
+          配置 LLM 与 Embedding 服务，查看今日用量并设置调用预算
+        </div>
+      </div>
+      <Space wrap align="center" className="ai-config-header-actions">
+        <Tag color={dirty ? 'orange' : undefined} data-testid="ai-dirty-count" aria-live="polite">
+          {dirtyLabel}
+        </Tag>
+        <TipButton
+          tip={resetTip}
+          icon={<UndoOutlined />}
+          onClick={onReset}
+          disabled={!canReset}
+          data-testid="ai-reset-config"
+        >
+          重置
+        </TipButton>
+        <TipButton
+          tip={saveTip}
+          type="primary"
+          icon={<SaveOutlined />}
+          onClick={onSave}
+          loading={configSaving}
+          disabled={hasConfig && !canSave}
+          data-testid="ai-save-config"
+        >
+          保存配置
+        </TipButton>
+      </Space>
+      {validationError && (
+        <Alert
+          type="error"
+          showIcon
+          message={validationError}
+          style={{ width: '100%', marginTop: 4 }}
+          data-testid="ai-config-validation"
+        />
+      )}
+    </header>
+  )
+}
+
+function AiToggleCard({
+  config,
+  toggleSaving,
+  configSaving,
+  onToggle,
+  statusUnknown,
+}: {
+  readonly config: AIConfigData | null
+  readonly toggleSaving?: boolean
+  readonly configSaving?: boolean
+  readonly onToggle?: (checked: boolean) => void
+  readonly statusUnknown?: boolean
+}) {
+  if (statusUnknown || !config) {
+    return (
+      <Card style={{ marginBottom: 16, border: '2px solid var(--xh-border-secondary)' }}>
+        <div className="ai-toggle-row">
+          <div>
+            <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+              AI 功能总开关
+              <Tag color="default">状态未知</Tag>
+            </h3>
+            <p style={{ marginTop: 4, color: 'var(--xh-text-tertiary)', margin: '4px 0 0' }}>
+              配置未加载成功，无法确认服务端当前开关状态；为避免误操作，开关暂不可用。
+            </p>
+          </div>
+          <Switch
+            aria-label="AI 功能总开关"
+            checked={false}
+            disabled
+            checkedChildren="ON"
+            unCheckedChildren="OFF"
+            style={{ minWidth: 80 }}
+          />
+        </div>
+      </Card>
+    )
+  }
+  return (
+    <Card
+      style={{
+        marginBottom: 16,
+        border: '2px solid var(--xh-border-secondary)',
+        background: 'var(--xh-bg-spotlight)',
+      }}
+    >
+      <div className="ai-toggle-row">
+        <div>
+          <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
+            AI 功能总开关
+            <Tag color={config.ai_enabled ? 'success' : 'error'}>
+              {config.ai_enabled ? '已开启' : '已关闭'}
+            </Tag>
+          </h3>
+          <p style={{ marginTop: 4, color: 'var(--xh-text-tertiary)', margin: '4px 0 0' }}>
+            关闭后 AI 建任务、AI 成色评估/深度分析与「测试连接」会直接返回「AI 功能已关闭」，
+            不再消耗 token；后台任务的自动评估会跳过 AI 沿用规则结果，
+            AI 对话助手与 Embedding 向量服务不受本开关影响
+          </p>
+        </div>
+        <Switch
+          aria-label="AI 功能总开关"
+          checked={config.ai_enabled}
+          onChange={onToggle}
+          checkedChildren="ON"
+          unCheckedChildren="OFF"
+          loading={toggleSaving}
+          disabled={configSaving}
+          style={{ minWidth: 80 }}
+        />
+      </div>
+    </Card>
+  )
+}
+
+function AiUsageSection({
+  usageLoading,
+  failedUsage,
+  usageError,
+  usageReady,
+  usage,
+  budgetSaving,
+  budgetDirty,
+  onRetryUsage,
+  onBudgetChange,
+  onSaveBudget,
+}: {
+  readonly usageLoading: boolean
+  readonly failedUsage: boolean
+  readonly usageError: string
+  readonly usageReady: boolean
+  readonly usage: AIUsage | null
+  readonly budgetSaving: boolean
+  readonly budgetDirty: boolean
+  readonly onRetryUsage: () => void
+  readonly onBudgetChange: (patch: Partial<AIUsage['budget']>) => void
+  readonly onSaveBudget: () => void
+}) {
+  if (usageLoading) {
+    return (
+      <Card className="ai-usage-loading" data-testid="ai-usage-loading">
+        <Spin size="small" />
+        <span>正在加载用量数据…</span>
+      </Card>
+    )
+  }
+  if (failedUsage) {
+    return (
+      <FetchFailedHint
+        source={SOURCE_LABELS.usage}
+        description={`${usageError}。为避免把内置默认值当成真实用量或按它保存预算，本区块暂不展示。`}
+        onRetry={onRetryUsage}
+      />
+    )
+  }
+  if (!usageReady || !usage) return null
+  return (
+    <>
+      <UsageStats usage={usage} />
+      <BudgetSettings
+        budget={usage.budget}
+        onBudgetChange={onBudgetChange}
+        saving={budgetSaving}
+        dirty={budgetDirty}
+        onSave={onSaveBudget}
+      />
+    </>
+  )
+}
+
+function AiConfigEditable({
+  config,
+  showApiKey,
+  onToggleShowApiKey,
+  updateConfig,
+  testing,
+  testResult,
+  onTestConnection,
+  embTesting,
+  embTestResult,
+  onTestEmbeddingConnection,
+  onApplyPreset,
+  onApplyEmbeddingPreset,
+}: {
+  readonly config: AIConfigData
+  readonly showApiKey: boolean
+  readonly onToggleShowApiKey: () => void
+  readonly updateConfig: (patch: Partial<AIConfigData>) => void
+  readonly testing: boolean
+  readonly testResult: TestResult | null
+  readonly onTestConnection: () => void
+  readonly embTesting: boolean
+  readonly embTestResult: EmbeddingTestResult | null
+  readonly onTestEmbeddingConnection: () => void
+  readonly onApplyPreset: (presetKey: keyof typeof PRESETS) => void
+  readonly onApplyEmbeddingPreset: (presetKey: keyof typeof EMBEDDING_PRESETS) => void
+}) {
+  return (
+    <div
+      className="ai-config-editable"
+      style={{
+        opacity: config.ai_enabled ? 1 : 0.5,
+        pointerEvents: config.ai_enabled ? 'auto' : 'none',
+      }}
+      aria-disabled={!config.ai_enabled}
+    >
+      {!config.ai_enabled && (
+        <div className="ai-config-disabled-overlay">
+          <Text strong style={{ fontSize: 18, color: 'var(--xh-text-tertiary)' }}>
+            AI 功能已关闭，以下配置不可用
+          </Text>
+        </div>
+      )}
+
+      <Tabs
+        destroyOnHidden={false}
+        items={[
+          {
+            key: 'ai-service',
+            label: 'AI 服务配置',
+            children: (
+              <ModelConfigForm
+                config={config}
+                onConfigChange={updateConfig}
+                showApiKey={showApiKey}
+                onToggleShowApiKey={onToggleShowApiKey}
+                onApplyPreset={onApplyPreset}
+                testing={testing}
+                testResult={testResult}
+                onTestConnection={onTestConnection}
+              />
+            ),
+          },
+          {
+            key: 'embedding-service',
+            label: 'Embedding 向量服务配置',
+            children: (
+              <EmbeddingConfigForm
+                config={config}
+                onConfigChange={updateConfig}
+                showApiKey={showApiKey}
+                onToggleShowApiKey={onToggleShowApiKey}
+                onApplyPreset={onApplyEmbeddingPreset}
+                testing={embTesting}
+                testResult={embTestResult}
+                onTestConnection={onTestEmbeddingConnection}
+              />
+            ),
+          },
+        ]}
+      />
+    </div>
+  )
+}
+
+function AiConfigBody({
+  configLoading,
+  configError,
+  failedConfig,
+  configReady,
+  config,
+  usageLoading,
+  failedUsage,
+  usageError,
+  usageReady,
+  usage,
+  toggleSaving,
+  configSaving,
+  budgetSaving,
+  budgetDirty,
+  showApiKey,
+  testing,
+  testResult,
+  embTesting,
+  embTestResult,
+  onRetryConfig,
+  onRetryUsage,
+  onToggleAI,
+  onToggleShowApiKey,
+  updateConfig,
+  onTestConnection,
+  onTestEmbeddingConnection,
+  onApplyPreset,
+  onApplyEmbeddingPreset,
+  onBudgetChange,
+  onSaveBudget,
+}: {
+  readonly configLoading: boolean
+  readonly configError: string
+  readonly failedConfig: boolean
+  readonly configReady: boolean
+  readonly config: AIConfigData | null
+  readonly usageLoading: boolean
+  readonly failedUsage: boolean
+  readonly usageError: string
+  readonly usageReady: boolean
+  readonly usage: AIUsage | null
+  readonly toggleSaving: boolean
+  readonly configSaving: boolean
+  readonly budgetSaving: boolean
+  readonly budgetDirty: boolean
+  readonly showApiKey: boolean
+  readonly testing: boolean
+  readonly testResult: TestResult | null
+  readonly embTesting: boolean
+  readonly embTestResult: EmbeddingTestResult | null
+  readonly onRetryConfig: () => void
+  readonly onRetryUsage: () => void
+  readonly onToggleAI: (checked: boolean) => void
+  readonly onToggleShowApiKey: () => void
+  readonly updateConfig: (patch: Partial<AIConfigData>) => void
+  readonly onTestConnection: () => void
+  readonly onTestEmbeddingConnection: () => void
+  readonly onApplyPreset: (presetKey: keyof typeof PRESETS) => void
+  readonly onApplyEmbeddingPreset: (presetKey: keyof typeof EMBEDDING_PRESETS) => void
+  readonly onBudgetChange: (patch: Partial<AIUsage['budget']>) => void
+  readonly onSaveBudget: () => void
+}) {
+  if (configLoading) {
+    return (
+      <div className="ai-config-loading" data-testid="ai-config-loading">
+        <Spin size="large" />
+        <span>正在加载 AI 服务配置…</span>
+      </div>
+    )
+  }
+  if (failedConfig) {
+    return (
+      <>
+        <FetchFailedHint
+          source={SOURCE_LABELS.config}
+          description={`${configError}。为避免把内置默认值当成服务端配置并误保存，表单暂不展示；请重试后再操作。`}
+          onRetry={onRetryConfig}
+        />
+        <AiToggleCard config={null} statusUnknown />
+      </>
+    )
+  }
+  if (!configReady || !config) return null
+  return (
+    <>
+      <AiToggleCard
+        config={config}
+        toggleSaving={toggleSaving}
+        configSaving={configSaving}
+        onToggle={onToggleAI}
+      />
+      <AiConfigEditable
+        config={config}
+        showApiKey={showApiKey}
+        onToggleShowApiKey={onToggleShowApiKey}
+        updateConfig={updateConfig}
+        testing={testing}
+        testResult={testResult}
+        onTestConnection={onTestConnection}
+        embTesting={embTesting}
+        embTestResult={embTestResult}
+        onTestEmbeddingConnection={onTestEmbeddingConnection}
+        onApplyPreset={onApplyPreset}
+        onApplyEmbeddingPreset={onApplyEmbeddingPreset}
+      />
+      <AiUsageSection
+        usageLoading={usageLoading}
+        failedUsage={failedUsage}
+        usageError={usageError}
+        usageReady={usageReady}
+        usage={usage}
+        budgetSaving={budgetSaving}
+        budgetDirty={budgetDirty}
+        onRetryUsage={onRetryUsage}
+        onBudgetChange={onBudgetChange}
+        onSaveBudget={onSaveBudget}
+      />
+    </>
+  )
+}
+
+function AIConfigPage() {
   const { token } = theme.useToken()
   const { message, modal } = AntdApp.useApp()
   const { failed, mark, isFailed } = useFailedSources<AIConfigSource>()
@@ -324,7 +739,7 @@ function AIConfigPage() { // NOSONAR S3776：页面级容器组件，主体为�
     }
   }
 
-  const canSave = Boolean(config && config.ai_enabled && dirtyCount > 0 && !validationError && !configSaving)
+  const canSave = Boolean(config?.ai_enabled && dirtyCount > 0 && !validationError && !configSaving)
   const canReset = Boolean(config && dirtyCount > 0 && !configSaving)
   let dirtyLabel: string
   if (configLoading) {
@@ -353,215 +768,57 @@ function AIConfigPage() { // NOSONAR S3776：页面级容器组件，主体为�
 
   return (
     <div className="page-container" data-testid="ai-config-page">
-      <header style={headerStyle} data-testid="ai-config-header" className="ai-config-header">
-        <div className="ai-config-header-title">
-          <h1 style={{ margin: 0, fontSize: 20, lineHeight: 1.4 }}>AI 服务</h1>
-          <div style={{ marginTop: 3, fontSize: 12, color: token.colorTextTertiary }}>
-            配置 LLM 与 Embedding 服务，查看今日用量并设置调用预算
-          </div>
-        </div>
-        <Space wrap align="center" className="ai-config-header-actions">
-          <Tag
-            color={!configLoading && !isFailed('config') && dirtyCount > 0 ? 'orange' : undefined}
-            data-testid="ai-dirty-count"
-            aria-live="polite"
-          >
-            {dirtyLabel}
-          </Tag>
-          <TipButton
-            tip={dirtyCount > 0 ? '放弃本页未保存的修改并恢复服务端配置' : '当前没有可重置的修改'}
-            icon={<UndoOutlined />}
-            onClick={handleReset}
-            disabled={!canReset}
-            data-testid="ai-reset-config"
-          >
-            重置
-          </TipButton>
-          <TipButton
-            tip={validationError ?? (dirtyCount === 0 ? '当前没有需要保存的修改' : '保存 AI 服务配置')}
-            type="primary"
-            icon={<SaveOutlined />}
-            onClick={() => { void handleSaveConfig() }}
-            loading={configSaving}
-            disabled={Boolean(config) && !canSave}
-            data-testid="ai-save-config"
-          >
-            保存配置
-          </TipButton>
-        </Space>
-        {validationError && (
-          <Alert
-            type="error"
-            showIcon
-            message={validationError}
-            style={{ width: '100%', marginTop: 4 }}
-            data-testid="ai-config-validation"
-          />
-        )}
-      </header>
-
-      {configLoading && (
-        <div className="ai-config-loading" data-testid="ai-config-loading">
-          <Spin size="large" />
-          <span>正在加载 AI 服务配置…</span>
-        </div>
-      )}
-
-      {!configLoading && isFailed('config') && (
-        <FetchFailedHint
-          source={SOURCE_LABELS.config}
-          description={`${configError}。为避免把内置默认值当成服务端配置并误保存，表单暂不展示；请重试后再操作。`}
-          onRetry={() => { void loadConfig() }}
-        />
-      )}
-
-      {!configLoading && isFailed('config') && (
-        <Card style={{ marginBottom: 16, border: '2px solid var(--xh-border-secondary)' }}>
-          <div className="ai-toggle-row">
-            <div>
-              <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-                AI 功能总开关
-                <Tag color="default">状态未知</Tag>
-              </h3>
-              <p style={{ marginTop: 4, color: 'var(--xh-text-tertiary)', margin: '4px 0 0' }}>
-                配置未加载成功，无法确认服务端当前开关状态；为避免误操作，开关暂不可用。
-              </p>
-            </div>
-            <Switch
-              aria-label="AI 功能总开关"
-              checked={false}
-              disabled={!!failed.config}
-              checkedChildren="ON"
-              unCheckedChildren="OFF"
-              style={{ minWidth: 80 }}
-            />
-          </div>
-        </Card>
-      )}
-
-      {configReady && config && (
-        <>
-          <Card
-            style={{
-              marginBottom: 16,
-              border: '2px solid var(--xh-border-secondary)',
-              background: 'var(--xh-bg-spotlight)',
-            }}
-          >
-            <div className="ai-toggle-row">
-              <div>
-                <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
-                  AI 功能总开关
-                  <Tag color={config.ai_enabled ? 'success' : 'error'}>
-                    {config.ai_enabled ? '已开启' : '已关闭'}
-                  </Tag>
-                </h3>
-                <p style={{ marginTop: 4, color: 'var(--xh-text-tertiary)', margin: '4px 0 0' }}>
-                  关闭后 AI 建任务、AI 成色评估/深度分析与「测试连接」会直接返回「AI 功能已关闭」，
-                  不再消耗 token；后台任务的自动评估会跳过 AI 沿用规则结果，
-                  AI 对话助手与 Embedding 向量服务不受本开关影响
-                </p>
-              </div>
-              <Switch
-                aria-label="AI 功能总开关"
-                checked={config.ai_enabled}
-                onChange={(checked) => { void handleToggleAI(checked) }}
-                checkedChildren="ON"
-                unCheckedChildren="OFF"
-                loading={toggleSaving}
-                disabled={configSaving}
-                style={{ minWidth: 80 }}
-              />
-            </div>
-          </Card>
-
-          <div
-            className="ai-config-editable"
-            style={{
-              opacity: config.ai_enabled ? 1 : 0.5,
-              pointerEvents: config.ai_enabled ? 'auto' : 'none',
-            }}
-            aria-disabled={!config.ai_enabled}
-          >
-            {!config.ai_enabled && (
-              <div className="ai-config-disabled-overlay">
-                <Text strong style={{ fontSize: 18, color: 'var(--xh-text-tertiary)' }}>
-                  AI 功能已关闭，以下配置不可用
-                </Text>
-              </div>
-            )}
-
-            <Tabs
-              destroyOnHidden={false}
-              items={[
-                {
-                  key: 'ai-service',
-                  label: 'AI 服务配置',
-                  children: (
-                    <ModelConfigForm
-                      config={config}
-                      onConfigChange={updateConfig}
-                      showApiKey={showApiKey}
-                      onToggleShowApiKey={() => setShowApiKey(!showApiKey)}
-                      onApplyPreset={applyPreset}
-                      testing={testing}
-                      testResult={testResult}
-                      onTestConnection={() => { void handleTestConnection() }}
-                    />
-                  ),
-                },
-                {
-                  key: 'embedding-service',
-                  label: 'Embedding 向量服务配置',
-                  children: (
-                    <EmbeddingConfigForm
-                      config={config}
-                      onConfigChange={updateConfig}
-                      showApiKey={showApiKey}
-                      onToggleShowApiKey={() => setShowApiKey(!showApiKey)}
-                      onApplyPreset={applyEmbeddingPreset}
-                      testing={embTesting}
-                      testResult={embTestResult}
-                      onTestConnection={() => { void handleTestEmbeddingConnection() }}
-                    />
-                  ),
-                },
-              ]}
-            />
-          </div>
-
-          {usageLoading && (
-            <Card className="ai-usage-loading" data-testid="ai-usage-loading">
-              <Spin size="small" />
-              <span>正在加载用量数据…</span>
-            </Card>
-          )}
-
-          {!usageLoading && isFailed('usage') && (
-            <FetchFailedHint
-              source={SOURCE_LABELS.usage}
-              description={`${usageError}。为避免把内置默认值当成真实用量或按它保存预算，本区块暂不展示。`}
-              onRetry={() => { void loadUsage() }}
-            />
-          )}
-
-          {usageReady && usage && (
-            <>
-              <UsageStats usage={usage} />
-              <BudgetSettings
-                budget={usage.budget}
-                onBudgetChange={(patch) => setUsage((prev) => (prev ? { ...prev, budget: { ...prev.budget, ...patch } } : prev))}
-                saving={budgetSaving}
-                dirty={budgetDirty}
-                onSave={() => { void handleSaveBudget() }}
-              />
-            </>
-          )}
-        </>
-      )}
+      <AIConfigHeader
+        headerStyle={headerStyle}
+        tertiaryColor={token.colorTextTertiary}
+        configLoading={configLoading}
+        failedConfig={isFailed('config')}
+        dirtyCount={dirtyCount}
+        dirtyLabel={dirtyLabel}
+        validationError={validationError}
+        configSaving={configSaving}
+        hasConfig={Boolean(config)}
+        canSave={canSave}
+        canReset={canReset}
+        onReset={handleReset}
+        onSave={() => { void handleSaveConfig() }}
+      />
+      <AiConfigBody
+        configLoading={configLoading}
+        configError={configError}
+        failedConfig={isFailed('config')}
+        configReady={configReady}
+        config={config}
+        usageLoading={usageLoading}
+        failedUsage={isFailed('usage')}
+        usageError={usageError}
+        usageReady={usageReady}
+        usage={usage}
+        toggleSaving={toggleSaving}
+        configSaving={configSaving}
+        budgetSaving={budgetSaving}
+        budgetDirty={budgetDirty}
+        showApiKey={showApiKey}
+        testing={testing}
+        testResult={testResult}
+        embTesting={embTesting}
+        embTestResult={embTestResult}
+        onRetryConfig={() => { void loadConfig() }}
+        onRetryUsage={() => { void loadUsage() }}
+        onToggleAI={(checked) => { void handleToggleAI(checked) }}
+        onToggleShowApiKey={() => setShowApiKey(!showApiKey)}
+        updateConfig={updateConfig}
+        onTestConnection={() => { void handleTestConnection() }}
+        onTestEmbeddingConnection={() => { void handleTestEmbeddingConnection() }}
+        onApplyPreset={applyPreset}
+        onApplyEmbeddingPreset={applyEmbeddingPreset}
+        onBudgetChange={(patch) => setUsage((prev) => (prev ? { ...prev, budget: { ...prev.budget, ...patch } } : prev))}
+        onSaveBudget={() => { void handleSaveBudget() }}
+      />
     </div>
   )
 }
+
 
 /** 页面外壳提供 AntdApp 上下文，避免静态 message/modal 在暗色主题下告警。 */
 export default function AIConfig() {

@@ -356,7 +356,629 @@ function formatNextRunMessage(previewing: boolean, nextRunAt: string | null | un
   return `下次运行（UTC）：${new Date(nextRunAt).toLocaleString(undefined, { timeZone: 'UTC' })}`
 }
 
-export default function TaskEditor() { // NOSONAR - 任务编辑页集中编排多步骤表单、预填充、草稿与校验逻辑，拆分需跨大量共享状态，暂保持单组件
+function Step1BasicInfo({
+  form,
+  formData,
+  setFormData,
+  stepErrors,
+  searchUrl,
+}: {
+  readonly form: ReturnType<typeof Form.useForm>[0]
+  readonly formData: TaskCreateBody
+  readonly setFormData: (next: TaskCreateBody) => void
+  readonly stepErrors: Record<string, string>
+  readonly searchUrl: string
+}) {
+  return (
+    <Card title="Step 1 · 基础信息">
+      <Form layout="vertical" form={form}>
+        <Form.Item
+          id="wizard-field-keyword"
+          label="关键词（必填）"
+          required
+          validateStatus={fieldStatus(stepErrors.keyword)}
+          help={stepErrors.keyword}
+        >
+          <Input
+            placeholder="例：索尼 A7M4 / iPhone 15 Pro 256G"
+            value={formData.keyword}
+            onChange={(e) => setFormData({ ...formData, keyword: e.target.value })}
+            size="large"
+          />
+        </Form.Item>
+
+        <Form.Item label="任务名称（可选，默认=关键词）">
+          <Input
+            placeholder="给任务起个易记的名字"
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          />
+        </Form.Item>
+
+        <Form.Item label="任务模式（点击选择）" required>
+          <Radio.Group
+            value={formData.mode}
+            onChange={(e) => setFormData({ ...formData, mode: e.target.value })}
+          >
+            <Space wrap>
+              {modeOptions.map((opt) => (
+                <Radio.Button
+                  key={opt.value}
+                  value={opt.value}
+                  style={{ height: 'auto', padding: '8px 16px', lineHeight: 1.5 }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 600 }}>{opt.label}</div>
+                    <div style={{ fontSize: 11, color: 'var(--xh-text-tertiary)' }}>{opt.desc}</div>
+                  </div>
+                </Radio.Button>
+              ))}
+            </Space>
+          </Radio.Group>
+        </Form.Item>
+      </Form>
+
+      <BargainOnlySwitches formData={formData} setFormData={setFormData} />
+
+      {formData.keyword && (
+        <Card size="small" style={{ background: 'rgba(22, 119, 255, 0.06)', marginTop: 16 }} title="🔍 实时预览：搜索 URL">
+          <code style={{ fontSize: 12, wordBreak: 'break-all' }}>{searchUrl}</code>
+        </Card>
+      )}
+    </Card>
+  )
+}
+
+function BargainOnlySwitches({
+  formData,
+  setFormData,
+}: {
+  readonly formData: TaskCreateBody
+  readonly setFormData: (next: TaskCreateBody) => void
+}) {
+  const isNotifyOnly = formData.mode === TASK_MODE.NOTIFY
+  return (
+    <Card
+      size="small"
+      style={{ marginTop: 16, background: 'rgba(255, 145, 80, 0.06)' }}
+      title="🎯 捡漏价格触发开关"
+    >
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontWeight: 600 }}>通知触发开关</div>
+            <div style={{ fontSize: 12, color: 'var(--xh-text-tertiary)' }}>
+              启用后，仅对价格 ≤ 捡漏价格（P10）的商品触发通知提醒
+            </div>
+          </div>
+          <Switch
+            checked={Boolean(formData.notify_bargain_only)}
+            onChange={(checked) => setFormData({ ...formData, notify_bargain_only: checked })}
+            checkedChildren="开"
+            unCheckedChildren="关"
+          />
+        </div>
+        <Divider style={{ margin: '4px 0' }} />
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ fontWeight: 600 }}>
+              自动下单触发开关
+              {isNotifyOnly && (
+                <Tag color="default" style={{ marginLeft: 8, fontSize: 11 }}>仅通知模式不可用</Tag>
+              )}
+            </div>
+            <div style={{ fontSize: 12, color: 'var(--xh-text-tertiary)' }}>
+              启用后，仅对价格 ≤ 捡漏价格（P10）的商品执行自动下单操作
+            </div>
+          </div>
+          <Switch
+            checked={Boolean(formData.auto_buy_bargain_only)}
+            onChange={(checked) => setFormData({ ...formData, auto_buy_bargain_only: checked })}
+            disabled={isNotifyOnly}
+            checkedChildren="开"
+            unCheckedChildren="关"
+          />
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function Step2PriceFilter({
+  formData,
+  setFormData,
+  stepErrors,
+  priceDropThresholdPercent,
+  onThresholdChange,
+}: {
+  readonly formData: TaskCreateBody
+  readonly setFormData: (next: TaskCreateBody) => void
+  readonly stepErrors: Record<string, string>
+  readonly priceDropThresholdPercent: number | null
+  readonly onThresholdChange: (value: number | null) => void
+}) {
+  const selectedFilters = formData.search_filters || []
+  const toggleFilter = (value: string) => {
+    setFormData({
+      ...formData,
+      search_filters: selectedFilters.includes(value)
+        ? selectedFilters.filter((f) => f !== value)
+        : [...selectedFilters, value],
+    })
+  }
+  return (
+    <Card title="Step 2 · 价格与过滤">
+      <Form layout="vertical">
+        <Form.Item
+          id="wizard-field-price"
+          label="价格区间（双滑块）"
+          validateStatus={fieldStatus(stepErrors.min_price)}
+          help={stepErrors.min_price}
+        >
+          <PriceRangeSlider
+            min={formData.min_price ?? null}
+            max={formData.max_price ?? null}
+            onChange={(min, max) => setFormData({ ...formData, min_price: min, max_price: max })}
+          />
+        </Form.Item>
+
+        <Form.Item
+          id="wizard-field-price-drop-threshold"
+          label="任务降价阈值（百分比）"
+          help="0 ≤ 阈值 < 100；留空沿用默认阈值。商品级覆盖优先，此处设置本任务的默认提醒阈值。"
+        >
+          <Space.Compact style={{ width: 200 }}>
+            <InputNumber
+              aria-label="任务降价阈值（百分比）"
+              min={0}
+              max={99.99}
+              step={0.1}
+              value={priceDropThresholdPercent}
+              onChange={(value) => onThresholdChange(value)}
+              placeholder="沿用默认阈值"
+              style={{ width: '100%' }}
+            />
+            <div className="ant-input-number-group-addon" style={{ display: 'flex', alignItems: 'center', padding: '0 11px', background: 'var(--xh-bg-spotlight, rgba(0,0,0,0.06))', border: '1px solid var(--xh-border-color, #d9d9d9)', borderLeft: 'none', borderRadius: '0 6px 6px 0' }}>
+              %
+            </div>
+          </Space.Compact>
+        </Form.Item>
+
+        <Form.Item
+          id="wizard-field-max-publish-days"
+          label="最大发布天数（仅展示最近 N 天的商品）"
+          validateStatus={fieldStatus(stepErrors.max_publish_days)}
+          help={stepErrors.max_publish_days}
+        >
+          <Slider
+            min={1}
+            max={30}
+            value={formData.max_publish_days || 7}
+            onChange={(v) => setFormData({ ...formData, max_publish_days: v })}
+            marks={{ 1: '1天', 7: '7天', 14: '14天', 30: '30天' }}
+          />
+        </Form.Item>
+
+        <Form.Item label="闲鱼筛选标签（点击多选）">
+          <Space wrap>
+            {searchFilterOptions.map((opt) => {
+              const selected = selectedFilters.includes(opt.value)
+              return (
+                <Card
+                  key={opt.value}
+                  size="small"
+                  hoverable
+                  onClick={() => toggleFilter(opt.value)}
+                  style={{
+                    width: 140,
+                    cursor: 'pointer',
+                    border: selected ? '2px solid #1677ff' : '1px solid var(--xh-border-secondary)',
+                    background: selected ? 'var(--xh-bg-info)' : 'var(--xh-bg-container)',
+                  }}
+                >
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>{opt.label}</div>
+                  <div style={{ fontSize: 11, color: 'var(--xh-text-tertiary)' }}>{opt.desc}</div>
+                </Card>
+              )
+            })}
+          </Space>
+        </Form.Item>
+
+        <Form.Item label="排除词（标签编辑器）">
+          <TagEditor
+            value={formData.exclude_words || []}
+            onChange={(v) => setFormData({ ...formData, exclude_words: v })}
+            placeholder="输入排除词后回车，如：二手、仿品"
+            color="red"
+          />
+        </Form.Item>
+
+        <Form.Item label="地域">
+          <Input
+            placeholder="例：北京 / 上海 / 广东"
+            value={formData.region || ''}
+            onChange={(e) => setFormData({ ...formData, region: e.target.value })}
+          />
+        </Form.Item>
+      </Form>
+    </Card>
+  )
+}
+
+type EffectiveSearchValues = {
+  pageSize: number
+  sortType: string
+  timeout: number
+  regions: string
+  filterTags: string[]
+  evalThreshold: number
+}
+
+function Step3SearchConfig({
+  formData,
+  updateSearchOverride,
+  globalConfig,
+  effective,
+  onOpenGlobalConfig,
+}: {
+  readonly formData: TaskCreateBody
+  readonly updateSearchOverride: <K extends keyof TaskSearchOverride>(field: K, value: TaskSearchOverride[K] | null) => void
+  readonly globalConfig: AppConfig | null
+  readonly effective: EffectiveSearchValues
+  readonly onOpenGlobalConfig: () => void
+}) {
+  const currentSortLabel = sortTypeOptions.find((o) => o.value === effective.sortType)?.label ?? effective.sortType
+  const globalFilterTags = globalConfig?.search.filter_tags
+  return (
+    <Card
+      title={
+        <Space>
+          <span>Step 3 · 搜索参数</span>
+          <Tag color={formData.search_config ? 'blue' : 'default'}>
+            {overrideTagLabel(!!formData.search_config)}
+          </Tag>
+        </Space>
+      }
+      extra={
+        <TipButton
+          tip="编辑全局搜索配置"
+          size="small"
+          icon={<SettingOutlined />}
+          onClick={onOpenGlobalConfig}
+        >
+          全局搜索配置
+        </TipButton>
+      }
+    >
+      <Alert
+        type="info"
+        showIcon
+        message="任务级覆盖会优先于全局搜索配置生效"
+        description="未填写的字段将沿用全局配置。清空字段即回退到全局值。"
+        style={{ marginBottom: 16 }}
+      />
+
+      <Form layout="vertical">
+        <Form.Item
+          label="单页搜索条数（page_size）"
+          help={`全局当前值：${globalConfig?.search.page_size ?? 50} 条`}
+        >
+          <Space.Compact style={{ width: 200 }}>
+            <InputNumber
+              min={1}
+              max={100}
+              value={formData.search_config?.page_size ?? null}
+              onChange={(v) => updateSearchOverride('page_size', v)}
+              placeholder={`沿用全局（${effective.pageSize}）`}
+              style={{ width: '100%' }}
+            />
+            <div className="ant-input-number-group-addon" style={{ display: 'flex', alignItems: 'center', padding: '0 11px', background: 'var(--xh-bg-spotlight, rgba(0,0,0,0.06))', border: '1px solid var(--xh-border-color, #d9d9d9)', borderLeft: 'none', borderRadius: '0 6px 6px 0' }}>
+              条
+            </div>
+          </Space.Compact>
+        </Form.Item>
+
+        <Form.Item
+          label="排序方式（sort_type）"
+          help={`全局当前值：${currentSortLabel}`}
+        >
+          <Select
+            allowClear
+            value={formData.search_config?.sort_type ?? null}
+            onChange={(v) => updateSearchOverride('sort_type', v ?? null)}
+            placeholder={`沿用全局（${effective.sortType}）`}
+            options={sortTypeOptions}
+            style={{ width: 200 }}
+          />
+        </Form.Item>
+
+        <Form.Item
+          label="搜索超时（timeout）"
+          help={`全局当前值：${globalConfig?.search.timeout ?? 30} 秒`}
+        >
+          <Space.Compact style={{ width: 200 }}>
+            <InputNumber
+              min={5}
+              max={120}
+              value={formData.search_config?.timeout ?? null}
+              onChange={(v) => updateSearchOverride('timeout', v)}
+              placeholder={`沿用全局（${effective.timeout}）`}
+              style={{ width: '100%' }}
+            />
+            <div className="ant-input-number-group-addon" style={{ display: 'flex', alignItems: 'center', padding: '0 11px', background: 'var(--xh-bg-spotlight, rgba(0,0,0,0.06))', border: '1px solid var(--xh-border-color, #d9d9d9)', borderLeft: 'none', borderRadius: '0 6px 6px 0' }}>
+              秒
+            </div>
+          </Space.Compact>
+        </Form.Item>
+
+        <Form.Item
+          label="地区过滤（regions）"
+          help={`全局当前值：${globalConfig?.search.regions || '全国'}（逗号分隔，空表示全国）`}
+        >
+          <Input
+            value={formData.search_config?.regions ?? ''}
+            onChange={(e) => updateSearchOverride('regions', e.target.value || null)}
+            placeholder={`沿用全局（${effective.regions || '全国'}）`}
+          />
+        </Form.Item>
+
+        <Form.Item
+          label="筛选标签（filter_tags）"
+          help={`全局当前值：${globalFilterTags?.length ? globalFilterTags.join(', ') : '无'}`}
+        >
+          <TagEditor
+            value={formData.search_config?.filter_tags ?? []}
+            onChange={(v) => updateSearchOverride('filter_tags', v.length > 0 ? v : null)}
+            placeholder="输入标签后回车（覆盖全局筛选标签）"
+            color="blue"
+          />
+        </Form.Item>
+      </Form>
+    </Card>
+  )
+}
+
+function Step5AntiDetect({
+  globalConfig,
+  onOpenGlobalConfig,
+}: {
+  readonly globalConfig: AppConfig | null
+  readonly onOpenGlobalConfig: () => void
+}) {
+  const qps = globalConfig?.antidetect?.qps ?? 1
+  return (
+    <Card
+      title={
+        <Space>
+          <ThunderboltOutlined />
+          <span>Step 5 · 反检测参数（全局配置）</span>
+        </Space>
+      }
+      extra={
+        <TipButton
+          tip="编辑全局反检测配置"
+          size="small"
+          icon={<SettingOutlined />}
+          onClick={onOpenGlobalConfig}
+        >
+          修改全局反检测配置
+        </TipButton>
+      }
+    >
+      <Alert
+        type="info"
+        showIcon
+        message="反检测参数为全局配置，所有任务共享"
+        description="AntiDetect 实例在容器级创建，所有 TaskWorker 共享。如需按任务独立配置，需重构 collector 共享模型。调高 QPS 或调低延迟可能触发反爬封号，请谨慎操作。"
+        style={{ marginBottom: 16 }}
+      />
+
+      <Card size="small" type="inner" title="全局反检测配置概览（只读）">
+        <Space direction="vertical" style={{ width: '100%' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>每秒请求上限（qps）</span>
+            <Tag color={qpsTagColor(qps)}>{qps} 次/秒</Tag>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>最小延迟（min_delay_ms）</span>
+            <Tag>{globalConfig?.antidetect?.min_delay_ms ?? 200} ms</Tag>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>最大延迟（max_delay_ms）</span>
+            <Tag>{globalConfig?.antidetect?.max_delay_ms ?? 1500} ms</Tag>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>连续失败熔断阈值（fail_pause_threshold）</span>
+            <Tag>{globalConfig?.antidetect?.fail_pause_threshold ?? 3} 次</Tag>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>失败计数窗口（fail_window_sec）</span>
+            <Tag>{globalConfig?.antidetect?.fail_window_sec ?? 3600} 秒</Tag>
+          </div>
+        </Space>
+      </Card>
+
+      {qps > 5 && (
+        <Alert
+          type="error"
+          message={`当前全局 QPS=${globalConfig?.antidetect?.qps} 过高，可能触发反爬封号`}
+          style={{ marginTop: 16 }}
+          banner
+        />
+      )}
+    </Card>
+  )
+}
+
+function Step6Schedule({
+  formData,
+  setFormData,
+  useCron,
+  setUseCron,
+  cron,
+  setCron,
+  intervalSeconds,
+  setIntervalSeconds,
+  stepErrors,
+  previewingSchedule,
+  nextRunAt,
+  risks,
+  onOpenBatchRefresh,
+}: {
+  readonly formData: TaskCreateBody
+  readonly setFormData: (next: TaskCreateBody) => void
+  readonly useCron: boolean
+  readonly setUseCron: (value: boolean) => void
+  readonly cron: string
+  readonly setCron: (value: string) => void
+  readonly intervalSeconds: number
+  readonly setIntervalSeconds: (value: number) => void
+  readonly stepErrors: Record<string, string>
+  readonly previewingSchedule: boolean
+  readonly nextRunAt: string | null
+  readonly risks: { level: 'warning' | 'danger'; message: string }[]
+  readonly onOpenBatchRefresh: () => void
+}) {
+  const preview = {
+    keyword: formData.keyword,
+    name: formData.name || formData.keyword,
+    min_price: formData.min_price,
+    max_price: formData.max_price,
+    max_publish_days: formData.max_publish_days,
+    mode: formData.mode,
+    region: formData.region,
+    exclude_words: formData.exclude_words,
+    search_filters: formData.search_filters,
+    use_cron: useCron,
+    interval_seconds: intervalSeconds,
+    cron,
+    dry_run: formData.dry_run,
+    jitter_seconds: formData.jitter_seconds,
+    quiet_hours_start: formData.quiet_hours_start,
+    quiet_hours_end: formData.quiet_hours_end,
+    ai_prompt: formData.ai_prompt,
+    search_config: formData.search_config,
+    price_config: formData.price_config,
+    antidetect_config: formData.antidetect_config,
+    eval_config: formData.eval_config,
+  }
+  const quietStart = formData.quiet_hours_start ?? ''
+  const quietEnd = formData.quiet_hours_end ?? ''
+  return (
+    <Card
+      title="Step 6 · 调度与确认"
+      extra={
+        <TipButton
+          tip="编辑全局批量采集配置"
+          size="small"
+          icon={<CloudDownloadOutlined />}
+          onClick={onOpenBatchRefresh}
+        >
+          批量采集配置
+        </TipButton>
+      }
+    >
+      <Form layout="vertical">
+        <Form.Item label="调度模式" tooltip="固定间隔：每 N 秒执行一次；Cron：按表达式定时执行（如每天 9:00）">
+          <Radio.Group value={useCron} onChange={(e) => setUseCron(e.target.value)}>
+            <Radio.Button value={false}>⏱ 固定间隔</Radio.Button>
+            <Radio.Button value={true}>📅 Cron 表达式</Radio.Button>
+          </Radio.Group>
+        </Form.Item>
+
+        {useCron ? (
+          <Form.Item
+            id="wizard-field-cron"
+            label="Cron 表达式（可视化编辑器）"
+            tooltip="启用 Cron 模式后按表达式调度，忽略固定间隔"
+            validateStatus={fieldStatus(stepErrors.cron)}
+            help={stepErrors.cron}
+          >
+            <CronEditor value={cron} onChange={setCron} />
+          </Form.Item>
+        ) : (
+          <Form.Item
+            id="wizard-field-interval"
+            label="执行间隔（秒）"
+            tooltip="过短易触发反爬，过长可能错过抢单窗口。建议 60-300 秒"
+            validateStatus={fieldStatus(stepErrors.interval_seconds)}
+            help={stepErrors.interval_seconds}
+          >
+            <Space.Compact style={{ width: 200 }}>
+              <InputNumber
+                min={30}
+                max={3600}
+                value={intervalSeconds}
+                onChange={(v) => setIntervalSeconds(v ?? 60)}
+                style={{ width: '100%' }}
+              />
+              <div className="ant-input-number-group-addon" style={{ display: 'flex', alignItems: 'center', padding: '0 11px', background: 'var(--xh-bg-spotlight, rgba(0,0,0,0.06))', border: '1px solid var(--xh-border-color, #d9d9d9)', borderLeft: 'none', borderRadius: '0 6px 6px 0' }}>
+                秒
+              </div>
+            </Space.Compact>
+            {intervalSeconds < 60 && (
+              <Alert type="warning" message="执行间隔过短可能触发反爬" style={{ marginTop: 8 }} banner />
+            )}
+          </Form.Item>
+        )}
+
+        <Form.Item label="任务级演练" tooltip="完整执行抢单链路，在订单确认页后、提交订单前硬中止；不占真实额度">
+          <Space>
+            <Switch
+              checked={Boolean(formData.dry_run)}
+              onChange={(checked) => setFormData({ ...formData, dry_run: checked })}
+              aria-label="任务级演练开关"
+            />
+            <span>{formData.dry_run ? '演练中（不产生真实订单）' : '实盘模式（评估通过可能真实下单）'}</span>
+          </Space>
+        </Form.Item>
+        <Form.Item label="随机抖动（秒）" tooltip="在 0 至该值之间确定性偏移，避免多个任务同时触发">
+          <InputNumber min={0} max={300} value={formData.jitter_seconds ?? 0} onChange={(value) => setFormData({ ...formData, jitter_seconds: value ?? 0 })} aria-label="随机抖动秒数" />
+        </Form.Item>
+        <Form.Item label="免打扰时段（UTC）" tooltip="为空表示关闭；支持 22:00–08:00 跨午夜，结束后恢复调度">
+          <Space.Compact>
+            <input aria-label="免打扰开始时间" type="time" value={quietStart} onChange={(event) => setFormData({ ...formData, quiet_hours_start: event.target.value || null, quiet_hours_end: formData.quiet_hours_end ?? (event.target.value ? '08:00' : null) })} />
+            <span>至</span>
+            <input aria-label="免打扰结束时间" type="time" value={quietEnd} onChange={(event) => setFormData({ ...formData, quiet_hours_end: event.target.value || null, quiet_hours_start: formData.quiet_hours_start ?? (event.target.value ? '22:00' : null) })} />
+          </Space.Compact>
+        </Form.Item>
+        <Alert type="info" showIcon message={formatNextRunMessage(previewingSchedule, nextRunAt)} style={{ marginBottom: 16 }} />
+
+        {risks.length > 0 && (
+          <Alert
+            type="warning"
+            showIcon
+            icon={<ExclamationCircleOutlined />}
+            message="检测到以下风险配置，提交时将要求二次确认"
+            style={{ marginTop: 16 }}
+            description={
+              <ul style={{ margin: 0, paddingLeft: 20 }}>
+                {risks.map((r, i) => (
+                  <li key={`${r.level}-${i}`} style={{ color: riskLevelColor(r.level), fontSize: 13 }}>
+                    {r.message}
+                  </li>
+                ))}
+              </ul>
+            }
+          />
+        )}
+
+        <Card size="small" style={{ background: 'var(--xh-bg-spotlight)', marginTop: 16 }} title="📋 配置预览">
+          <pre style={{ fontSize: 12, margin: 0 }}>{JSON.stringify(preview, null, 2)}</pre>
+        </Card>
+
+        <Result
+          icon={<CheckCircleOutlined style={{ color: '#52c41a' }} />}
+          title="配置确认"
+          subTitle="请检查以上配置，确认无误后提交"
+          style={{ marginTop: 16 }}
+        />
+      </Form>
+    </Card>
+  )
+}
+
+export default function TaskEditor() {
   const navigate = useNavigate()
   const { id } = useParams()
   const [searchParams] = useSearchParams()
@@ -752,325 +1374,35 @@ export default function TaskEditor() { // NOSONAR - 任务编辑页集中编排�
 
       {/* Step 0: 基础信息 */}
       {current === 0 && (
-        <Card title="Step 1 · 基础信息">
-          <Form layout="vertical" form={form}>
-            <Form.Item
-              id="wizard-field-keyword"
-              label="关键词（必填）"
-              required
-              validateStatus={fieldStatus(stepErrors.keyword)}
-              help={stepErrors.keyword}
-            >
-              <Input
-                placeholder="例：索尼 A7M4 / iPhone 15 Pro 256G"
-                value={formData.keyword}
-                onChange={(e) => setFormData({ ...formData, keyword: e.target.value })}
-                size="large"
-              />
-            </Form.Item>
-
-            <Form.Item label="任务名称（可选，默认=关键词）">
-              <Input
-                placeholder="给任务起个易记的名字"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-              />
-            </Form.Item>
-
-            <Form.Item label="任务模式（点击选择）" required>
-              <Radio.Group
-                value={formData.mode}
-                onChange={(e) => setFormData({ ...formData, mode: e.target.value })}
-              >
-                <Space wrap>
-                  {modeOptions.map((opt) => (
-                    <Radio.Button
-                      key={opt.value}
-                      value={opt.value}
-                      style={{ height: 'auto', padding: '8px 16px', lineHeight: 1.5 }}
-                    >
-                      <div>
-                        <div style={{ fontWeight: 600 }}>{opt.label}</div>
-                        <div style={{ fontSize: 11, color: 'var(--xh-text-tertiary)' }}>{opt.desc}</div>
-                      </div>
-                    </Radio.Button>
-                  ))}
-                </Space>
-              </Radio.Group>
-            </Form.Item>
-          </Form>
-
-          {/* 捡漏价格触发开关：mode 为主开关，*_bargain_only 为价格过滤器
-           * notify_bargain_only：所有 mode 下可用，控制通知仅对价格≤捡漏价(P10)的商品触发
-           * auto_buy_bargain_only：mode=notify 时无意义（仅通知模式不下单），故 disabled
-           * 数据源：后端 TaskRow 字段，DB 存 INTEGER(0/1)，前端用 Boolean() 转 bool */}
-          <Card
-            size="small"
-            style={{ marginTop: 16, background: 'rgba(255, 145, 80, 0.06)' }}
-            title="🎯 捡漏价格触发开关"
-          >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div>
-                  <div style={{ fontWeight: 600 }}>通知触发开关</div>
-                  <div style={{ fontSize: 12, color: 'var(--xh-text-tertiary)' }}>
-                    启用后，仅对价格 ≤ 捡漏价格（P10）的商品触发通知提醒
-                  </div>
-                </div>
-                <Switch
-                  checked={Boolean(formData.notify_bargain_only)}
-                  onChange={(checked) => setFormData({ ...formData, notify_bargain_only: checked })}
-                  checkedChildren="开"
-                  unCheckedChildren="关"
-                />
-              </div>
-              <Divider style={{ margin: '4px 0' }} />
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div>
-                  <div style={{ fontWeight: 600 }}>
-                    自动下单触发开关
-                    {formData.mode === TASK_MODE.NOTIFY && (
-                      <Tag color="default" style={{ marginLeft: 8, fontSize: 11 }}>仅通知模式不可用</Tag>
-                    )}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--xh-text-tertiary)' }}>
-                    启用后，仅对价格 ≤ 捡漏价格（P10）的商品执行自动下单操作
-                  </div>
-                </div>
-                <Switch
-                  checked={Boolean(formData.auto_buy_bargain_only)}
-                  onChange={(checked) => setFormData({ ...formData, auto_buy_bargain_only: checked })}
-                  disabled={formData.mode === TASK_MODE.NOTIFY}
-                  checkedChildren="开"
-                  unCheckedChildren="关"
-                />
-              </div>
-            </div>
-          </Card>
-
-          {/* 实时预览：搜索 URL */}
-          {formData.keyword && (
-            <Card size="small" style={{ background: 'rgba(22, 119, 255, 0.06)', marginTop: 16 }} title="🔍 实时预览：搜索 URL">
-              <code style={{ fontSize: 12, wordBreak: 'break-all' }}>{searchUrl}</code>
-            </Card>
-          )}
-        </Card>
+        <Step1BasicInfo
+          form={form}
+          formData={formData}
+          setFormData={setFormData}
+          stepErrors={stepErrors}
+          searchUrl={searchUrl}
+        />
       )}
 
       {/* Step 1: 价格与过滤 */}
       {current === 1 && (
-        <Card title="Step 2 · 价格与过滤">
-          <Form layout="vertical">
-            <Form.Item
-              id="wizard-field-price"
-              label="价格区间（双滑块）"
-              validateStatus={fieldStatus(stepErrors.min_price)}
-              help={stepErrors.min_price}
-            >
-              <PriceRangeSlider
-                min={formData.min_price ?? null}
-                max={formData.max_price ?? null}
-                onChange={(min, max) => setFormData({ ...formData, min_price: min, max_price: max })}
-              />
-            </Form.Item>
-
-            <Form.Item
-              id="wizard-field-price-drop-threshold"
-              label="任务降价阈值（百分比）"
-              help="0 ≤ 阈值 < 100；留空沿用默认阈值。商品级覆盖优先，此处设置本任务的默认提醒阈值。"
-            >
-              <Space.Compact style={{ width: 200 }}>
-                <InputNumber
-                  aria-label="任务降价阈值（百分比）"
-                  min={0}
-                  max={99.99}
-                  step={0.1}
-                  value={priceDropThresholdPercent}
-                  onChange={(value) => updatePriceDropThreshold(value)}
-                  placeholder="沿用默认阈值"
-                  style={{ width: '100%' }}
-                />
-                <div className="ant-input-number-group-addon" style={{ display: 'flex', alignItems: 'center', padding: '0 11px', background: 'var(--xh-bg-spotlight, rgba(0,0,0,0.06))', border: '1px solid var(--xh-border-color, #d9d9d9)', borderLeft: 'none', borderRadius: '0 6px 6px 0' }}>
-                  %
-                </div>
-              </Space.Compact>
-            </Form.Item>
-
-            <Form.Item
-              id="wizard-field-max-publish-days"
-              label="最大发布天数（仅展示最近 N 天的商品）"
-              validateStatus={fieldStatus(stepErrors.max_publish_days)}
-              help={stepErrors.max_publish_days}
-            >
-              <Slider
-                min={1}
-                max={30}
-                value={formData.max_publish_days || 7}
-                onChange={(v) => setFormData({ ...formData, max_publish_days: v })}
-                marks={{ 1: '1天', 7: '7天', 14: '14天', 30: '30天' }}
-              />
-            </Form.Item>
-
-            <Form.Item label="闲鱼筛选标签（点击多选）">
-              <Space wrap>
-                {searchFilterOptions.map((opt) => {
-                  const selected = formData.search_filters?.includes(opt.value)
-                  return (
-                    <Card
-                      key={opt.value}
-                      size="small"
-                      hoverable
-                      onClick={() => {
-                        const filters = formData.search_filters || []
-                        setFormData({
-                          ...formData,
-                          search_filters: selected
-                            ? filters.filter((f) => f !== opt.value)
-                            : [...filters, opt.value],
-                        })
-                      }}
-                      style={{
-                        width: 140,
-                        cursor: 'pointer',
-                        border: selected ? '2px solid #1677ff' : '1px solid var(--xh-border-secondary)',
-                        background: selected ? 'var(--xh-bg-info)' : 'var(--xh-bg-container)',
-                      }}
-                    >
-                      <div style={{ fontWeight: 600, fontSize: 13 }}>{opt.label}</div>
-                      <div style={{ fontSize: 11, color: 'var(--xh-text-tertiary)' }}>{opt.desc}</div>
-                    </Card>
-                  )
-                })}
-              </Space>
-            </Form.Item>
-
-            <Form.Item label="排除词（标签编辑器）">
-              <TagEditor
-                value={formData.exclude_words || []}
-                onChange={(v) => setFormData({ ...formData, exclude_words: v })}
-                placeholder="输入排除词后回车，如：二手、仿品"
-                color="red"
-              />
-            </Form.Item>
-
-            <Form.Item label="地域">
-              <Input
-                placeholder="例：北京 / 上海 / 广东"
-                value={formData.region || ''}
-                onChange={(e) => setFormData({ ...formData, region: e.target.value })}
-              />
-            </Form.Item>
-          </Form>
-        </Card>
+        <Step2PriceFilter
+          formData={formData}
+          setFormData={setFormData}
+          stepErrors={stepErrors}
+          priceDropThresholdPercent={priceDropThresholdPercent}
+          onThresholdChange={updatePriceDropThreshold}
+        />
       )}
 
       {/* Step 2: 搜索参数（任务级覆盖） */}
       {current === 2 && (
-        <Card
-          title={
-            <Space>
-              <span>Step 3 · 搜索参数</span>
-              <Tag color={formData.search_config ? 'blue' : 'default'}>
-                {overrideTagLabel(!!formData.search_config)}
-              </Tag>
-            </Space>
-          }
-          extra={
-            <TipButton
-              tip="编辑全局搜索配置"
-              size="small"
-              icon={<SettingOutlined />}
-              onClick={() => setSearchConfigModalOpen(true)}
-            >
-              全局搜索配置
-            </TipButton>
-          }
-        >
-          <Alert
-            type="info"
-            showIcon
-            message="任务级覆盖会优先于全局搜索配置生效"
-            description="未填写的字段将沿用全局配置。清空字段即回退到全局值。"
-            style={{ marginBottom: 16 }}
-          />
-
-          <Form layout="vertical">
-            <Form.Item
-              label="单页搜索条数（page_size）"
-              help={`全局当前值：${globalConfig?.search.page_size ?? 50} 条`}
-            >
-              <Space.Compact style={{ width: 200 }}>
-                <InputNumber
-                  min={1}
-                  max={100}
-                  value={formData.search_config?.page_size ?? null}
-                  onChange={(v) => updateSearchOverride('page_size', v)}
-                  placeholder={`沿用全局（${effective.pageSize}）`}
-                  style={{ width: '100%' }}
-                />
-                <div className="ant-input-number-group-addon" style={{ display: 'flex', alignItems: 'center', padding: '0 11px', background: 'var(--xh-bg-spotlight, rgba(0,0,0,0.06))', border: '1px solid var(--xh-border-color, #d9d9d9)', borderLeft: 'none', borderRadius: '0 6px 6px 0' }}>
-                  条
-                </div>
-              </Space.Compact>
-            </Form.Item>
-
-            <Form.Item
-              label="排序方式（sort_type）"
-              help={`全局当前值：${sortTypeOptions.find(o => o.value === effective.sortType)?.label ?? effective.sortType}`}
-            >
-              <Select
-                allowClear
-                value={formData.search_config?.sort_type ?? null}
-                onChange={(v) => updateSearchOverride('sort_type', v ?? null)}
-                placeholder={`沿用全局（${effective.sortType}）`}
-                options={sortTypeOptions}
-                style={{ width: 200 }}
-              />
-            </Form.Item>
-
-            <Form.Item
-              label="搜索超时（timeout）"
-              help={`全局当前值：${globalConfig?.search.timeout ?? 30} 秒`}
-            >
-              <Space.Compact style={{ width: 200 }}>
-                <InputNumber
-                  min={5}
-                  max={120}
-                  value={formData.search_config?.timeout ?? null}
-                  onChange={(v) => updateSearchOverride('timeout', v)}
-                  placeholder={`沿用全局（${effective.timeout}）`}
-                  style={{ width: '100%' }}
-                />
-                <div className="ant-input-number-group-addon" style={{ display: 'flex', alignItems: 'center', padding: '0 11px', background: 'var(--xh-bg-spotlight, rgba(0,0,0,0.06))', border: '1px solid var(--xh-border-color, #d9d9d9)', borderLeft: 'none', borderRadius: '0 6px 6px 0' }}>
-                  秒
-                </div>
-              </Space.Compact>
-            </Form.Item>
-
-            <Form.Item
-              label="地区过滤（regions）"
-              help={`全局当前值：${globalConfig?.search.regions || '全国'}（逗号分隔，空表示全国）`}
-            >
-              <Input
-                value={formData.search_config?.regions ?? ''}
-                onChange={(e) => updateSearchOverride('regions', e.target.value || null)}
-                placeholder={`沿用全局（${effective.regions || '全国'}）`}
-              />
-            </Form.Item>
-
-            <Form.Item
-              label="筛选标签（filter_tags）"
-              help={`全局当前值：${globalConfig?.search.filter_tags?.length ? globalConfig.search.filter_tags.join(', ') : '无'}`}
-            >
-              <TagEditor
-                value={formData.search_config?.filter_tags ?? []}
-                onChange={(v) => updateSearchOverride('filter_tags', v.length > 0 ? v : null)}
-                placeholder="输入标签后回车（覆盖全局筛选标签）"
-                color="blue"
-              />
-            </Form.Item>
-          </Form>
-        </Card>
+        <Step3SearchConfig
+          formData={formData}
+          updateSearchOverride={updateSearchOverride}
+          globalConfig={globalConfig}
+          effective={effective}
+          onOpenGlobalConfig={() => setSearchConfigModalOpen(true)}
+        />
       )}
 
       {/* Step 3: AI 评估参数 */}
@@ -1088,213 +1420,29 @@ export default function TaskEditor() { // NOSONAR - 任务编辑页集中编排�
 
       {/* Step 4: 反检测参数（全局配置） */}
       {current === 4 && (
-        <Card
-          title={
-            <Space>
-              <ThunderboltOutlined />
-              <span>Step 5 · 反检测参数（全局配置）</span>
-            </Space>
-          }
-          extra={
-            <TipButton
-              tip="编辑全局反检测配置"
-              size="small"
-              icon={<SettingOutlined />}
-              onClick={() => setAntidetectModalOpen(true)}
-            >
-              修改全局反检测配置
-            </TipButton>
-          }
-        >
-          <Alert
-            type="info"
-            showIcon
-            message="反检测参数为全局配置，所有任务共享"
-            description="AntiDetect 实例在容器级创建，所有 TaskWorker 共享。如需按任务独立配置，需重构 collector 共享模型。调高 QPS 或调低延迟可能触发反爬封号，请谨慎操作。"
-            style={{ marginBottom: 16 }}
-          />
-
-          <Card size="small" type="inner" title="全局反检测配置概览（只读）">
-            <Space direction="vertical" style={{ width: '100%' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>每秒请求上限（qps）</span>
-                <Tag color={qpsTagColor(globalConfig?.antidetect?.qps ?? 1)}>
-                  {globalConfig?.antidetect?.qps ?? 1} 次/秒
-                </Tag>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>最小延迟（min_delay_ms）</span>
-                <Tag>{globalConfig?.antidetect?.min_delay_ms ?? 200} ms</Tag>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>最大延迟（max_delay_ms）</span>
-                <Tag>{globalConfig?.antidetect?.max_delay_ms ?? 1500} ms</Tag>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>连续失败熔断阈值（fail_pause_threshold）</span>
-                <Tag>{globalConfig?.antidetect?.fail_pause_threshold ?? 3} 次</Tag>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span>失败计数窗口（fail_window_sec）</span>
-                <Tag>{globalConfig?.antidetect?.fail_window_sec ?? 3600} 秒</Tag>
-              </div>
-            </Space>
-          </Card>
-
-          {(globalConfig?.antidetect?.qps ?? 1) > 5 && (
-            <Alert
-              type="error"
-              message={`当前全局 QPS=${globalConfig?.antidetect?.qps} 过高，可能触发反爬封号`}
-              style={{ marginTop: 16 }}
-              banner
-            />
-          )}
-        </Card>
+        <Step5AntiDetect
+          globalConfig={globalConfig}
+          onOpenGlobalConfig={() => setAntidetectModalOpen(true)}
+        />
       )}
 
       {/* Step 5: 调度与确认 */}
       {current === 5 && (
-        <Card
-          title="Step 6 · 调度与确认"
-          extra={
-            <TipButton
-              tip="编辑全局批量采集配置"
-              size="small"
-              icon={<CloudDownloadOutlined />}
-              onClick={() => setBatchRefreshModalOpen(true)}
-            >
-              批量采集配置
-            </TipButton>
-          }
-        >
-          <Form layout="vertical">
-            <Form.Item label="调度模式" tooltip="固定间隔：每 N 秒执行一次；Cron：按表达式定时执行（如每天 9:00）">
-              <Radio.Group value={useCron} onChange={(e) => setUseCron(e.target.value)}>
-                <Radio.Button value={false}>⏱ 固定间隔</Radio.Button>
-                <Radio.Button value={true}>📅 Cron 表达式</Radio.Button>
-              </Radio.Group>
-            </Form.Item>
-
-            {/* S7735：交换分支改为肯定形式 useCron ? Cron : 固定间隔 */}
-            {useCron ? (
-              <Form.Item
-                id="wizard-field-cron"
-                label="Cron 表达式（可视化编辑器）"
-                tooltip="启用 Cron 模式后按表达式调度，忽略固定间隔"
-                validateStatus={fieldStatus(stepErrors.cron)}
-                help={stepErrors.cron}
-              >
-                <CronEditor value={cron} onChange={setCron} />
-              </Form.Item>
-            ) : (
-              <Form.Item
-                id="wizard-field-interval"
-                label="执行间隔（秒）"
-                tooltip="过短易触发反爬，过长可能错过抢单窗口。建议 60-300 秒"
-                validateStatus={fieldStatus(stepErrors.interval_seconds)}
-                help={stepErrors.interval_seconds}
-              >
-                <Space.Compact style={{ width: 200 }}>
-                  <InputNumber
-                    min={30}
-                    max={3600}
-                    value={intervalSeconds}
-                    onChange={(v) => setIntervalSeconds(v ?? 60)}
-                    style={{ width: '100%' }}
-                  />
-                  <div className="ant-input-number-group-addon" style={{ display: 'flex', alignItems: 'center', padding: '0 11px', background: 'var(--xh-bg-spotlight, rgba(0,0,0,0.06))', border: '1px solid var(--xh-border-color, #d9d9d9)', borderLeft: 'none', borderRadius: '0 6px 6px 0' }}>
-                    秒
-                  </div>
-                </Space.Compact>
-                {intervalSeconds < 60 && (
-                  <Alert type="warning" message="执行间隔过短可能触发反爬" style={{ marginTop: 8 }} banner />
-                )}
-              </Form.Item>
-            )}
-
-            <Form.Item label="任务级演练" tooltip="完整执行抢单链路，在订单确认页后、提交订单前硬中止；不占真实额度">
-              <Space>
-                <Switch
-                  checked={Boolean(formData.dry_run)}
-                  onChange={(checked) => setFormData({ ...formData, dry_run: checked })}
-                  aria-label="任务级演练开关"
-                />
-                <span>{formData.dry_run ? '演练中（不产生真实订单）' : '实盘模式（评估通过可能真实下单）'}</span>
-              </Space>
-            </Form.Item>
-            <Form.Item label="随机抖动（秒）" tooltip="在 0 至该值之间确定性偏移，避免多个任务同时触发">
-              <InputNumber min={0} max={300} value={formData.jitter_seconds ?? 0} onChange={(value) => setFormData({ ...formData, jitter_seconds: value ?? 0 })} aria-label="随机抖动秒数" />
-            </Form.Item>
-            <Form.Item label="免打扰时段（UTC）" tooltip="为空表示关闭；支持 22:00–08:00 跨午夜，结束后恢复调度">
-              <Space.Compact>
-                <input aria-label="免打扰开始时间" type="time" value={formData.quiet_hours_start ?? ''} onChange={(event) => setFormData({ ...formData, quiet_hours_start: event.target.value || null, quiet_hours_end: formData.quiet_hours_end ?? (event.target.value ? '08:00' : null) })} />
-                <span>至</span>
-                <input aria-label="免打扰结束时间" type="time" value={formData.quiet_hours_end ?? ''} onChange={(event) => setFormData({ ...formData, quiet_hours_end: event.target.value || null, quiet_hours_start: formData.quiet_hours_start ?? (event.target.value ? '22:00' : null) })} />
-              </Space.Compact>
-            </Form.Item>
-            <Alert type="info" showIcon message={formatNextRunMessage(previewingSchedule, nextRunAt)} style={{ marginBottom: 16 }} />
-
-            {/* 危险操作风险提示（提交前预览） */}
-            {risks.length > 0 && (
-              <Alert
-                type="warning"
-                showIcon
-                icon={<ExclamationCircleOutlined />}
-                message="检测到以下风险配置，提交时将要求二次确认"
-                style={{ marginTop: 16 }}
-                description={
-                  <ul style={{ margin: 0, paddingLeft: 20 }}>
-                    {risks.map((r, i) => (
-                      <li key={`${r.level}-${i}`} style={{ color: riskLevelColor(r.level), fontSize: 13 }}>
-                        {r.message}
-                      </li>
-                    ))}
-                  </ul>
-                }
-              />
-            )}
-
-            {/* 配置预览 */}
-            <Card size="small" style={{ background: 'var(--xh-bg-spotlight)', marginTop: 16 }} title="📋 配置预览">
-              <pre style={{ fontSize: 12, margin: 0 }}>
-{JSON.stringify(
-  {
-    keyword: formData.keyword,
-    name: formData.name || formData.keyword,
-    min_price: formData.min_price,
-    max_price: formData.max_price,
-    max_publish_days: formData.max_publish_days,
-    mode: formData.mode,
-    region: formData.region,
-    exclude_words: formData.exclude_words,
-    search_filters: formData.search_filters,
-    use_cron: useCron,
-    interval_seconds: intervalSeconds,
-    cron,
-    dry_run: formData.dry_run,
-    jitter_seconds: formData.jitter_seconds,
-    quiet_hours_start: formData.quiet_hours_start,
-    quiet_hours_end: formData.quiet_hours_end,
-    ai_prompt: formData.ai_prompt,
-    search_config: formData.search_config,
-    price_config: formData.price_config,
-    antidetect_config: formData.antidetect_config,
-    eval_config: formData.eval_config,
-  },
-  null,
-  2,
-)}
-              </pre>
-            </Card>
-
-            <Result
-              icon={<CheckCircleOutlined style={{ color: '#52c41a' }} />}
-              title="配置确认"
-              subTitle="请检查以上配置，确认无误后提交"
-              style={{ marginTop: 16 }}
-            />
-          </Form>
-        </Card>
+        <Step6Schedule
+          formData={formData}
+          setFormData={setFormData}
+          useCron={useCron}
+          setUseCron={setUseCron}
+          cron={cron}
+          setCron={setCron}
+          intervalSeconds={intervalSeconds}
+          setIntervalSeconds={setIntervalSeconds}
+          stepErrors={stepErrors}
+          previewingSchedule={previewingSchedule}
+          nextRunAt={nextRunAt}
+          risks={risks}
+          onOpenBatchRefresh={() => setBatchRefreshModalOpen(true)}
+        />
       )}
 
       {/* 参数计算器：进入参数配置阶段（Step 2 起）持续校验，自动监听 fields 变化触发 */}

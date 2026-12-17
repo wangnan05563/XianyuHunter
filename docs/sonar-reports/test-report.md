@@ -1,112 +1,117 @@
 # 测试执行结果
 
-- 项目：`XianyuHunter`（`main` @ `e4cf978` + 本轮治理收尾工作区改动）
-- 日期：2026-12-17
-- 环境：Windows / PowerShell 7.6.4，pytest 9.0.3，vitest 3.2.4，Node 24
+- 项目：`XianyuHunter`（`main` @ `13dbdf0` + 本轮治理工作区改动）
+- 日期：2026-12-17 深夜 – 2026-12-18 上午（Asia/Shanghai）
+- 环境：Windows / PowerShell 7.6.4，Python 3.12（pytest 9.0.3），Node 24.14.0，vitest 3.2.4，8 逻辑核 / 64 GB
+- 结论：**后端全量与前端全量测试均全部通过，生产安装包已重新构建生成。**
 
-## 1. 结论
+## 1. 总览
 
 | 测试范围 | 结果 | 证据 |
 |---|---|---|
-| 后端全量 pytest（单元 + FastAPI 集成 + `tests/test_e2e.py` 端到端） | **3381 passed, 3 skipped, 0 failed**，2657.98s，exit 0 | `pytest-full-final3.log` |
-| 前端改动影响的测试文件（定向） | **44 个受影响文件 / 231 个用例全部通过** | `vitest-targeted.log` + `vitest-sheet-final.log` |
-| 前端守卫测试（本轮修复后复跑） | `orderStatusSingleSource.test.ts` **9 passed**；`tsc --noEmit` 通过 | 本轮终端记录 |
-| 前端全量 vitest（192 个文件） | **未完成，不计为通过**（见 §4） | — |
-| 浏览器端到端（Playwright/Cypress） | 仓库未配置此类 E2E 工程；后端 `tests/test_e2e.py` 端到端用例 4 passed（含在全量内，`pytest-e2e.log`），另有 API 集成与前端组件测试（见 §5） | `pytest-e2e.log` |
+| 后端全量 pytest（单元 + FastAPI 集成 + `tests/test_e2e.py` 端到端） | **3381 passed, 3 skipped, 0 failed**，1551.28s，exit 0 | `pytest-governance-final.log` |
+| 前端全量 vitest（192 个测试文件） | **192 files passed / 1485 tests passed, 0 failed**，4374.98s | `vitest-full-final.log` |
+| 前端守卫/登记测试定向复跑（修复后） | `timeFormatSingleSource.test.ts` **24 passed**；`desktopSilentFallback.test.ts` **62 passed**，exit 0 | `vitest-timeformat-final.log`、`vitest-silentfallback-final.log` |
+| 浏览器端到端（Playwright/Cypress） | 仓库未配置独立浏览器 E2E 工程；端到端由后端 `tests/test_e2e.py`（4 用例，含在全量内）与前端页面/组件集成测试承担 | 见 §4 |
+| 生产构建 | SPA → PyInstaller → Inno Setup 全流程完成；新安装包与主程序已生成并校验哈希 | 见 §5 |
 
 ## 2. 后端 pytest
 
 ### 2.1 最终全量
 
 ```
-cd D:\Code\XianyuHunter
-$env:TMP = 'E:\XianyuHunter-runtime\tmp-pytest'
-$env:TEMP = 'E:\XianyuHunter-runtime\tmp-pytest'
+cd D:\code\XianyuHunter
 .\.venv\Scripts\python.exe -m pytest -q -o addopts= -p no:cacheprovider --durations=20
 ```
 
-结果：`3381 passed, 3 skipped, 660 warnings in 2657.98s (0:44:17)`，exit code 0（共收集 3384 项，0 失败）。日志 `pytest-full-final3.log`（本轮修复 `test_accounts_proxies.py` flaky 后的最终全量）。
+结果：`3381 passed, 3 skipped, 660 warnings in 1551.28s (0:25:51)`，exit code 0。日志 `pytest-governance-final.log`。
 
 说明：
-- 运行目录放在 `E:` 的真实目录而非 `C:` 或已消失的 `S:`。
-- 仓库 `pytest.ini` 的默认 addopts 含覆盖率参数，本次用 `-o addopts=` 关闭以缩短时间；覆盖率数据来自 SonarQube 扫描（旧实例 Python 55.5%）。
-- 测试集包含 FastAPI `TestClient` 驱动的路由/服务集成用例（`tests/test_api_*.py`、`test_web_*.py` 等）与 `tests/test_e2e.py`（4 passed，单跑日志 `pytest-e2e.log`）。
-- 本轮首次全量 `pytest-full-final.log` 为 1 failed（`test_acquire_proxy_round_robin`，加权随机分支 flaky，非产品缺陷）；修复后定向重跑通过，再跑全量（日志 `pytest-full-final2.log`）因并发高负载导致打包依赖子进程 600s 超时、日志作废已清理；最终干净全量即 `pytest-full-final3.log` 全部通过。
+- `-o addopts=` 关闭了 `pytest.ini` 默认附带的覆盖率参数以缩短全量时间，因此本轮未产出 Cobertura 报告（与 `sonar-scan-after.md` §0-G 中 `new_coverage=0.0%` 对应，属未采集而非覆盖率下跌）。
+- 覆盖：`tests/` 全量，包括领域模块单元测试、FastAPI `TestClient` 路由/服务集成测试（`test_api_*.py`、`test_web_*.py` 等）、回放/对账/通知等回归用例，以及 `tests/test_e2e.py`。
 
-### 2.2 全量过程中发现并修复的 flaky / 超时用例
+### 2.2 发现并修复的失败
 
-| 用例 | 问题 | 修复 |
-|---|---|---|
-| `tests/test_packaging_dependencies.py::test_excluded_modules_are_not_needed_at_runtime` | 子进程冷启动导入校验在 300s 超时 | `subprocess.run(timeout=300→600)`，`@pytest.mark.timeout(600→900)` |
-| `tests/test_proxy_pool.py::test_acquire_round_robin_by_last_used_at` | 加权随机分支导致轮询断言偶发失败 | `monkeypatch.setattr("xianyu_hunter.modules.proxy_pool.random.random", lambda: 0.0)` 固定分支 |
-| `tests/test_proxy_pool.py::test_acquire_concurrent_no_duplicate` | 仅剩 1 个未使用代理时 40% 分支有约 1% 概率抽中已用代理 | 同上固定随机数 |
-| `tests/test_mtop_signer.py::test_timestamp_offset_applied` | 两次 `time.time()` 跨毫秒导致偏移差 1ms | `monkeypatch.setattr("xianyu_hunter.modules.mtop_signer.time.time", lambda: 1700000000.0)` |
+| 次序 | 结果 | 根因 | 修复与验证 |
+|---|---|---|---|
+| 第 1 轮全量（`pytest-governance-run1.log`） | 2 failed, 3379 passed, 3 skipped（1505.43s） | `backend/xianyu_hunter/web/routes/api_orders.py` 的 `_save_retry_event` 调用 `json.dumps`，但模块顶部缺少 `import json`；失败用例 `tests/test_replay_fr13.py::test_retry_success_writes_event`、`::test_retry_buyer_failure_writes_warning_event` | 在 `api_orders.py` 顶部补齐 `import json`；定向 `tests/test_replay_fr13.py` **22 passed in 90.68s**；随后重跑全量 **3381 passed, 3 skipped** |
 
-修复后两次定向重跑及最终全量均通过。第二次全量的 2 个 flaky 失败原始日志保留在 `pytest-run2-flaky.log`。
+### 2.3 本轮后端生产代码修复概览
+
+21 个 Python 生产文件以真实重构消除高认知复杂度流程（拆分辅助函数、提前返回、收拢嵌套条件），并同步修正 `api_orders.py` 缺失导入。全部归入 `sonar-fix-summary.md` §7；`py_compile` 与定向测试、最终全量均通过。
 
 ## 3. 前端 vitest
 
-### 3.1 受影响范围
-
-通过扫描 `frontend/src` 全部 `*.test.ts(x)` 中 import 了本次改动模块的测试文件，得到 43 个定向测试文件，另加直接覆盖改动 Hook 的 `src/hooks/__tests__/useSheetSync.test.tsx`，合计 44 个文件、231 个用例（完整运行日志见 `vitest-targeted.log`）。
-
-执行参数：`vitest run --pool=forks --poolOptions.forks.maxForks=3 --poolOptions.forks.minForks=1`（隔离模式，避免跨文件污染）。
-
-### 3.2 结果
-
-- 首次定向运行：43 个文件中 42 个通过（209 个用例），`SheetWorkspace.test.tsx` 19 个用例中 3 个失败，exit 1。
-- 根因：Sonar 无障碍修复把 `SheetTabs.tsx` 的标签点击从外层 `div` 移到内层 `<button className="sheet-tab-hit">`，测试仍点击外层元素；排查时同时暴露 `useSheetSync.ts` 的“栈→URL 先行更新导致旧 location 反向同步”竞态（详情见 `sonar-fix-summary.md` §3.4）。
-- 修复 `useSheetSync.ts`、`SheetTabs.tsx` 相关测试选择器后：
-  - `SheetWorkspace.test.tsx`：**19 passed / 19**；
-  - `useSheetSync.test.tsx`：**3 passed / 3**；
-  - 两者合并最终复跑日志 `vitest-sheet-final.log`，exit 0。
-- 合并结论：44 个受影响文件、231 个用例全部通过。
-
-### 3.3 定向运行中已通过的模块
-
-覆盖本次所有改动到的前端生产模块：设计系统组件（Button/Chart/EmptyState/Status）、布局（GlobalPauseBanner/GlobalPauseBadge/UserMenu 系列）、页面（Dashboard/BriefingCard/EventStreamSection、Tasks/TaskEditor/TaskVisualConfig/TaskExecutionStepper/TaskBatchEditModal、Opportunities 系列、Proposals、Inbox、Items/ItemList、Accounts、AntiCrawl/ProxyPoolPanel、Evaluations、ReplayDrawer、CopilotDrawer、PriceTrendChart、PriceBenchmarkCard、CircuitStatusBadge、GlobalPauseContext、locales、mobile 页面等）以及 SheetWorkspace 相关测试。
-
-## 4. 前端全量 vitest 的限制（如实披露）
-
-仓库共有 192 个前端测试文件。本次仍未取得全量通过记录，原因是本机测试运行环境极端 I/O/CPU 受限（系统盘剩余不足 1GB、杀毒软件实时扫描、多个其他项目进程与 Sonar 分析并发，单个测试文件的 fork 冷启动（jsdom 环境）即需约 1–4 分钟，进程 CPU 长期仅获配约 0.1–0.4 核）：
-
-- 本轮多次尝试隔离模式全量（6 forks / 2 forks / 8 forks / 4 forks，Node 22 与官方 Node 24，`--pool=forks`）：最好成绩为 34 分钟完成 23 个文件（全部通过），其余数次因吞吐过低（约 0.3–0.9 文件/分钟）、预计耗时数小时而终止；另测试过 `--pool=threads` 与依赖预打包 optimizer，单文件冷启动反而更慢（>250s）或报 `The build was canceled`，日志均不计为结果。
-- 历史尝试的 `--no-isolate` 全量：约 9 分钟跑完但出现大量跨文件污染失败（571 个用例失败，jsdom/history/全局 mock 互相污染），exit 1，不可作为通过证据。
-- 本轮唯一一次全量中发现的前端失败为守卫测试 `orderStatusSingleSource.test.ts`（`DiagnosticsPanel.tsx` 裸写状态字符串），已修复并复跑 9 passed；`tsc --noEmit` 通过。
-- 因此前端结论限定为“**改动影响范围 44 个文件 231 个用例全部通过 + 守卫测试 9 passed**”；全量前端套件建议在机器空闲时用隔离模式补跑（`cd frontend; npx vitest run`）。
-
-## 5. 端到端测试说明
-
-仓库顶层与 `frontend/` 均未配置 Playwright / Cypress / WebdriverIO 等浏览器 E2E 工程（`package.json` 无相关依赖与脚本，`e2e/` 目录不存在）。等价覆盖来自：
-
-- 后端：pytest 中的 FastAPI `TestClient` 集成/API 用例（路由、权限、任务生命周期、导出、回放等），含 `tests/test_e2e.py`（4 passed，`pytest-e2e.log`），包含在 3381 个通过用例中；
-- 前端：组件/页面级集成测试（Testing Library，jsdom），覆盖路由同步、表单、分页筛选、失败态等交互；
-- 桌面壳与打包：通过 `scripts/build-exe.ps1` 完成真实 PyInstaller + Inno Setup 构建验证。
-
-## 6. 生产构建验证
-
-构建命令（2026-12-17 23:11 启动，2026-12-18 01:56 安装包编译完成）：
+### 3.1 最终全量（干净一轮）
 
 ```
-$env:XH_VENV_BUILD_HOME = 'D:\code\XianyuHunter\.venv-build'   # .local.json 中 S: 盘构建虚拟环境已不存在，用官方覆盖变量指向本地
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-exe.ps1 -SkipDeps
+cd D:\code\XianyuHunter\frontend
+npx vitest run --pool=forks --maxWorkers=8 --reporter=basic
 ```
 
-各阶段结果（日志原始输出 799 KB，[4/7] PyInstaller、[5/7] 外置资源、[6/7] Inno Setup、[7/7] 体积归因均执行完毕）：
+- 开始：2026-12-18 06:12:25；结束：07:25:21。
+- 结果：
 
-- SPA 构建成功（23:36:57，`release\spa` 150 文件 / 4.84 MB）；
-- PyInstaller 打包成功（01:17:38，`Build complete!`）；
-- [4.5] `sentence_transformers` 包完整性检查通过（预期跳过/补齐逻辑 exit 0）；[5.6] 敏感信息扫描通过（无 API Key 痕迹）；[5.5] 首次下载并预置 `bge-small-zh-v1.5` 模型（91.83 MB，缓存根 `D:\UserData\Data_Xianyu\build-cache\models\bge-small-zh-v1.5`）；
-- Inno Setup 6.7.3 编译成功（853.047 sec，`Successful compile`）；
-- [7/7] 体积归因报表与基线更新完成；**唯一异常**：脚本尾部写构建侧车时 Windows PowerShell 5.1 进程内 `Get-FileHash` 未解析（`CommandNotFoundException`，环境 `PSModulePath` 干扰，与项目代码/产物无关），脚本 exit 1。随即在 PowerShell 7.6.4 中按脚本原逻辑（同样的 schema / 字段 / UTF-8 无 BOM 格式）重新计算 SHA256 并生成侧车 JSON，已校验 JSON 可解析且哈希与文件一致。**构建产物全部生成且完整**，但脚本本身在该环境退出码为 1，如实记录。
+```
+ Test Files  192 passed (192)
+      Tests  1485 passed (1485)
+   Duration  4374.98s (transform 60.63s, setup 918.88s, collect 27099.61s, tests 551.54s, environment 5444.61s, prepare 420.99s)
+```
 
-| 产物 | 大小 | 说明 |
+- 0 个失败文件、0 个失败用例，日志 `vitest-full-final.log`（ANSI 彩色输出）。
+
+### 3.2 全量过程中暴露并修复的测试适配
+
+两处均为 Sonar 驱动的真实组件重构之后，旧测试仍按旧源码形状/计数断言，非产品逻辑缺陷；测试更新保留原有语义守卫：
+
+| 测试文件 | 旧断言失败原因 | 适配 |
 |---|---|---|
-| `release\xianyu-hunter\xianyu-hunter.exe` | 80,785,130 bytes（77.04 MB） | PyInstaller 单目录主程序，`release\xianyu-hunter\` 共 6,344 文件 / 960.9 MB（Lite 形态，未随包 Chromium） |
-| `release\XianyuHunter-Setup-v0.4.20261216.1.exe` | 282,138,099 bytes（269.1 MB） | Inno Setup 安装包，sha256 `757965ec80adc45a820cc81687b73187900656840f4451e52354456ffd24b6b9`（2026-12-18 01:56:13） |
-| `release\XianyuHunter-Setup-v0.4.20261216.1.build.json` | 719 bytes | 构建侧车：version `0.4.20261216.1`，built_at `2026-12-18T01:57:37.8653676+08:00`，embedding_engine `st`，bundle_browser `false`，asset sha256 同上，manifest sha256 `35b0a96450449231432ef2f4aee9fef4581f0909ee3e5c6bb3c4aefe4f217e41` |
-| `release\xianyu-hunter\bundle-manifest.json` | 196 bytes | `version 0.4.20261216.1`，`bundle_browser false`，`build_mode lite`，`built_at 2026-12-18T01:30:54+08:00` |
-| `release\xianyu-hunter\static\spa\` | 4.84 MB / 150 文件 | 本次 SPA 构建产物（构建时间戳 12-17 23:35，已清理历史 hash 残留） |
-| `release\xianyu-hunter\models\bge-small-zh-v1.5\model.safetensors` | 95,823,472 bytes | 本次下载预置的 embedding 模型 |
+| `frontend/src/utils/__tests__/timeFormatSingleSource.test.ts` | 登记表中 `NotifierChannels/index.tsx` 的 `'HH:mm'` 使用数为 3；重构后免打扰开始/结束共用 `QuietTimeField`，实际只剩 2 处 `.format('HH:mm')` | 登记值 3 → 2 并更新说明；定向 **24 passed** |
+| `frontend/src/__tests__/desktopSilentFallback.test.ts` | 9 个静态守卫用例仍检查重构前的单文件源码形状：`AIConfig` 的 `disabled={!!failed.config}`、Chatbot Config 的 `onRetry={` 数量（6→8）、`reload(` 数量（7→3）、Evaluations/EvalRules 的 `dist.distFailed &&`、`SOURCE_LABELS` 配对正则与 `onRetry={loadDist}` 等 | 按拆分后的父子组件接线校正断言：`AIConfig` 校验 `failedConfig` 未知态走 `statusUnknown` 与 `Switch disabled`；Chatbot 校验 8 处 `onRetry`（6 入口 + 2 透传）、`onReload={reload}` / `onRefresh={loadAuditLogs}`、`\b(?:reload|onReload)\(` 计数 7；Evaluations/EvalRules 校验 wired 形状；`SOURCE_LABELS` 改为全文件 ledgerKeys/labelKeys 集合一致；定向 **62 passed** |
 
-`release/` 已被 `.gitignore` 忽略，产物保留在本地构建目录供部署。构建脚本会改写 `requirements-lock.txt`（构建 venv 依赖版本较旧），已还原、不纳入提交。
+- 历史完整日志 `vitest-full-governance-run1.log` 完整记录了上一轮全量（6 workers）在第 105 个文件处暴露 `desktopSilentFallback` 9 个失败的现场；修复并在干净一轮全量中得到 192/192 全部通过。
+- 另在 `frontend/src/test-setup.ts` 追加 `expect.extend(matchers)`，解决 `threads` 池复用 worker 时偶发 `Invalid Chai property: toBeInTheDocument`；最终全量采用 `--pool=forks` 隔离执行。
+
+### 3.3 环境说明
+
+前端全量 192 个 jsdom 测试文件的耗时主要在环境初始化与收集（collect 27099.61s 累计、setup 918.88s、实际测试体 551.54s），非测试失败或挂起；最终一轮进程正常退出（exit code 0，`192 passed (192)` 汇总完整）。
+
+## 4. 端到端测试说明
+
+仓库顶层与 `frontend/` 均未配置 Playwright / Cypress / WebdriverIO 等独立浏览器 E2E 工程（`package.json` 无相关依赖与脚本，无 `e2e/` 目录）。等价覆盖来自：
+
+- **后端 E2E**：`tests/test_e2e.py` 的 4 个端到端用例（完整业务链路，FastAPI 应用内）随本轮全量 `3381 passed` 一起通过；
+- **前后端集成**：后端 `tests/test_api_*.py`、`test_web_*.py` 等 TestClient 集成用例；前端 192 个文件 / 1485 个 Testing Library 组件与页面交互测试；
+- **构建验证**：`scripts/build-exe.ps1` 真实完成 SPA 构建、PyInstaller 打包与 Inno Setup 安装包编译。
+
+## 5. 生产构建验证
+
+构建命令（2026-12-18 凌晨启动，06:33:58 全部阶段完成）：
+
+```
+set XH_VENV_BUILD_HOME=D:\code\XianyuHunter\.venv-build
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\build-exe.ps1 -SkipDeps
+```
+
+各阶段结果：
+
+- SPA 构建成功（约 04:50）：`release\spa` 150 文件 / 5,086,321 bytes，并复制到 `release\xianyu-hunter\static\spa`；
+- PyInstaller 打包成功（约 06:09）：输出 `Build complete!`，主程序 `release\xianyu-hunter\xianyu-hunter.exe`；
+- [4.5] `sentence_transformers` 完整性检查 `[SKIP]`：183/183 子模块已完整收入 PYZ，无松散目录需修复；
+- [5.4] Playwright Chromium：Lite 形态按设计跳过随包 Chromium；
+- [5.5] sentence-transformers 模型：目标位置模型已存在，跳过下载；
+- [5.6] 敏感信息扫描：执行并通过（流程继续进入安装包编译）；
+- Inno Setup 6.7.3 编译成功：`Successful compile (454.859 sec)`；
+- [7/7] 体积归因与基线更新完成；
+- **唯一异常**：脚本尾部在 Windows PowerShell 5.1 中调用 `Get-FileHash` 时因本机 `PSModulePath` 环境报 `CommandNotFoundException`，脚本退出码为 1（与项目代码和产物无关）。随后用 PowerShell 7.6.4 按脚本原逻辑与同一 schema 重新计算哈希并生成侧车 `release\XianyuHunter-Setup-v0.4.20261216.1.build.json`（UTF-8 无 BOM、末尾换行），已校验 JSON 可解析且 `assets[0].sha256` / `size` 与安装包、`manifest.sha256` 与 manifest 文件一致。
+
+| 产物 | 大小 | 校验 / 说明 |
+|---|---|---|
+| `release\xianyu-hunter\xianyu-hunter.exe` | 80,798,705 bytes（77.05 MiB） | PyInstaller 主程序，2026-12-18 06:09:27 |
+| `release\XianyuHunter-Setup-v0.4.20261216.1.exe` | 282,173,224 bytes（269.1 MiB） | Inno Setup 安装包，2026-12-18 06:26:03；sha256 `af894cc1c157796cb212bd1df0f7a90e6bc837d6d8c99fbb17bf49fa99a6721a` |
+| `release\XianyuHunter-Setup-v0.4.20261216.1.build.json` | 侧车 JSON（schema 1） | `built_at 2026-12-18T06:33:58.5057745+08:00`，`version 0.4.20261216.1`，`embedding_engine st`，`bundle_browser false`；asset sha256 同上；manifest sha256 `3517265e5d697d2334c10b4e8c22c98f0153ccb89ad411149d01532e4b6e317d` |
+| `release\xianyu-hunter\bundle-manifest.json` | 196 bytes | `version 0.4.20261216.1`，`bundle_browser false`，`build_mode lite`，`built_at 2026-12-18T06:18:24.7342390+08:00`，sha256 同上 |
+| `release\xianyu-hunter\static\spa\` | 5,086,321 bytes / 150 文件 | 本次 SPA 构建产物（与 `release\spa` 一致） |
+
+- 本轮新产物已覆盖前次（基于旧提交）的同名安装包与主程序；旧大小/旧哈希不再适用。
+- `release/` 已被 `.gitignore` 忽略，产物保留在本地构建目录供部署；构建脚本步骤 [2/7] 改写的 `requirements-lock.txt` 已 `git checkout` 还原，不纳入提交。

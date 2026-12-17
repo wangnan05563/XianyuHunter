@@ -40,7 +40,7 @@ function pickRebuildLogs(logs: AuditLog[]): AuditLog[] {
     .slice(0, 5)
 }
 
-export default function ChatbotConfigPage() { // NOSONAR S3776：页面级容器组件，主体为组合式子组件与条件渲染；再拆分需跨组件传参与状态提升，回归风险大于收益
+export default function ChatbotConfigPage() {
   const { token } = theme.useToken()
   const { message, modal } = AntdApp.useApp()
   // T05072：配置草稿收进 useChatbotConfigStore（统一保存范式）。
@@ -392,434 +392,62 @@ export default function ChatbotConfigPage() { // NOSONAR S3776：页面级容器
           {
             key: 'basic',
             label: '基础配置',
-            children: (
-              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <div>
-                  <Typography.Text>启用智能客服</Typography.Text>
-                  <Switch
-                    aria-label="启用智能客服"
-                    checked={config.enabled}
-                    onChange={(v) => updateConfig('enabled', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>历史轮数（1-20）</Typography.Text>
-                  <InputNumber
-                    aria-label="历史轮数"
-                    min={1} max={20}
-                    value={config.max_history_turns}
-                    onChange={(v) => v != null && updateConfig('max_history_turns', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>会话超时（分钟，5-1440）</Typography.Text>
-                  <InputNumber
-                    aria-label="会话超时分钟"
-                    min={5} max={1440}
-                    value={config.session_timeout_min}
-                    onChange={(v) => v != null && updateConfig('session_timeout_min', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-                {/* M1 欢迎语：与文档《客服配置-详细设计》§1.4 对齐。
-                    原 Config.tsx 漏掉了这个字段的 UI，导致 DB 一旦被写入脏值
-                    （如历史遗留的占位串）就再也无法从界面清掉，引导卡顶部会一直
-                    显示乱码。这里补上 200 字符 TextArea + 500ms 防抖保存 +
-                    恢复默认按钮（点击 → PUT 空串 → 后端 DELETE 该行）。 */}
-                <div>
-                  <Typography.Text>欢迎语（留空使用默认文案）</Typography.Text>
-                  <Input.TextArea
-                    aria-label="欢迎语"
-                    value={config.welcome_message ?? ''}
-                    onChange={(e) => updateConfig('welcome_message', e.target.value)}
-                    placeholder="默认：Hi，我是智能客服小蜜，请问有什么可以帮您？"
-                    maxLength={200}
-                    showCount
-                    autoSize={{ minRows: 2, maxRows: 4 }}
-                    style={{ marginTop: 8 }}
-                  />
-                  <TipButton
-                    size="small"
-                    type="link"
-                    tip="清空欢迎语，恢复默认文案"
-                    disabled={!config.welcome_message}
-                    onClick={() => updateConfig('welcome_message', '')}
-                    style={{ paddingLeft: 0, marginTop: 4 }}
-                  >
-                    恢复默认
-                  </TipButton>
-                </div>
-              </Space>
-            ),
+            children: <BasicConfigTab config={config} updateConfig={updateConfig} />,
           },
           {
             key: 'rag',
             label: 'RAG 检索',
-            children: (
-              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <div>
-                  <Typography.Text>top_k（1-20）</Typography.Text>
-                  <InputNumber
-                    aria-label="RAG top_k"
-                    min={1} max={20}
-                    value={config.rag.top_k}
-                    onChange={(v) => v != null && updateConfig('rag.top_k', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>相似度阈值（0-1，热更新）</Typography.Text>
-                  <Slider
-                    ariaLabelForHandle="RAG 相似度阈值"
-                    min={0} max={1} step={0.05}
-                    value={config.rag.similarity_threshold}
-                    onChange={(v) => updateConfig('rag.similarity_threshold', v)}
-                    style={{ width: 300, marginLeft: 16, display: 'inline-flex' }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>context 最大字符（500-32000）</Typography.Text>
-                  <InputNumber
-                    aria-label="RAG 上下文最大字符"
-                    min={500} max={32000}
-                    value={config.rag.max_context_chars}
-                    onChange={(v) => v != null && updateConfig('rag.max_context_chars', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-              </Space>
-            ),
+            children: <RagConfigTab config={config} updateConfig={updateConfig} />,
           },
           {
             key: 'llm',
             label: 'LLM 模型',
-            children: (
-              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <div>
-                  <Typography.Text>模型名（热更新）</Typography.Text>
-                  <Input
-                    aria-label="LLM 模型名"
-                    value={config.llm.model}
-                    onChange={(e) => updateConfig('llm.model', e.target.value)}
-                    placeholder="如 gpt-4o-mini / qwen-plus / glm-4-flash"
-                    style={{ marginLeft: 16, width: 300 }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>采样温度（0-2，热更新）</Typography.Text>
-                  <Slider
-                    ariaLabelForHandle="LLM 采样温度"
-                    min={0} max={2} step={0.1}
-                    value={config.llm.temperature}
-                    onChange={(v) => updateConfig('llm.temperature', v)}
-                    style={{ width: 300, marginLeft: 16, display: 'inline-flex' }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>单次回复最大 token（1-4096）</Typography.Text>
-                  <InputNumber
-                    aria-label="单次回复最大 token"
-                    min={1} max={4096}
-                    value={config.llm.max_tokens}
-                    onChange={(v) => v != null && updateConfig('llm.max_tokens', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>HTTP 总超时（5-120 秒）</Typography.Text>
-                  <InputNumber
-                    aria-label="LLM HTTP 总超时秒"
-                    min={5} max={120}
-                    value={config.llm.http_timeout_sec}
-                    onChange={(v) => v != null && updateConfig('llm.http_timeout_sec', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>首 token 超时（3-60 秒）</Typography.Text>
-                  <InputNumber
-                    aria-label="LLM 首 token 超时秒"
-                    min={3} max={60}
-                    value={config.llm.first_token_timeout_sec}
-                    onChange={(v) => v != null && updateConfig('llm.first_token_timeout_sec', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>视觉模型（留空则用主模型处理图片）</Typography.Text>
-                  <Input
-                    aria-label="LLM 视觉模型"
-                    value={config.llm.vision_model ?? ''}
-                    onChange={(e) => updateConfig('llm.vision_model', e.target.value)}
-                    placeholder="如 gpt-4o / qwen-vl-max（留空=不单独配置）"
-                    style={{ marginLeft: 16, width: 300 }}
-                  />
-                </div>
-              </Space>
-            ),
+            children: <LlmConfigTab config={config} updateConfig={updateConfig} />,
           },
           {
             key: 'agent',
             label: 'AGENT 工具',
-            children: (
-              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <div>
-                  <Typography.Text>启用工具</Typography.Text>
-                  <Switch
-                    aria-label="AGENT 启用工具"
-                    checked={config.agent.enable_tools}
-                    onChange={(v) => updateConfig('agent.enable_tools', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>最大轮数（1-10）</Typography.Text>
-                  <InputNumber
-                    aria-label="AGENT 最大轮数"
-                    min={1} max={10}
-                    value={config.agent.max_tool_rounds}
-                    onChange={(v) => v != null && updateConfig('agent.max_tool_rounds', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>触发模式</Typography.Text>
-                  <Radio.Group
-                    aria-label="工具触发模式"
-                    value={config.agent.tool_trigger_mode}
-                    onChange={(e) => updateConfig('agent.tool_trigger_mode', e.target.value)}
-                    style={{ marginLeft: 16 }}
-                  >
-                    <Radio value="function_calling">function_calling</Radio>
-                    <Radio value="fallback">fallback</Radio>
-                  </Radio.Group>
-                </div>
-              </Space>
-            ),
+            children: <AgentConfigTab config={config} updateConfig={updateConfig} />,
           },
           {
             key: 'kb',
             label: '知识库管理',
             children: (
-              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <DataBlock
-                  failed={!!failed.kbStatus}
-                  source={SOURCE_LABELS.kbStatus}
-                  count={kbStatus ? 1 : 0}
-                  emptyText="未取到知识库状态"
-                  onRetry={() => void reload('kbStatus')}
-                >
-                  {kbStatus && <KBStatusCard status={kbStatus} onRebuild={handleRebuild} />}
-                </DataBlock>
-                <Card
-                  size="small"
-                  title={
-                    <Space>
-                      <HistoryOutlined />
-                      <span>最近重建记录</span>
-                    </Space>
-                  }
-                >
-                  <DataBlock
-                    failed={!!failed.rebuild}
-                    source={SOURCE_LABELS.rebuild}
-                    count={rebuildLogs.length}
-                    emptyText="暂无重建记录"
-                    onRetry={() => void reload('rebuild')}
-                  >
-                    <List
-                      size="small"
-                      dataSource={rebuildLogs}
-                      renderItem={(log) => (
-                        <List.Item>
-                          <List.Item.Meta
-                            avatar={
-                              <Tag color={log.action === 'kb_rebuild' ? 'blue' : 'purple'}>
-                                {log.action === 'kb_rebuild' ? '重建' : '回滚'}
-                              </Tag>
-                            }
-                            title={
-                              <Typography.Text style={{ fontSize: 12 }}>
-                                {log.target}
-                              </Typography.Text>
-                            }
-                            description={
-                              <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                                {formatDateTime(log.created_at)} · 来源：{log.source}
-                              </Typography.Text>
-                            }
-                          />
-                        </List.Item>
-                      )}
-                    />
-                  </DataBlock>
-                </Card>
-                <div>
-                  <Typography.Text>定时自动更新</Typography.Text>
-                  <Switch
-                    aria-label="定时自动更新知识库"
-                    checked={config.kb.auto_update_enabled}
-                    onChange={(v) => updateConfig('kb.auto_update_enabled', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>更新间隔（小时，1-168）</Typography.Text>
-                  <InputNumber
-                    aria-label="知识库更新间隔小时"
-                    min={1} max={168}
-                    value={config.kb.update_interval_hours}
-                    onChange={(v) => v != null && updateConfig('kb.update_interval_hours', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-                {failed.kbVersions && (
-                  <FetchFailedHint source={SOURCE_LABELS.kbVersions} onRetry={() => void reload('kbVersions')} />
-                )}
-                <Table
-                  size="small"
-                  rowKey="id"
-                  dataSource={kbVersions}
-                  scroll={{ x: 760 }}
-                  locale={{
-                    // 上方已有错误条时，表格里不能再挂「暂无版本记录」，否则空态与错误态互相打脸
-                    emptyText: failed.kbVersions
-                      ? <span style={{ color: 'var(--xh-text-tertiary)' }}>未取到版本记录（见上方错误提示）</span>
-                      : '暂无版本记录',
-                  }}
-                  pagination={{ pageSize: 5 }}
-                  columns={[
-                    { title: '版本', dataIndex: 'id', key: 'id', render: (v: string) => <Tag>{v.slice(0, 8)}</Tag> },
-                    { title: '类型', dataIndex: 'build_type', key: 'build_type' },
-                    { title: '片段数', dataIndex: 'chunk_count', key: 'chunk_count' },
-                    { title: '状态', dataIndex: 'status', key: 'status', render: (s: string) => {
-                      // 拆解嵌套三元为独立 if/else，便于阅读
-                      let color = 'red'
-                      if (s === 'success') color = 'green'
-                      else if (s === 'partial') color = 'orange'
-                      return <Tag color={color}>{s}</Tag>
-                    } },
-                    { title: '时间', dataIndex: 'created_at', key: 'created_at', render: (v: string) => formatDateTime(v) },
-                    {
-                      title: '操作', key: 'actions',
-                      render: (_: unknown, record: KBVersion) => (
-                        <TipButton
-                          size="small"
-                          tip="回滚知识库至该版本"
-                          icon={<RollbackOutlined />}
-                          disabled={record.is_current}
-                          onClick={() => handleRollback(record.id)}
-                        >
-                          回滚
-                        </TipButton>
-                      ),
-                    },
-                  ]}
-                />
-              </Space>
+              <KnowledgeBaseTab
+                config={config}
+                updateConfig={updateConfig}
+                failed={failed}
+                kbStatus={kbStatus}
+                rebuildLogs={rebuildLogs}
+                kbVersions={kbVersions}
+                onReload={reload}
+                onRebuild={handleRebuild}
+                onRollback={handleRollback}
+              />
             ),
           },
           {
             key: 'faq',
             label: 'FAQ 管理',
             children: (
-              <>
-                <TipButton
-                  tip="新增一条 FAQ"
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  style={{ marginBottom: 16 }}
-                  onClick={() => { setEditingFaq(null); setFaqModalOpen(true) }}
-                >
-                  新增 FAQ
-                </TipButton>
-                {failed.faqs && (
-                  <FetchFailedHint source={SOURCE_LABELS.faqs} onRetry={() => void reload('faqs')} />
-                )}
-                <Table
-                  size="small"
-                  rowKey="id"
-                  dataSource={faqs}
-                  scroll={{ x: 720 }}
-                  locale={{
-                    emptyText: failed.faqs
-                      ? <span style={{ color: 'var(--xh-text-tertiary)' }}>未取到 FAQ（见上方错误提示）</span>
-                      : '暂无 FAQ',
-                  }}
-                  pagination={{ pageSize: 10 }}
-                  columns={[
-                    { title: '问题', dataIndex: 'question', key: 'question', ellipsis: true },
-                    { title: '答案', dataIndex: 'answer', key: 'answer', ellipsis: true },
-                    { title: '分类', dataIndex: 'category', key: 'category' },
-                    { title: '启用', dataIndex: 'enabled', key: 'enabled', render: (v: boolean) => <Tag color={v ? 'green' : 'default'}>{v ? '是' : '否'}</Tag> },
-                    {
-                      title: '操作', key: 'actions',
-                      render: (_: unknown, record: FAQ) => (
-                        <Space>
-                          <TipButton size="small" tip="编辑该条 FAQ" onClick={() => { setEditingFaq(record); setFaqModalOpen(true) }}>编辑</TipButton>
-                          <TipButton size="small" tip="删除该条 FAQ" aria-label="删除该条 FAQ" danger icon={<DeleteOutlined />} onClick={() => void handleDeleteFaq(record)} />
-                        </Space>
-                      ),
-                    },
-                  ]}
-                />
-                <FaqEditModal
-                  open={faqModalOpen}
-                  faq={editingFaq}
-                  onSave={handleSaveFaq}
-                  onCancel={() => setFaqModalOpen(false)}
-                />
-              </>
+              <FaqConfigTab
+                failed={failed}
+                faqs={faqs}
+                faqModalOpen={faqModalOpen}
+                editingFaq={editingFaq}
+                onReload={reload}
+                onNew={() => { setEditingFaq(null); setFaqModalOpen(true) }}
+                onEdit={(record) => { setEditingFaq(record); setFaqModalOpen(true) }}
+                onDelete={(record) => { void handleDeleteFaq(record) }}
+                onCloseModal={() => setFaqModalOpen(false)}
+                onSave={handleSaveFaq}
+              />
             ),
           },
           {
             key: 'escalation',
             label: '转人工',
-            children: (
-              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-                <div>
-                  <Typography.Text>点踩阈值（1-10，热更新）</Typography.Text>
-                  <InputNumber
-                    aria-label="转人工点踩阈值"
-                    min={1} max={10}
-                    value={config.escalation.feedback_threshold}
-                    onChange={(v) => v != null && updateConfig('escalation.feedback_threshold', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>统计窗口（分钟，5-1440，热更新）</Typography.Text>
-                  <InputNumber
-                    aria-label="转人工统计窗口分钟"
-                    min={5} max={1440}
-                    value={config.escalation.feedback_window_min}
-                    onChange={(v) => v != null && updateConfig('escalation.feedback_window_min', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>联系方式（热更新）</Typography.Text>
-                  <Input
-                    aria-label="转人工联系方式"
-                    value={config.escalation.contact}
-                    onChange={(e) => updateConfig('escalation.contact', e.target.value)}
-                    placeholder="如：QQ群 123456"
-                    style={{ marginLeft: 16, width: 300 }}
-                  />
-                </div>
-                <div>
-                  <Typography.Text>PII 脱敏</Typography.Text>
-                  <Switch
-                    aria-label="PII 脱敏"
-                    checked={config.escalation.sanitize_pii}
-                    onChange={(v) => updateConfig('escalation.sanitize_pii', v)}
-                    style={{ marginLeft: 16 }}
-                  />
-                </div>
-              </Space>
-            ),
+            children: <EscalationConfigTab config={config} updateConfig={updateConfig} />,
           },
           {
             key: 'vector-admin',
@@ -830,30 +458,11 @@ export default function ChatbotConfigPage() { // NOSONAR S3776：页面级容器
             key: 'audit',
             label: '审计日志',
             children: (
-              <>
-                <TipButton tip="刷新审计日志列表" style={{ marginBottom: 16 }} onClick={loadAuditLogs}>刷新</TipButton>
-                {failed.audit && (
-                  <FetchFailedHint source={SOURCE_LABELS.audit} onRetry={() => void loadAuditLogs()} />
-                )}
-                <Table
-                  size="small"
-                  rowKey="id"
-                  dataSource={auditLogs}
-                  scroll={{ x: 720 }}
-                  locale={{
-                    emptyText: failed.audit
-                      ? <span style={{ color: 'var(--xh-text-tertiary)' }}>未取到审计日志（见上方错误提示）</span>
-                      : '暂无审计日志',
-                  }}
-                  pagination={{ pageSize: 20 }}
-                  columns={[
-                    { title: '动作', dataIndex: 'action', key: 'action' },
-                    { title: '目标', dataIndex: 'target', key: 'target', ellipsis: true },
-                    { title: '来源', dataIndex: 'source', key: 'source' },
-                    { title: '时间', dataIndex: 'created_at', key: 'created_at', render: (v: string) => formatDateTime(v) },
-                  ]}
-                />
-              </>
+              <AuditLogTab
+                failed={failed}
+                auditLogs={auditLogs}
+                onRefresh={loadAuditLogs}
+              />
             ),
           },
         ]}
@@ -873,6 +482,540 @@ export default function ChatbotConfigPage() { // NOSONAR S3776：页面级容器
         </Card>
       )}
     </div>
+  )
+}
+
+type ChatbotConfigValue = NonNullable<ReturnType<typeof useChatbotConfigStore.getState>['config']>
+type ConfigUpdater = (key: string, value: string | number | boolean) => void
+type ConfigSourceFlags = Partial<Record<ConfigSource, boolean>>
+type ReloadSources = (...sources: ConfigSource[]) => Promise<void>
+
+function BasicConfigTab({ config, updateConfig }: { readonly config: ChatbotConfigValue; readonly updateConfig: ConfigUpdater }) {
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <div>
+        <Typography.Text>启用智能客服</Typography.Text>
+        <Switch
+          aria-label="启用智能客服"
+          checked={config.enabled}
+          onChange={(v) => updateConfig('enabled', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>历史轮数（1-20）</Typography.Text>
+        <InputNumber
+          aria-label="历史轮数"
+          min={1} max={20}
+          value={config.max_history_turns}
+          onChange={(v) => v != null && updateConfig('max_history_turns', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>会话超时（分钟，5-1440）</Typography.Text>
+        <InputNumber
+          aria-label="会话超时分钟"
+          min={5} max={1440}
+          value={config.session_timeout_min}
+          onChange={(v) => v != null && updateConfig('session_timeout_min', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>欢迎语（留空使用默认文案）</Typography.Text>
+        <Input.TextArea
+          aria-label="欢迎语"
+          value={config.welcome_message ?? ''}
+          onChange={(e) => updateConfig('welcome_message', e.target.value)}
+          placeholder="默认：Hi，我是智能客服小蜜，请问有什么可以帮您？"
+          maxLength={200}
+          showCount
+          autoSize={{ minRows: 2, maxRows: 4 }}
+          style={{ marginTop: 8 }}
+        />
+        <TipButton
+          size="small"
+          type="link"
+          tip="清空欢迎语，恢复默认文案"
+          disabled={!config.welcome_message}
+          onClick={() => updateConfig('welcome_message', '')}
+          style={{ paddingLeft: 0, marginTop: 4 }}
+        >
+          恢复默认
+        </TipButton>
+      </div>
+    </Space>
+  )
+}
+
+function RagConfigTab({ config, updateConfig }: { readonly config: ChatbotConfigValue; readonly updateConfig: ConfigUpdater }) {
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <div>
+        <Typography.Text>top_k（1-20）</Typography.Text>
+        <InputNumber
+          aria-label="RAG top_k"
+          min={1} max={20}
+          value={config.rag.top_k}
+          onChange={(v) => v != null && updateConfig('rag.top_k', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>相似度阈值（0-1，热更新）</Typography.Text>
+        <Slider
+          ariaLabelForHandle="RAG 相似度阈值"
+          min={0} max={1} step={0.05}
+          value={config.rag.similarity_threshold}
+          onChange={(v) => updateConfig('rag.similarity_threshold', v)}
+          style={{ width: 300, marginLeft: 16, display: 'inline-flex' }}
+        />
+      </div>
+      <div>
+        <Typography.Text>context 最大字符（500-32000）</Typography.Text>
+        <InputNumber
+          aria-label="RAG 上下文最大字符"
+          min={500} max={32000}
+          value={config.rag.max_context_chars}
+          onChange={(v) => v != null && updateConfig('rag.max_context_chars', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+    </Space>
+  )
+}
+
+function LlmConfigTab({ config, updateConfig }: { readonly config: ChatbotConfigValue; readonly updateConfig: ConfigUpdater }) {
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <div>
+        <Typography.Text>模型名（热更新）</Typography.Text>
+        <Input
+          aria-label="LLM 模型名"
+          value={config.llm.model}
+          onChange={(e) => updateConfig('llm.model', e.target.value)}
+          placeholder="如 gpt-4o-mini / qwen-plus / glm-4-flash"
+          style={{ marginLeft: 16, width: 300 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>采样温度（0-2，热更新）</Typography.Text>
+        <Slider
+          ariaLabelForHandle="LLM 采样温度"
+          min={0} max={2} step={0.1}
+          value={config.llm.temperature}
+          onChange={(v) => updateConfig('llm.temperature', v)}
+          style={{ width: 300, marginLeft: 16, display: 'inline-flex' }}
+        />
+      </div>
+      <div>
+        <Typography.Text>单次回复最大 token（1-4096）</Typography.Text>
+        <InputNumber
+          aria-label="单次回复最大 token"
+          min={1} max={4096}
+          value={config.llm.max_tokens}
+          onChange={(v) => v != null && updateConfig('llm.max_tokens', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>HTTP 总超时（5-120 秒）</Typography.Text>
+        <InputNumber
+          aria-label="LLM HTTP 总超时秒"
+          min={5} max={120}
+          value={config.llm.http_timeout_sec}
+          onChange={(v) => v != null && updateConfig('llm.http_timeout_sec', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>首 token 超时（3-60 秒）</Typography.Text>
+        <InputNumber
+          aria-label="LLM 首 token 超时秒"
+          min={3} max={60}
+          value={config.llm.first_token_timeout_sec}
+          onChange={(v) => v != null && updateConfig('llm.first_token_timeout_sec', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>视觉模型（留空则用主模型处理图片）</Typography.Text>
+        <Input
+          aria-label="LLM 视觉模型"
+          value={config.llm.vision_model ?? ''}
+          onChange={(e) => updateConfig('llm.vision_model', e.target.value)}
+          placeholder="如 gpt-4o / qwen-vl-max（留空=不单独配置）"
+          style={{ marginLeft: 16, width: 300 }}
+        />
+      </div>
+    </Space>
+  )
+}
+
+function AgentConfigTab({ config, updateConfig }: { readonly config: ChatbotConfigValue; readonly updateConfig: ConfigUpdater }) {
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <div>
+        <Typography.Text>启用工具</Typography.Text>
+        <Switch
+          aria-label="AGENT 启用工具"
+          checked={config.agent.enable_tools}
+          onChange={(v) => updateConfig('agent.enable_tools', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>最大轮数（1-10）</Typography.Text>
+        <InputNumber
+          aria-label="AGENT 最大轮数"
+          min={1} max={10}
+          value={config.agent.max_tool_rounds}
+          onChange={(v) => v != null && updateConfig('agent.max_tool_rounds', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>触发模式</Typography.Text>
+        <Radio.Group
+          aria-label="工具触发模式"
+          value={config.agent.tool_trigger_mode}
+          onChange={(e) => updateConfig('agent.tool_trigger_mode', e.target.value)}
+          style={{ marginLeft: 16 }}
+        >
+          <Radio value="function_calling">function_calling</Radio>
+          <Radio value="fallback">fallback</Radio>
+        </Radio.Group>
+      </div>
+    </Space>
+  )
+}
+
+function EscalationConfigTab({ config, updateConfig }: { readonly config: ChatbotConfigValue; readonly updateConfig: ConfigUpdater }) {
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <div>
+        <Typography.Text>点踩阈值（1-10，热更新）</Typography.Text>
+        <InputNumber
+          aria-label="转人工点踩阈值"
+          min={1} max={10}
+          value={config.escalation.feedback_threshold}
+          onChange={(v) => v != null && updateConfig('escalation.feedback_threshold', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>统计窗口（分钟，5-1440，热更新）</Typography.Text>
+        <InputNumber
+          aria-label="转人工统计窗口分钟"
+          min={5} max={1440}
+          value={config.escalation.feedback_window_min}
+          onChange={(v) => v != null && updateConfig('escalation.feedback_window_min', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>联系方式（热更新）</Typography.Text>
+        <Input
+          aria-label="转人工联系方式"
+          value={config.escalation.contact}
+          onChange={(e) => updateConfig('escalation.contact', e.target.value)}
+          placeholder="如：QQ群 123456"
+          style={{ marginLeft: 16, width: 300 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>PII 脱敏</Typography.Text>
+        <Switch
+          aria-label="PII 脱敏"
+          checked={config.escalation.sanitize_pii}
+          onChange={(v) => updateConfig('escalation.sanitize_pii', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+    </Space>
+  )
+}
+
+function versionStatusColor(status: string): string {
+  if (status === 'success') return 'green'
+  if (status === 'partial') return 'orange'
+  return 'red'
+}
+
+function KnowledgeBaseTab({
+  config,
+  updateConfig,
+  failed,
+  kbStatus,
+  rebuildLogs,
+  kbVersions,
+  onReload,
+  onRebuild,
+  onRollback,
+}: {
+  readonly config: ChatbotConfigValue
+  readonly updateConfig: ConfigUpdater
+  readonly failed: ConfigSourceFlags
+  readonly kbStatus: KBStatus | null
+  readonly rebuildLogs: AuditLog[]
+  readonly kbVersions: KBVersion[]
+  readonly onReload: ReloadSources
+  readonly onRebuild: (force: boolean) => Promise<void>
+  readonly onRollback: (versionId: string) => Promise<void>
+}) {
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <DataBlock
+        failed={!!failed.kbStatus}
+        source={SOURCE_LABELS.kbStatus}
+        count={kbStatus ? 1 : 0}
+        emptyText="未取到知识库状态"
+        onRetry={() => void onReload('kbStatus')}
+      >
+        {kbStatus && <KBStatusCard status={kbStatus} onRebuild={onRebuild} />}
+      </DataBlock>
+      <RebuildLogsCard failed={!!failed.rebuild} rebuildLogs={rebuildLogs} onRetry={() => void onReload('rebuild')} />
+      <div>
+        <Typography.Text>定时自动更新</Typography.Text>
+        <Switch
+          aria-label="定时自动更新知识库"
+          checked={config.kb.auto_update_enabled}
+          onChange={(v) => updateConfig('kb.auto_update_enabled', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+      <div>
+        <Typography.Text>更新间隔（小时，1-168）</Typography.Text>
+        <InputNumber
+          aria-label="知识库更新间隔小时"
+          min={1} max={168}
+          value={config.kb.update_interval_hours}
+          onChange={(v) => v != null && updateConfig('kb.update_interval_hours', v)}
+          style={{ marginLeft: 16 }}
+        />
+      </div>
+      <KbVersionsTable
+        failed={!!failed.kbVersions}
+        kbVersions={kbVersions}
+        onRetry={() => void onReload('kbVersions')}
+        onRollback={onRollback}
+      />
+    </Space>
+  )
+}
+
+function RebuildLogsCard({
+  failed,
+  rebuildLogs,
+  onRetry,
+}: {
+  readonly failed: boolean
+  readonly rebuildLogs: AuditLog[]
+  readonly onRetry: () => void
+}) {
+  return (
+    <Card
+      size="small"
+      title={
+        <Space>
+          <HistoryOutlined />
+          <span>最近重建记录</span>
+        </Space>
+      }
+    >
+      <DataBlock
+        failed={failed}
+        source={SOURCE_LABELS.rebuild}
+        count={rebuildLogs.length}
+        emptyText="暂无重建记录"
+        onRetry={onRetry}
+      >
+        <List
+          size="small"
+          dataSource={rebuildLogs}
+          renderItem={(log) => (
+            <List.Item>
+              <List.Item.Meta
+                avatar={
+                  <Tag color={log.action === 'kb_rebuild' ? 'blue' : 'purple'}>
+                    {log.action === 'kb_rebuild' ? '重建' : '回滚'}
+                  </Tag>
+                }
+                title={
+                  <Typography.Text style={{ fontSize: 12 }}>
+                    {log.target}
+                  </Typography.Text>
+                }
+                description={
+                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>
+                    {formatDateTime(log.created_at)} · 来源：{log.source}
+                  </Typography.Text>
+                }
+              />
+            </List.Item>
+          )}
+        />
+      </DataBlock>
+    </Card>
+  )
+}
+
+function KbVersionsTable({
+  failed,
+  kbVersions,
+  onRetry,
+  onRollback,
+}: {
+  readonly failed: boolean
+  readonly kbVersions: KBVersion[]
+  readonly onRetry: () => void
+  readonly onRollback: (versionId: string) => Promise<void>
+}) {
+  return (
+    <>
+      {failed && <FetchFailedHint source={SOURCE_LABELS.kbVersions} onRetry={onRetry} />}
+      <Table
+        size="small"
+        rowKey="id"
+        dataSource={kbVersions}
+        scroll={{ x: 760 }}
+        locale={{
+          emptyText: failed
+            ? <span style={{ color: 'var(--xh-text-tertiary)' }}>未取到版本记录（见上方错误提示）</span>
+            : '暂无版本记录',
+        }}
+        pagination={{ pageSize: 5 }}
+        columns={[
+          { title: '版本', dataIndex: 'id', key: 'id', render: (v: string) => <Tag>{v.slice(0, 8)}</Tag> },
+          { title: '类型', dataIndex: 'build_type', key: 'build_type' },
+          { title: '片段数', dataIndex: 'chunk_count', key: 'chunk_count' },
+          { title: '状态', dataIndex: 'status', key: 'status', render: (s: string) => <Tag color={versionStatusColor(s)}>{s}</Tag> },
+          { title: '时间', dataIndex: 'created_at', key: 'created_at', render: (v: string) => formatDateTime(v) },
+          {
+            title: '操作', key: 'actions',
+            render: (_: unknown, record: KBVersion) => (
+              <TipButton
+                size="small"
+                tip="回滚知识库至该版本"
+                icon={<RollbackOutlined />}
+                disabled={record.is_current}
+                onClick={() => { void onRollback(record.id) }}
+              >
+                回滚
+              </TipButton>
+            ),
+          },
+        ]}
+      />
+    </>
+  )
+}
+
+function FaqConfigTab({
+  failed,
+  faqs,
+  faqModalOpen,
+  editingFaq,
+  onReload,
+  onNew,
+  onEdit,
+  onDelete,
+  onCloseModal,
+  onSave,
+}: {
+  readonly failed: ConfigSourceFlags
+  readonly faqs: FAQ[]
+  readonly faqModalOpen: boolean
+  readonly editingFaq: FAQ | null
+  readonly onReload: ReloadSources
+  readonly onNew: () => void
+  readonly onEdit: (record: FAQ) => void
+  readonly onDelete: (record: FAQ) => void
+  readonly onCloseModal: () => void
+  readonly onSave: (faq: FAQ) => void
+}) {
+  return (
+    <>
+      <TipButton
+        tip="新增一条 FAQ"
+        type="primary"
+        icon={<PlusOutlined />}
+        style={{ marginBottom: 16 }}
+        onClick={onNew}
+      >
+        新增 FAQ
+      </TipButton>
+      {failed.faqs && <FetchFailedHint source={SOURCE_LABELS.faqs} onRetry={() => void onReload('faqs')} />}
+      <Table
+        size="small"
+        rowKey="id"
+        dataSource={faqs}
+        scroll={{ x: 720 }}
+        locale={{
+          emptyText: failed.faqs
+            ? <span style={{ color: 'var(--xh-text-tertiary)' }}>未取到 FAQ（见上方错误提示）</span>
+            : '暂无 FAQ',
+        }}
+        pagination={{ pageSize: 10 }}
+        columns={[
+          { title: '问题', dataIndex: 'question', key: 'question', ellipsis: true },
+          { title: '答案', dataIndex: 'answer', key: 'answer', ellipsis: true },
+          { title: '分类', dataIndex: 'category', key: 'category' },
+          { title: '启用', dataIndex: 'enabled', key: 'enabled', render: (v: boolean) => <Tag color={v ? 'green' : 'default'}>{v ? '是' : '否'}</Tag> },
+          {
+            title: '操作', key: 'actions',
+            render: (_: unknown, record: FAQ) => (
+              <Space>
+                <TipButton size="small" tip="编辑该条 FAQ" onClick={() => onEdit(record)}>编辑</TipButton>
+                <TipButton size="small" tip="删除该条 FAQ" aria-label="删除该条 FAQ" danger icon={<DeleteOutlined />} onClick={() => onDelete(record)} />
+              </Space>
+            ),
+          },
+        ]}
+      />
+      <FaqEditModal
+        open={faqModalOpen}
+        faq={editingFaq}
+        onSave={onSave}
+        onCancel={onCloseModal}
+      />
+    </>
+  )
+}
+
+function AuditLogTab({
+  failed,
+  auditLogs,
+  onRefresh,
+}: {
+  readonly failed: ConfigSourceFlags
+  readonly auditLogs: AuditLog[]
+  readonly onRefresh: () => Promise<void>
+}) {
+  return (
+    <>
+      <TipButton tip="刷新审计日志列表" style={{ marginBottom: 16 }} onClick={() => void onRefresh()}>刷新</TipButton>
+      {failed.audit && <FetchFailedHint source={SOURCE_LABELS.audit} onRetry={() => void onRefresh()} />}
+      <Table
+        size="small"
+        rowKey="id"
+        dataSource={auditLogs}
+        scroll={{ x: 720 }}
+        locale={{
+          emptyText: failed.audit
+            ? <span style={{ color: 'var(--xh-text-tertiary)' }}>未取到审计日志（见上方错误提示）</span>
+            : '暂无审计日志',
+        }}
+        pagination={{ pageSize: 20 }}
+        columns={[
+          { title: '动作', dataIndex: 'action', key: 'action' },
+          { title: '目标', dataIndex: 'target', key: 'target', ellipsis: true },
+          { title: '来源', dataIndex: 'source', key: 'source' },
+          { title: '时间', dataIndex: 'created_at', key: 'created_at', render: (v: string) => formatDateTime(v) },
+        ]}
+      />
+    </>
   )
 }
 

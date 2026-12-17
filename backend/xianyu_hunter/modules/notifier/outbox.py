@@ -146,7 +146,60 @@ class OutboxService:
         except Exception as e:  # noqa: BLE001
             logger.warning(f"[outbox] 置 dead 失败 id={row_id}: {e}")
 
-    def dispatch_pending(self, send_fn: Callable[[dict[str, Any]], bool],  # NOSONAR - 抢占/外发/退避状态机按步骤线性展开，便于核对租约语义
+    def _parse_payload(self, row: Any, now: datetime, stats: dict[str, int]) -> dict[str, Any] | None:
+        """解析 Outbox 行 payload；不可恢复的坏数据置 dead 并计数后返回 None。"""
+        try:
+            payload = json.loads(row["payload_json"] or "{}")
+        except (TypeError, ValueError) as e:
+            # 旧数据/被截断的 payload 永远解析不出来：留 pending 会每轮毒丸，
+            # 使排在它后面的行永远轮不到。直接 dead，保留证据可人工重放。
+            self._terminate_dead(row["id"], f"payload 解析失败: {e}", now)
+            stats["dead"] += 1
+            return None
+        if not isinstance(payload, dict):
+            self._terminate_dead(
+                row["id"], f"payload 不是对象: {type(payload).__name__}", now)
+            stats["dead"] += 1
+            return None
+        return payload
+
+    def _call_send(self, send_fn: Callable[[dict[str, Any]], bool],
+                   payload: dict[str, Any]) -> tuple[bool, str]:
+        err = "send returned False"
+        try:
+            return bool(send_fn(payload)), err
+        except Exception as e:  # noqa: BLE001 - 含网络断/超时
+            return False, f"{type(e).__name__}: {e}"
+
+    def _commit_attempt(self, row_id: int, ok: bool, err: str, now: datetime,
+                        stats: dict[str, int]) -> None:
+        with self._lock, self._engine.begin() as conn:
+            cur = conn.execute(
+                _T.select().where(_T.c.id == row_id).with_only_columns(
+                    _T.c.status, _T.c.attempts)
+            ).first()
+            if cur is None or cur[0] != "pending":
+                return  # 已被并发路径置终态，跳过（幂等）
+            attempts = cur[1] + 1
+            if ok:
+                conn.execute(_T.update().where(_T.c.id == row_id).values(
+                    status="sent", sent_at=_utcnow(), attempts=attempts))
+                stats["sent"] += 1
+                return
+            values: dict[str, Any] = {"attempts": attempts, "last_error": err[:500]}
+            if attempts >= self._max_attempts:
+                # next_retry_at 记死亡时刻：prune 的保留期必须从「死亡」算，
+                # 不能从 created_at 算（否则半年前创建、昨天才死的行会被立刻清掉）
+                values["status"] = "dead"
+                values["next_retry_at"] = now
+                stats["dead"] += 1
+            else:
+                values["next_retry_at"] = now + timedelta(
+                    seconds=self._backoff_base_s * (2 ** attempts))
+                stats["retried"] += 1
+            conn.execute(_T.update().where(_T.c.id == row_id).values(**values))
+
+    def dispatch_pending(self, send_fn: Callable[[dict[str, Any]], bool],
                          limit: int = 50, now: datetime | None = None,
                          lease_s: float | None = None) -> dict[str, int]:
         """抢占 due 行并逐条外发。send_fn(payload)->True 成功；False/异常 → 退避重试。
@@ -159,50 +212,11 @@ class OutboxService:
             # 先抢占再外发：多 worker 并存时只有抢到租约的进程会真正发送
             if not self._claim(row["id"], now, lease_s):
                 continue
-            try:
-                payload = json.loads(row["payload_json"] or "{}")
-            except (TypeError, ValueError) as e:
-                # 旧数据/被截断的 payload 永远解析不出来：留 pending 会每轮毒丸，
-                # 使排在它后面的行永远轮不到。直接 dead，保留证据可人工重放。
-                self._terminate_dead(row["id"], f"payload 解析失败: {e}", now)
-                stats["dead"] += 1
+            payload = self._parse_payload(row, now, stats)
+            if payload is None:
                 continue
-            if not isinstance(payload, dict):
-                self._terminate_dead(
-                    row["id"], f"payload 不是对象: {type(payload).__name__}", now)
-                stats["dead"] += 1
-                continue
-            err = "send returned False"
-            try:
-                ok = bool(send_fn(payload))
-            except Exception as e:  # noqa: BLE001 - 含网络断/超时
-                ok = False
-                err = f"{type(e).__name__}: {e}"
-            with self._lock, self._engine.begin() as conn:
-                cur = conn.execute(
-                    _T.select().where(_T.c.id == row["id"]).with_only_columns(
-                        _T.c.status, _T.c.attempts)
-                ).first()
-                if cur is None or cur[0] != "pending":
-                    continue  # 已被并发路径置终态，跳过（幂等）
-                attempts = cur[1] + 1
-                if ok:
-                    conn.execute(_T.update().where(_T.c.id == row["id"]).values(
-                        status="sent", sent_at=_utcnow(), attempts=attempts))
-                    stats["sent"] += 1
-                else:
-                    values: dict[str, Any] = {"attempts": attempts, "last_error": err[:500]}
-                    if attempts >= self._max_attempts:
-                        # next_retry_at 记死亡时刻：prune 的保留期必须从「死亡」算，
-                        # 不能从 created_at 算（否则半年前创建、昨天才死的行会被立刻清掉）
-                        values["status"] = "dead"
-                        values["next_retry_at"] = now
-                        stats["dead"] += 1
-                    else:
-                        values["next_retry_at"] = now + timedelta(
-                            seconds=self._backoff_base_s * (2 ** attempts))
-                        stats["retried"] += 1
-                    conn.execute(_T.update().where(_T.c.id == row["id"]).values(**values))
+            ok, err = self._call_send(send_fn, payload)
+            self._commit_attempt(row["id"], ok, err, now, stats)
         return stats
 
     def mark_sent(self, row_id: int) -> None:
