@@ -24,6 +24,7 @@ def test_tunnel_status_initial(client):
     data = resp.json()
     assert data["status"] == "stopped"
     assert data["public_url"] is None
+    assert isinstance(data["remote_access_enabled"], bool)
 
 
 def test_tunnel_start(client):

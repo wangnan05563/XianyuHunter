@@ -6,6 +6,7 @@ export interface TunnelStatus {
   status: 'running' | 'stopped'
   public_url: string | null
   provider: string
+  remote_access_enabled?: boolean
 }
 
 export interface TunnelConfig {

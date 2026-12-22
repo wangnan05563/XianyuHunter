@@ -74,6 +74,26 @@ def test_effective_token_survives_a_twenty_one_line_history(env_file: Path) -> N
     assert remaining == [f"WEB_TOKEN={token}"]
 
 
+def test_set_remote_access_enabled_updates_settings_and_persists(env_file: Path) -> None:
+    """远程访问总开关热更新：内存 Settings 立即生效并写入 .env 持久化。"""
+    settings = config.get_settings()
+    original = settings.remote_access_enabled
+    try:
+        config.set_remote_access_enabled(True)
+        assert config.get_settings().remote_access_enabled is True
+        assert env_file.read_text(encoding="utf-8").splitlines() == [
+            "REMOTE_ACCESS_ENABLED=True"
+        ]
+
+        config.set_remote_access_enabled(False)
+        assert config.get_settings().remote_access_enabled is False
+        assert env_file.read_text(encoding="utf-8").splitlines() == [
+            "REMOTE_ACCESS_ENABLED=False"
+        ]
+    finally:
+        settings.remote_access_enabled = original
+
+
 def test_write_failure_does_not_raise(env_file: Path, tmp_path: Path,
                                       monkeypatch: pytest.MonkeyPatch) -> None:
     """写盘失败保持「仅警告、不阻断启动」的既有语义。"""

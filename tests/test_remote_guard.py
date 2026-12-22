@@ -70,6 +70,71 @@ def test_remote_rate_limit_returns_retry_after() -> None:
     assert int(third.headers["Retry-After"]) >= 1
 
 
+def test_dynamic_enabled_callable_is_read_per_request() -> None:
+    """隧道启停热更新开关后无需重建中间件/重启服务，下一次请求立即生效。"""
+    state = {"enabled": False}
+    app = FastAPI()
+
+    @app.get("/api/protected")
+    def protected():
+        return {"ok": True}
+
+    app.add_middleware(
+        RemoteGuardMiddleware,
+        enabled=lambda: state["enabled"],
+        limit_per_minute=10,
+    )
+    client = TestClient(app, raise_server_exceptions=False)
+    headers = {"x-forwarded-for": "203.0.113.20"}
+    assert client.get("/api/protected", headers=headers).status_code == 403
+
+    state["enabled"] = True
+    assert client.get("/api/protected", headers=headers).status_code == 200
+
+
+def test_enabled_getter_failure_fails_closed() -> None:
+    """开关读取异常必须按关闭处理，不能误放开远程访问。"""
+    app = FastAPI()
+
+    @app.get("/api/protected")
+    def protected():
+        return {"ok": True}
+
+    def _boom() -> bool:
+        raise RuntimeError("settings unavailable")
+
+    app.add_middleware(
+        RemoteGuardMiddleware,
+        enabled=_boom,
+        limit_per_minute=10,
+    )
+    client = TestClient(app, raise_server_exceptions=False)
+    resp = client.get("/api/protected", headers={"x-forwarded-for": "203.0.113.21"})
+    assert resp.status_code == 403
+    assert resp.json()["code"] == "REMOTE_ACCESS_DISABLED"
+
+
+def test_xianyu_prefixed_exempt_path_is_normalized() -> None:
+    """/xianyu 命名空间下的引导端点也必须命中豁免，否则远程无法自助开启。"""
+    app = FastAPI()
+
+    @app.get("/xianyu/api/tunnel/status")
+    def prefixed_status():
+        return {"ok": True}
+
+    app.add_middleware(
+        RemoteGuardMiddleware,
+        enabled=False,
+        limit_per_minute=10,
+    )
+    client = TestClient(app, raise_server_exceptions=False)
+    resp = client.get(
+        "/xianyu/api/tunnel/status",
+        headers={"x-forwarded-for": "203.0.113.22"},
+    )
+    assert resp.status_code == 200
+
+
 def test_redact_sensitive_keeps_key_and_masks_value() -> None:
     text = (
         "Authorization: Bearer sk-live-123456 "

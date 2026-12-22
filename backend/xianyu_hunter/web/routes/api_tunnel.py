@@ -17,6 +17,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from xianyu_hunter.config import get_settings
 from xianyu_hunter.infra import yaml_io
 from xianyu_hunter.infra.yaml_config import get_config, reload_config
 from xianyu_hunter.paths import get_config_dir
@@ -169,15 +170,21 @@ def _purge_legacy_cpolar_token() -> None:
 
 # ---------- 状态控制端点（免认证） ----------
 
+def _tunnel_status_payload(svc) -> dict[str, Any]:
+    """统一的状态响应：附带远程门控开关，便于前端/排障确认公网访问是否放行。"""
+    return {
+        "status": svc.status,
+        "public_url": svc.public_url,
+        "provider": svc.provider_name or get_config().tunnel.provider,
+        "remote_access_enabled": bool(getattr(get_settings(), "remote_access_enabled", False)),
+    }
+
+
 @router.get("/status")
 def tunnel_status() -> JSONResponse:
     """查询隧道状态"""
     svc = get_tunnel_service()
-    return JSONResponse({
-        "status": svc.status,
-        "public_url": svc.public_url,
-        "provider": svc.provider_name or get_config().tunnel.provider,
-    })
+    return JSONResponse(_tunnel_status_payload(svc))
 
 
 @router.post("/start")
@@ -186,12 +193,8 @@ def tunnel_start() -> JSONResponse:
     _purge_legacy_cpolar_token()
     svc = get_tunnel_service()
     try:
-        url = svc.start()
-        return JSONResponse({
-            "status": svc.status,
-            "public_url": url,
-            "provider": svc.provider_name,
-        })
+        svc.start()
+        return JSONResponse(_tunnel_status_payload(svc))
     except BinaryDownloadError as e:
         # 下载失败：返回手动放置指引，前端渲染下载链接和路径
         return JSONResponse(
@@ -226,11 +229,7 @@ def tunnel_stop() -> JSONResponse:
     """停止隧道"""
     svc = get_tunnel_service()
     svc.stop()
-    return JSONResponse({
-        "status": svc.status,
-        "public_url": svc.public_url,
-        "provider": svc.provider_name,
-    })
+    return JSONResponse(_tunnel_status_payload(svc))
 
 
 # ---------- 配置端点（需认证，不在白名单中） ----------

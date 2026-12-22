@@ -107,10 +107,21 @@ class TunnelService:
         """当前 provider 名称（供 API 返回）"""
         return self._provider_name
 
+    @staticmethod
+    def _sync_remote_access(enabled: bool) -> None:
+        """同步远程访问总开关（内存 + .env）；失败不阻断隧道生命周期。"""
+        try:
+            from xianyu_hunter.config import set_remote_access_enabled
+            set_remote_access_enabled(enabled)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"同步远程访问开关失败(enabled={enabled}): {exc}")
+
     def start(self) -> str:
-        """启动隧道，返回公网 HTTPS URL"""
+        """启动隧道，返回公网 HTTPS URL，并开启远程访问门控"""
         provider = self._ensure_provider()
         public_url = provider.start()
+        # provider 启动成功才放行远程访问，避免失败时错误开放门控
+        self._sync_remote_access(True)
         if self._on_started:
             try:
                 self._on_started(self._provider_name, public_url, self._resolve_port())
@@ -119,6 +130,9 @@ class TunnelService:
         return public_url
 
     def stop(self) -> None:
-        """停止隧道"""
-        if self._provider:
-            self._provider.stop()
+        """停止隧道并关闭远程访问门控（Tailscale 路径模式无法删除路由，门控是唯一拦截）"""
+        try:
+            if self._provider:
+                self._provider.stop()
+        finally:
+            self._sync_remote_access(False)

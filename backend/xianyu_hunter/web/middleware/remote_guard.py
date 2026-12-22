@@ -10,6 +10,7 @@ import re
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
 from typing import Deque
 
 from fastapi import FastAPI, Request
@@ -106,22 +107,51 @@ def _is_remote_request(request: Request) -> bool:
     )
 
 
+def _normalize_path(path: str) -> str:
+    """域名模式归一化：/xianyu/api/X -> /api/X，/xianyu -> /。与鉴权中间件同口径。"""
+    if path == "/xianyu":
+        return "/"
+    if path.startswith("/xianyu/"):
+        return path[len("/xianyu"):]
+    return path
+
+
 def _is_exempt(path: str) -> bool:
-    return any(path == prefix or path.startswith(prefix) for prefix in _REMOTE_GATE_EXEMPT)
+    norm_path = _normalize_path(path)
+    return any(
+        norm_path == prefix or norm_path.startswith(prefix)
+        for prefix in _REMOTE_GATE_EXEMPT
+    )
 
 
 class RemoteGuardMiddleware(BaseHTTPMiddleware):
-    def __init__(self, app, *, enabled: bool, limit_per_minute: int) -> None:
+    def __init__(
+        self,
+        app,
+        *,
+        enabled: bool | Callable[[], bool],
+        limit_per_minute: int,
+    ) -> None:
         super().__init__(app)
+        # 支持传入布尔值（测试/固定开关）或 getter（生产环境实时读取 Settings 单例）
         self._enabled = enabled
         self._limiter = _RemoteRateLimiter(limit_per_minute)
+
+    def _is_enabled(self) -> bool:
+        if callable(self._enabled):
+            try:
+                return bool(self._enabled())
+            except Exception:
+                # 读取开关异常时按关闭处理（fail-closed），避免误放开远程访问
+                return False
+        return bool(self._enabled)
 
     async def dispatch(self, request: Request, call_next):
         if not _is_remote_request(request) or _is_exempt(request.url.path):
             return await call_next(request)
 
         ip = _forwarded_ip(request) or "unknown"
-        if not self._enabled:
+        if not self._is_enabled():
             return JSONResponse(
                 status_code=403,
                 content={
@@ -147,12 +177,19 @@ def setup_remote_guard_middleware(app: FastAPI) -> None:
     from xianyu_hunter.config import get_settings
 
     settings = get_settings()
-    enabled = bool(getattr(settings, "remote_access_enabled", False))
     limit = int(getattr(settings, "remote_rate_limit_per_minute", 30) or 30)
+
+    def _remote_access_enabled() -> bool:
+        # 每次请求实时读取单例：隧道启动/停止热更新开关后无需重启服务
+        return bool(getattr(get_settings(), "remote_access_enabled", False))
 
     # patcher 在每条日志格式化前生效，覆盖异常栈之外的 message/extra。
     def _patcher(record) -> None:
         record["message"] = redact_sensitive(str(record.get("message", "")))
 
     logger.configure(patcher=_patcher)
-    app.add_middleware(RemoteGuardMiddleware, enabled=enabled, limit_per_minute=limit)
+    app.add_middleware(
+        RemoteGuardMiddleware,
+        enabled=_remote_access_enabled,
+        limit_per_minute=limit,
+    )

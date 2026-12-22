@@ -7,6 +7,13 @@ from xianyu_hunter.web.services import tunnel_notifications
 from xianyu_hunter.web.services.tunnel_service import TunnelService
 
 
+@pytest.fixture(autouse=True)
+def _stub_remote_access(monkeypatch: pytest.MonkeyPatch) -> None:
+    """隔离远程访问开关的落盘副作用，避免单测改写仓库 .env。"""
+    from xianyu_hunter import config
+    monkeypatch.setattr(config, "set_remote_access_enabled", lambda _enabled: None)
+
+
 @pytest.fixture
 def tunnel_service():
     """构造 TunnelService 实例，mock 掉 provider 创建。"""
@@ -37,6 +44,60 @@ def test_tunnel_service_start_assigns_url(tunnel_service) -> None:
 def test_tunnel_service_stop_clears_state(tunnel_service) -> None:
     tunnel_service.stop()
     tunnel_service._provider.stop.assert_called_once()
+
+
+def test_start_enables_remote_access(tunnel_service, monkeypatch: pytest.MonkeyPatch) -> None:
+    """隧道启动成功后必须打开远程访问总开关，否则公网请求仍被门控 403。"""
+    from xianyu_hunter import config
+    calls: list[bool] = []
+    monkeypatch.setattr(config, "set_remote_access_enabled", calls.append)
+
+    tunnel_service.start()
+
+    assert calls == [True]
+
+
+def test_start_failure_does_not_enable_remote_access(monkeypatch: pytest.MonkeyPatch) -> None:
+    from xianyu_hunter import config
+    calls: list[bool] = []
+    monkeypatch.setattr(config, "set_remote_access_enabled", calls.append)
+    provider = Mock()
+    provider.start.side_effect = RuntimeError("tailscale not logged in")
+    service = TunnelService()
+    service._provider = provider
+    service._provider_name = "tailscale"
+    service._ensure_provider = lambda: provider
+
+    with pytest.raises(RuntimeError):
+        service.start()
+
+    assert calls == []
+
+
+def test_stop_disables_remote_access(monkeypatch: pytest.MonkeyPatch) -> None:
+    """停止隧道必须关闭门控，即使 Tailscale 路径模式下 Funnel 路由无法被删除。"""
+    from xianyu_hunter import config
+    calls: list[bool] = []
+    monkeypatch.setattr(config, "set_remote_access_enabled", calls.append)
+    provider = Mock()
+    service = TunnelService()
+    service._provider = provider
+    service._provider_name = "tailscale"
+
+    service.stop()
+
+    provider.stop.assert_called_once()
+    assert calls == [False]
+
+
+def test_stop_without_provider_still_disables_remote_access(monkeypatch: pytest.MonkeyPatch) -> None:
+    from xianyu_hunter import config
+    calls: list[bool] = []
+    monkeypatch.setattr(config, "set_remote_access_enabled", calls.append)
+
+    TunnelService().stop()
+
+    assert calls == [False]
 
 
 def test_tunnel_service_status_reflects_provider(tunnel_service) -> None:

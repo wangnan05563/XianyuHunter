@@ -90,7 +90,7 @@ class Settings(BaseSettings):
     # 本地个人工具场景下，token 防止同网络其他设备随意访问
     web_token: str = ""
 
-    # T06892：远程访问总开关。默认关闭；隧道启动后由用户显式开启，
+    # T06892：远程访问总开关。默认关闭；隧道启动/停止时自动同步，
     # 关闭时仅本机/局域网可用，公网代理来源一律 403。
     remote_access_enabled: bool = False
     # 远程来源每 IP 的 60 秒滑动窗口上限；本地请求不进限流。
@@ -216,6 +216,17 @@ def update_ai_config(
 
     if env_updates:
         _persist_to_env(env_updates)
+
+
+def set_remote_access_enabled(enabled: bool) -> None:
+    """热更新远程访问总开关，并持久化到 .env（下次启动沿用）。
+
+    隧道启动/停止时调用：远程门控中间件每次请求实时读取 Settings 单例，
+    因此无需重启服务即可生效；写入 .env 保证进程重启后状态不丢。
+    """
+    value = bool(enabled)
+    get_settings().remote_access_enabled = value
+    _persist_to_env({"REMOTE_ACCESS_ENABLED": str(value)})
 
 
 def _read_env_lines(env_path: Path) -> list[str]:
