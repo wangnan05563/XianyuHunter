@@ -609,7 +609,11 @@ foreach ($sub in Get-ChildItem $backendStatic -Directory -ErrorAction SilentlyCo
 }
 # 前端编译产物（release/spa）→ 打包后 static/spa
 if (Test-Path "release\spa") {
-    Copy-Item -Recurse -Force "release\spa" "$staticTarget\spa"
+    # 复用旧 dist（-SkipPyInstaller）时 static/spa 可能已存在；直接 Copy-Item 到已存在目录
+    # 会嵌套成 static/spa/spa 并保留旧 hash 资源，必须清空后再复制，保证产物与 release/spa 一致。
+    $spaTarget = "$staticTarget\spa"
+    if (Test-Path $spaTarget) { Remove-Item -Recurse -Force $spaTarget }
+    Copy-Item -Recurse -Force "release\spa" $spaTarget
 } else {
     Write-Host "  [WARN] release\spa 不存在，SPA 未构建，请先执行前端构建" -ForegroundColor Red
 }
