@@ -220,6 +220,28 @@ def test_llm_budget_is_8_seconds() -> None:
     assert LLM_BUDGET_SEC == 8.0
 
 
+def test_default_llm_parses_markdown_fenced_json(monkeypatch) -> None:
+    """真实模型常把 JSON 包在 ```json 围栏里，解析必须兼容（T06796 复验修复）。"""
+    from xianyu_hunter.modules import copilot as copilot_mod
+
+    class _Resp:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content":
+                '```json\n{"tool_names": ["query_prices"], "answer": "将查询价格"}\n```'}}]}
+
+    monkeypatch.setattr(copilot_mod.httpx, "post", lambda *a, **k: _Resp())
+    monkeypatch.setattr(
+        "xianyu_hunter.config.get_settings",
+        lambda: type("S", (), {"openai_api_key": "k", "openai_base_url": "http://x",
+                               "openai_model": "m"})(),
+    )
+    out = ReadOnlyCopilot(engine=None)._default_llm("价格", {"query_prices": "价格"})
+    assert out["tool_names"] == ["query_prices"]
+
+
 def test_default_llm_without_key_raises(tmp_path, monkeypatch) -> None:
     # 无 api key 时 _default_llm 直接抛错 → ask() 捕获降级，不发网络请求
     monkeypatch.setattr("xianyu_hunter.config.get_settings",

@@ -38,6 +38,32 @@ def _utcnow_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _parse_llm_decision(text: str) -> dict[str, Any]:
+    """解析 LLM 返回的 JSON；兼容 Markdown 代码围栏与前后说明文字。
+
+    真实模型（如 agnes-3.0-flash）常把 JSON 包在 ```json ... ``` 中，
+    直接 json.loads 会触发整次降级；该兼容不改变白名单过滤与降级语义。
+    """
+    raw = (text or "").strip()
+    candidates = [raw]
+    fenced = re.search(r"```(?:json|JSON)?\s*(\{.*?\})\s*```", raw, re.DOTALL)
+    if fenced:
+        candidates.insert(0, fenced.group(1))
+    start, end = raw.find("{"), raw.rfind("}")
+    if start != -1 and end > start:
+        candidates.append(raw[start:end + 1])
+    last_err: Exception | None = None
+    for candidate in candidates:
+        try:
+            obj = json.loads(candidate)
+        except json.JSONDecodeError as exc:
+            last_err = exc
+            continue
+        if isinstance(obj, dict):
+            return obj
+    raise last_err or ValueError("LLM 未返回 JSON 对象")
+
+
 def _safe_rows(rows, columns) -> tuple[list[dict[str, Any]], list[str]]:
     """ORM 行转 dict，剔除敏感列；返回 (rows, stripped_cols)"""
     hidden = [c for c in columns if c.lower() in SENSITIVE_COLUMNS]
@@ -606,7 +632,7 @@ class ReadOnlyCopilot:
                     {"role": "system", "content": (
                         "你是只读数据副驾。仅可从白名单工具中选择回答所需工具："
                         + json.dumps(tools_desc, ensure_ascii=False)
-                        + '。只输出 JSON：{"tool_names": [...], "answer": "中文摘要，'
+                        + '。只输出 JSON（不要 Markdown 代码块）：{"tool_names": [...], "answer": "中文摘要，'
                         "仅复述工具将返回的事实，不得编造数字。\"}")},
                     {"role": "user", "content": question},
                 ],
@@ -615,7 +641,7 @@ class ReadOnlyCopilot:
         )
         resp.raise_for_status()
         text = resp.json()["choices"][0]["message"]["content"]
-        parsed = json.loads(text)
+        parsed = _parse_llm_decision(text)
         names = [n for n in parsed.get("tool_names", []) if n in WHITELIST]
         return {"tool_names": names, "answer": parsed.get("answer", "")}
 
