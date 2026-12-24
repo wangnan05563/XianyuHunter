@@ -1,6 +1,7 @@
 import axios, { AxiosInstance } from 'axios'
 import { API_BASE } from '../utils/apiBase'
 import { authLoginPath, isAuthLoginPath, stripSpaPrefix } from '../utils/authRedirect'
+import { noteRateLimit } from '../utils/rateLimit'
 
 // Axios 实例：自动携带认证凭证
 // baseURL 必须带上 SPA 部署子路径（/xianyu/），否则域名模式下 /api/* 落到根路径被代理拦截
@@ -30,6 +31,12 @@ let isRedirecting = false
 client.interceptors.response.use(
   (response) => response,
   (error) => {
+    // 远程限流：记录 Retry-After 冷却窗口，供各轮询器暂停并等待配额恢复。
+    if (error.response?.status === 429) {
+      const headers = error.response.headers
+      const retryAfter = headers?.get?.('retry-after') ?? headers?.['retry-after']
+      noteRateLimit(retryAfter)
+    }
     const isAuthUnauthorized =
       error.response?.status === 401 &&
       error.response?.data?.detail === 'Unauthorized'

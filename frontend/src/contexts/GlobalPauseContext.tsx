@@ -2,7 +2,8 @@
 //
 // 为什么用 Provider 而不是每个页面各自请求：
 // - 顶栏、账号页、任务页必须看到同一份状态，否则切换路由后 badge 会短暂不一致；
-// - 15 秒轮询一次即可，暂停不是高频操作，没必要 SSE/WebSocket；
+// - 30 秒轮询一次即可，暂停不是高频操作，没必要 SSE/WebSocket；
+// - 页面隐藏或远程限流冷却期内跳过轮询，避免占用有限的远程配额；
 // - 面板写成功后直接把响应里的 risk 状态回写上下文，所有消费方立即更新，
 //   不必等下一次轮询。
 
@@ -17,6 +18,7 @@ import {
 } from 'react'
 import { riskApi } from '../api'
 import type { RiskPauseChange, RiskPauseResponse, RiskStatus } from '../api/risk'
+import { isRateLimitCoolingDown } from '../utils/rateLimit'
 
 interface GlobalPauseContextValue {
   status: RiskStatus | null
@@ -44,7 +46,7 @@ const GlobalPauseContext = createContext<GlobalPauseContextValue>(EMPTY_CONTEXT)
 
 export function GlobalPauseProvider({
   children,
-  pollMs = 15_000,
+  pollMs = 30_000,
 }: {
   readonly children: ReactNode
   readonly pollMs?: number
@@ -67,10 +69,17 @@ export function GlobalPauseProvider({
 
   useEffect(() => {
     void refresh()
-    const timer = globalThis.setInterval(() => {
+    const tick = () => {
+      if (document.hidden || isRateLimitCoolingDown()) return
       void refresh()
-    }, Math.max(5_000, pollMs))
-    return () => globalThis.clearInterval(timer)
+    }
+    const timer = globalThis.setInterval(tick, Math.max(5_000, pollMs))
+    const onVisibility = () => { if (!document.hidden) tick() }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      globalThis.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [pollMs, refresh])
 
   const applyChanges = useCallback(

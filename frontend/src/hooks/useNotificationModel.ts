@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { notificationApi, statsApi } from '../api'
 import type { TodayAlert } from '../api/types'
+import { isRateLimitCoolingDown } from '../utils/rateLimit'
 
 /**
  * 通知与告警的统一模型（T02561 / FR-B-1）
@@ -121,11 +122,19 @@ export function useNotificationModel({ enabled }: { enabled: boolean }): Notific
     reqRef.current += 1
     refreshAlerts()
     refreshCounts()
-    const timer = setInterval(() => {
+    const tick = () => {
+      // 页面隐藏或远程限流冷却期内跳过轮询，避免占满 429 配额窗口
+      if (document.hidden || isRateLimitCoolingDown()) return
       refreshAlerts()
       refreshCounts()
-    }, POLL_MS)
-    return () => clearInterval(timer)
+    }
+    const timer = setInterval(tick, POLL_MS)
+    const onVisibility = () => { if (!document.hidden) tick() }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [enabled, refreshAlerts, refreshCounts])
 
   const alertCount = alerts

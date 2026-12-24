@@ -53,6 +53,7 @@ import { buildBreadcrumbs } from './breadcrumb'
 import { G_PREFIX_MAP, G_PREFIX_HINT, shortcutHintForPath } from './shortcuts'
 import AccountSwitcher from './AccountSwitcher'
 import { GuideController } from '../../guides/GuideController'
+import { isRateLimitCoolingDown } from '../../utils/rateLimit'
 
 const { Header, Sider, Content } = Layout
 
@@ -120,10 +121,18 @@ export default function MainLayout() {
     // 未登录时不启动轮询，避免 401 请求
     if (!loggedIn) return
     fetchSchedulerStatus()
-    pollRef.current = setInterval(() => {
+    const tick = () => {
+      // 页面隐藏或远程限流冷却期内跳过轮询，避免占用有限的远程配额
+      if (document.hidden || isRateLimitCoolingDown()) return
       fetchSchedulerStatus()
-    }, 30_000)
-    return () => { if (pollRef.current) clearInterval(pollRef.current) }
+    }
+    pollRef.current = setInterval(tick, 30_000)
+    const onVisibility = () => { if (!document.hidden) tick() }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
   }, [fetchSchedulerStatus, loggedIn])
 
   // 拉取用户信息：挂载时拉取一次；已登录但 nick/local_username 为空时轮询重试

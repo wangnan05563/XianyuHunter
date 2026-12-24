@@ -172,3 +172,70 @@ def test_direct_remote_peer_ignores_spoofed_forwarded_header() -> None:
     request = Request(scope)
     assert _forwarded_ip(request) == "203.0.113.13"
     assert _is_remote_request(request) is True
+
+
+def _spa_app(enabled: bool = True, limit: int = 1) -> FastAPI:
+    """带 catch-all 的 SPA 模拟 app，用来验证静态资源豁免与 SPA 路由限流边界。"""
+    app = FastAPI()
+
+    @app.get("/{full_path:path}")
+    def catch_all(full_path: str):
+        return {"ok": True, "path": full_path}
+
+    app.add_middleware(RemoteGuardMiddleware, enabled=enabled, limit_per_minute=limit)
+    return app
+
+
+def test_remote_spa_shell_and_static_assets_are_exempt() -> None:
+    """远程访问时页面壳、Vite 资源和 PWA 根文件不能被计入限流配额。"""
+    client = TestClient(_spa_app(enabled=True, limit=1), raise_server_exceptions=False)
+    headers = {"x-forwarded-for": "203.0.113.31"}
+    static_paths = [
+        "/",
+        "/xianyu/",
+        "/index.html",
+        "/xianyu/index.html",
+        "/xianyu/assets/index-aEbac7do.js",
+        "/xianyu/assets/index-DQarrALR.css",
+        "/assets/index-aEbac7do.js",
+        "/favicon.ico",
+        "/xianyu/favicon.ico",
+        "/manifest.webmanifest",
+        "/xianyu/manifest.webmanifest",
+        "/sw.js",
+        "/xianyu/sw.js",
+        "/workbox-6829fd8d.js",
+        "/xianyu/workbox-6829fd8d.js",
+        "/xianyu/icon.svg",
+        "/apple-touch-icon.png",
+    ]
+    # limit=1 下每个静态路径重复请求 2 次仍应 200，证明没有消耗限流配额。
+    for path in static_paths:
+        assert client.get(path, headers=headers).status_code == 200, path
+        assert client.get(path, headers=headers).status_code == 200, path
+
+
+def test_remote_spa_shell_exemption_does_not_wildcard_all_paths() -> None:
+    """裸 `/` 只能精确豁免根壳，不能把 /xianyu/tasks 等业务页面一起放行。"""
+    client = TestClient(_spa_app(enabled=True, limit=1), raise_server_exceptions=False)
+    headers = {"x-forwarded-for": "203.0.113.32"}
+    assert client.get("/xianyu/tasks", headers=headers).status_code == 200
+    second = client.get("/xianyu/tasks", headers=headers)
+    assert second.status_code == 429
+
+
+def test_api_path_named_assets_is_not_exempt() -> None:
+    """`/assets/` 前缀只豁免静态资源根路径，不能误放行 `/api/assets/...`。"""
+    client = TestClient(_spa_app(enabled=True, limit=1), raise_server_exceptions=False)
+    headers = {"x-forwarded-for": "203.0.113.33"}
+    assert client.get("/api/assets/foo", headers=headers).status_code == 200
+    second = client.get("/api/assets/foo", headers=headers)
+    assert second.status_code == 429
+
+
+def test_static_assets_stay_exempt_when_remote_gate_disabled() -> None:
+    client = TestClient(_spa_app(enabled=False, limit=1), raise_server_exceptions=False)
+    headers = {"x-forwarded-for": "203.0.113.34"}
+    assert client.get("/xianyu/", headers=headers).status_code == 200
+    assert client.get("/xianyu/assets/app.js", headers=headers).status_code == 200
+    assert client.get("/api/protected", headers=headers).status_code == 403

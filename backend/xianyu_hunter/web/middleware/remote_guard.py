@@ -18,6 +18,10 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 # 即使关闭远程访问，也必须放行的入口：隧道引导/健康检查/登录页，否则用户无法自助开启。
+# 另外豁免 Vite 构建产物与 PWA 静态文件：远程限流只约束 API/业务请求，
+# 不能把页面壳和 JS/CSS 也算进配额，否则首屏并发就会触发 429、连懒加载 chunk 都拿不到。
+# 注意：裸 "/" 不能放进下面按 startswith 匹配的前缀列表，否则会匹配所有路径；
+# SPA 根壳与根目录静态文件放在 _REMOTE_GATE_EXEMPT_EXACT 中做精确匹配。
 _REMOTE_GATE_EXEMPT = (
     "/healthz",
     "/api/tunnel/status",
@@ -29,8 +33,21 @@ _REMOTE_GATE_EXEMPT = (
     "/api/auth/health/unified",
     "/api/about",
     "/static/",
+    "/assets/",
+    "/workbox-",
     "/.well-known/",
 )
+_REMOTE_GATE_EXEMPT_EXACT = frozenset({
+    "/",
+    "/index.html",
+    "/favicon.ico",
+    "/manifest.webmanifest",
+    "/sw.js",
+    "/registerSW.js",
+    "/apple-touch-icon.png",
+    "/apple-touch-icon-precomposed.png",
+    "/icon.svg",
+})
 _LOCAL_HOSTS = frozenset({"127.0.0.1", "::1", "localhost", "testclient"})
 
 _SENSITIVE_PATTERNS = (
@@ -118,6 +135,8 @@ def _normalize_path(path: str) -> str:
 
 def _is_exempt(path: str) -> bool:
     norm_path = _normalize_path(path)
+    if norm_path in _REMOTE_GATE_EXEMPT_EXACT:
+        return True
     return any(
         norm_path == prefix or norm_path.startswith(prefix)
         for prefix in _REMOTE_GATE_EXEMPT
@@ -177,7 +196,7 @@ def setup_remote_guard_middleware(app: FastAPI) -> None:
     from xianyu_hunter.config import get_settings
 
     settings = get_settings()
-    limit = int(getattr(settings, "remote_rate_limit_per_minute", 30) or 30)
+    limit = int(getattr(settings, "remote_rate_limit_per_minute", 600) or 600)
 
     def _remote_access_enabled() -> bool:
         # 每次请求实时读取单例：隧道启动/停止热更新开关后无需重启服务

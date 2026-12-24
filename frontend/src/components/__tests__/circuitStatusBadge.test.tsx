@@ -1,6 +1,6 @@
 /**
  * T06865 CircuitStatusBadge 单测
- * 覆盖：三态渲染、读取失败静默降级「未知」、5s 轮询、点击跳转反爬页
+ * 覆盖：三态渲染、读取失败静默降级「未知」、15s 轮询、点击跳转反爬页
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -65,14 +65,14 @@ describe('CircuitStatusBadge', () => {
     expect(screen.getByText('未知')).toBeTruthy()
   })
 
-  it('每 5s 轮询一次状态', async () => {
+  it('每 15s 轮询一次状态', async () => {
     vi.useFakeTimers()
     getStatus.mockResolvedValue({ status: 'ok', circuit: snap('closed') })
     renderBadge()
     expect(getStatus).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(5100)
+    await vi.advanceTimersByTimeAsync(15100)
     expect(getStatus).toHaveBeenCalledTimes(2)
-    await vi.advanceTimersByTimeAsync(5100)
+    await vi.advanceTimersByTimeAsync(15100)
     expect(getStatus).toHaveBeenCalledTimes(3)
   })
 

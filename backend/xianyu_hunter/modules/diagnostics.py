@@ -143,7 +143,7 @@ def _token_profile(cookies: list[dict[str, Any]]) -> dict[str, Any]:
         return {"found": False}
     try:
         info = TokenInfo.from_cookie_value(value)
-        return {"found": True, "age_seconds": info.age_seconds,
+        return {"found": True, "age_seconds": info.age_seconds(),
                 "expired": info.is_expired(TOKEN_TTL_SEC)}
     except Exception:  # noqa: BLE001 - 值格式异常按过期处理，原因可读
         return {"found": True, "age_seconds": None, "expired": True,

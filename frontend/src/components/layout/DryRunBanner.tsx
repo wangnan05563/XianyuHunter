@@ -5,6 +5,7 @@ import { Alert } from 'antd'
 import { ThunderboltOutlined } from '@ant-design/icons'
 import { taskApi } from '../../api'
 import { TASK_STATUS } from '../../constants/taskStatus'
+import { isRateLimitCoolingDown } from '../../utils/rateLimit'
 
 // 轮询间隔 60s：横幅只做状态提示，不需要实时性；
 // 后端演练触发与报告均已异步落库，此处仅读任务配置
@@ -50,6 +51,7 @@ export default function DryRunBanner() {
   useEffect(() => {
     let cancelled = false
     const check = () => {
+      if (document.hidden || isRateLimitCoolingDown()) return
       taskApi.list({ limit: 200 })
         .then((res) => {
           if (cancelled) return
@@ -59,9 +61,12 @@ export default function DryRunBanner() {
     }
     check()
     const timer = setInterval(check, POLL_INTERVAL_MS)
+    const onVisibility = () => { if (!document.hidden) check() }
+    document.addEventListener('visibilitychange', onVisibility)
     return () => {
       cancelled = true
       clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [])
 

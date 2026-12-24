@@ -22,6 +22,7 @@ import { TipButton } from '@/components/TipButton'
 import { CircuitStatusBadge } from '@/components/CircuitStatusBadge'
 import CopilotDrawer from '@/components/CopilotDrawer'
 import { useFailedSources } from '../../hooks/useFailedSources'
+import { isRateLimitCoolingDown, nextSseReconnectDelay } from '../../utils/rateLimit'
 import { TASK_STATUS } from '../../constants/taskStatus'
 import { t } from '../../locales'
 import './dashboard.css'
@@ -98,6 +99,8 @@ export default function Dashboard() {
 
   // SSE 实时事件
   const esRef = useRef<EventSource | null>(null)
+  const sseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const sseAttemptRef = useRef(0)
   const [streamStatus, setStreamStatus] = useState('连接中…')
 
   // AI 价格分析
@@ -191,15 +194,17 @@ export default function Dashboard() {
     loadFunnel()
   }, [loadOverview, loadSparklines, loadAlert, loadFunnel])
 
-  // 轮询：KPI 每 5 分钟，其他每 1 分钟
+  // 轮询：KPI 每 5 分钟，其他每 1 分钟；页面隐藏或 429 冷却期内跳过，避免打满远程限流窗口
   useEffect(() => {
     const kpiTimer = setInterval(() => {
+      if (document.hidden || isRateLimitCoolingDown()) return
       // 轮询失败同样记账：后台刷新失败要让顶栏错误态亮起来，而不是继续显示旧数字当现状
       statsApi.businessKpi(30)
         .then(kpi => { setKpiCards(kpi.kpis || []); markSource('kpi', true) })
         .catch(() => markSource('kpi', false))
     }, 5 * 60 * 1000)
     const refreshTimer = setInterval(() => {
+      if (document.hidden || isRateLimitCoolingDown()) return
       loadOverview()
       loadSparklines()
     }, 60 * 1000)
@@ -211,9 +216,25 @@ export default function Dashboard() {
   // 但本组件在 error 时手动 close + 重新 new EventSource，会丢失 lastEventId。
   // 因此用 localStorage 持久化 lastEventId，重连时作为 query 参数传递，
   // 后端 sse_stream.py 支持 ?last_event_id=xxx 补拉漏掉的事件。
+  // 429 时 EventSource 拿不到 Retry-After，按失败次数指数退避（3s→60s + 抖动），
+  // 避免每 3 秒重连持续占满限流窗口；成功 open/ping 后重置退避。
   useEffect(() => {
+    const clearTimer = () => {
+      if (sseTimerRef.current) {
+        clearTimeout(sseTimerRef.current)
+        sseTimerRef.current = null
+      }
+    }
+    const schedule = (delay: number) => {
+      clearTimer()
+      sseTimerRef.current = setTimeout(connect, delay)
+    }
     const connect = () => {
-      if (esRef.current) esRef.current.close()
+      clearTimer()
+      if (esRef.current) {
+        esRef.current.close()
+        esRef.current = null
+      }
       // 页面不可见时不建立连接，避免后台无效重连
       if (document.visibilityState !== 'visible') return
       // O-14-26：重连时从 localStorage 读取 lastEventId，附加到 URL
@@ -223,8 +244,14 @@ export default function Dashboard() {
       const es = new EventSource(url)
       esRef.current = es
       setStreamStatus('连接中…')
-      es.addEventListener('open', () => setStreamStatus('● 已连接'))
-      es.addEventListener('ping', () => setStreamStatus('● 已连接'))
+      es.addEventListener('open', () => {
+        sseAttemptRef.current = 0
+        setStreamStatus('● 已连接')
+      })
+      es.addEventListener('ping', () => {
+        sseAttemptRef.current = 0
+        setStreamStatus('● 已连接')
+      })
       // O-14-26：处理 hello 事件，展示补拉数量
       es.addEventListener('hello', (e) => {
         try {
@@ -239,18 +266,32 @@ export default function Dashboard() {
       // app_event 处理已提取为模块级 handleSseAppEvent，避免嵌套过深（S2004）
       es.addEventListener('app_event', (e) => handleSseAppEvent(e, setEvents))
       es.addEventListener('error', () => {
+        // 旧连接/已被替换连接的迟到事件不重复安排重连
+        if (esRef.current !== es) return
         setStreamStatus('× 断线，重连中…')
         try { es.close() } catch { /* */ }
         esRef.current = null
-        if (document.visibilityState === 'visible') setTimeout(connect, 3000)
+        const attempt = sseAttemptRef.current
+        sseAttemptRef.current = Math.min(attempt + 1, 6)
+        if (document.visibilityState === 'visible') schedule(nextSseReconnectDelay(attempt))
       })
     }
     connect()
-    const onVisibility = () => { if (document.visibilityState === 'visible') connect() }
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        connect()
+      } else {
+        clearTimer()
+        esRef.current?.close()
+        esRef.current = null
+      }
+    }
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
+      clearTimer()
       document.removeEventListener('visibilitychange', onVisibility)
       esRef.current?.close()
+      esRef.current = null
     }
   }, [])
 

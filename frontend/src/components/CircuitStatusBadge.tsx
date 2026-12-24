@@ -1,13 +1,15 @@
 /**
  * FR-17 熔断状态徽标（T06865）
- * 5s 轮询熔断快照，读取失败静默降级为「未知」，点击跳转反爬页熔断控制台
+ * 15s 轮询熔断快照，读取失败静默降级为「未知」，点击跳转反爬页熔断控制台
+ * 页面隐藏或远程限流冷却期内跳过轮询，避免占用有限的远程配额。
  */
 import { useEffect, useState } from 'react'
 import { Tag, Tooltip } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { circuitApi, type CircuitSnapshot } from '../api/circuit'
+import { isRateLimitCoolingDown } from '../utils/rateLimit'
 
-const POLL_MS = 5000
+const POLL_MS = 15_000
 
 const TAG_BY_STATE: Record<'open' | 'ramp' | 'closed' | 'unknown', { color: string; label: string }> = {
   open: { color: 'red', label: '熔断中' },
@@ -23,6 +25,7 @@ export function CircuitStatusBadge() {
   useEffect(() => {
     let cancelled = false
     const tick = () => {
+      if (document.hidden || isRateLimitCoolingDown()) return
       circuitApi.getStatus()
         .then((res) => {
           if (!cancelled) setSnapshot(res.circuit)
@@ -31,11 +34,16 @@ export function CircuitStatusBadge() {
           if (!cancelled) setSnapshot(null)
         })
     }
+    const onVisibility = () => {
+      if (!document.hidden) tick()
+    }
     tick()
     const timer = globalThis.setInterval(tick, POLL_MS)
+    document.addEventListener('visibilitychange', onVisibility)
     return () => {
       cancelled = true
       globalThis.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
     }
   }, [])
 

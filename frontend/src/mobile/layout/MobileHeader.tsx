@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { statsApi } from '../../api'
 import AccountSwitcher from '../components/AccountSwitcher'
+import { isRateLimitCoolingDown } from '../../utils/rateLimit'
 
 // 五个 Tab 根路径：与 TabBar 的 key 一致
 // 非 Tab 根路径（详情页 / 工具页 / 配置页）都需要返回出口 —— 这些页面此前
@@ -39,6 +40,7 @@ export default function MobileHeader() {
   useEffect(() => {
     let id: ReturnType<typeof setInterval> | null = null
     const poll = async () => {
+      if (document.hidden || isRateLimitCoolingDown()) return
       try {
         const [overview, today] = await Promise.all([
           statsApi.overview(),
