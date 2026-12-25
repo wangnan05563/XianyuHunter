@@ -2,6 +2,7 @@
 
 用法::
 
+    pip install Pillow qrcode
     python scripts/make_moments_promo.py
 
 输出目录：docs/marketing/朋友圈宣传-20261225/images/
