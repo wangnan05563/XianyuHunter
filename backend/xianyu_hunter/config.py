@@ -90,8 +90,9 @@ class Settings(BaseSettings):
     # 本地个人工具场景下，token 防止同网络其他设备随意访问
     web_token: str = ""
 
-    # T06892：远程访问总开关。默认关闭；隧道启动/停止时自动同步，
-    # 关闭时仅本机/局域网可用，公网代理来源一律 403。
+    # T06892：远程访问手工强制开关。默认关闭；手动设 True 可强制放行（例如外部自管反代）。
+    # 隧道启动/停止只控制进程内运行态门控（不写 .env），关闭时仅本机/局域网可用，
+    # 公网代理来源一律 403。
     remote_access_enabled: bool = False
     # 远程来源每 IP 的 60 秒滑动窗口上限；本地请求不进限流。
     # 默认 600：总览页首屏约 23 个 API、空闲轮询约 20+ 次/分钟（静态资源已豁免）；
@@ -221,15 +222,24 @@ def update_ai_config(
         _persist_to_env(env_updates)
 
 
-def set_remote_access_enabled(enabled: bool) -> None:
-    """热更新远程访问总开关，并持久化到 .env（下次启动沿用）。
+# 隧道运行态门控：仅存在于当前进程内存，不写 .env；进程崩溃/重启自动复位为 False。
+# 与 Settings.remote_access_enabled（手工强制开关）分离，避免崩溃后 .env 残留 True
+# 导致「UI 显示隧道已停止但公网仍放行」的状态漂移。
+_runtime_remote_access_enabled = False
 
-    隧道启动/停止时调用：远程门控中间件每次请求实时读取 Settings 单例，
-    因此无需重启服务即可生效；写入 .env 保证进程重启后状态不丢。
-    """
-    value = bool(enabled)
-    get_settings().remote_access_enabled = value
-    _persist_to_env({"REMOTE_ACCESS_ENABLED": str(value)})
+
+def set_runtime_remote_access_enabled(enabled: bool) -> None:
+    """更新当前进程内隧道运行态门控（不落盘，重启自动复位）。"""
+    global _runtime_remote_access_enabled
+    _runtime_remote_access_enabled = bool(enabled)
+
+
+def is_remote_access_enabled() -> bool:
+    """有效远程访问门控：手工配置 REMOTE_ACCESS_ENABLED 或运行中的隧道门控。"""
+    return (
+        bool(getattr(get_settings(), "remote_access_enabled", False))
+        or _runtime_remote_access_enabled
+    )
 
 
 def _read_env_lines(env_path: Path) -> list[str]:

@@ -8,11 +8,15 @@
 from __future__ import annotations
 
 import hmac
-import ipaddress
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
+
+from xianyu_hunter.web.middleware.request_origin import (
+    is_loopback_client,
+    normalize_path,
+)
 
 # 不需要认证的路径前缀（完全公开）
 # SPA 页面本身免认证（API 调用仍需 token）；认证相关接口免认证（否则登录流程无法启动）；
@@ -53,17 +57,6 @@ LOOPBACK_ONLY_WRITE_PREFIXES = (
     "/api/tunnel/start",         # 启动隧道
     "/api/tunnel/stop",          # 停止隧道
 )
-
-
-def _is_loopback_host(host: str) -> bool:
-    # "testclient" 是 Starlette TestClient 的进程内默认对端，等价本机
-    if host in ("localhost", "testclient"):
-        return True
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
-
 
 
 class BearerAuthMiddleware(BaseHTTPMiddleware):
@@ -117,23 +110,16 @@ class BearerAuthMiddleware(BaseHTTPMiddleware):
     def _client_is_loopback(self, request: Request) -> bool:
         """判定请求是否源自本机回环。
 
-        经内网穿透（cpolar/ngrok 等）转发的远程请求在对端上表现为 127.0.0.1，
-        但代理会在 X-Forwarded-For 首段带上真实客户端 IP —— 首段非回环即按远程处理。
+        与远程门控共用 request_origin.is_loopback_client：
+        对端回环且所有代理来源头（CF-Connecting-IP / X-Real-IP / X-Forwarded-For）
+        首段均为回环地址才视为本机；任一来源头携带远程 IP 即强制认证。
         """
-        peer = request.client.host if request.client else ""
-        if not _is_loopback_host(peer):
-            return False
-        xff = request.headers.get("x-forwarded-for", "")
-        if xff:
-            origin = xff.split(",")[0].strip()
-            if origin and not _is_loopback_host(origin):
-                return False
-        return True
+        return is_loopback_client(request)
 
     @staticmethod
     def _normalize_path(path: str) -> str:
         """域名模式归一化：/xianyu/api/me -> /api/me，/xianyu -> /。"""
-        return path[7:] or "/" if path.startswith("/xianyu") else path
+        return normalize_path(path)
 
     def _is_loopback_write_allowed(self, request: Request, norm_path: str) -> bool:
         """T06890：写端点仅本地回环免认证，远程来源（含隧道转发）落入认证逻辑。"""

@@ -74,24 +74,33 @@ def test_effective_token_survives_a_twenty_one_line_history(env_file: Path) -> N
     assert remaining == [f"WEB_TOKEN={token}"]
 
 
-def test_set_remote_access_enabled_updates_settings_and_persists(env_file: Path) -> None:
-    """远程访问总开关热更新：内存 Settings 立即生效并写入 .env 持久化。"""
+def test_runtime_remote_access_toggle_does_not_touch_env(env_file: Path,
+                                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    """隧道运行态门控只在内存生效，不写 .env，进程重启自动复位。"""
     settings = config.get_settings()
-    original = settings.remote_access_enabled
-    try:
-        config.set_remote_access_enabled(True)
-        assert config.get_settings().remote_access_enabled is True
-        assert env_file.read_text(encoding="utf-8").splitlines() == [
-            "REMOTE_ACCESS_ENABLED=True"
-        ]
+    monkeypatch.setattr(settings, "remote_access_enabled", False)
+    monkeypatch.setattr(config, "_runtime_remote_access_enabled", False)
 
-        config.set_remote_access_enabled(False)
-        assert config.get_settings().remote_access_enabled is False
-        assert env_file.read_text(encoding="utf-8").splitlines() == [
-            "REMOTE_ACCESS_ENABLED=False"
-        ]
-    finally:
-        settings.remote_access_enabled = original
+    assert config.is_remote_access_enabled() is False
+
+    config.set_runtime_remote_access_enabled(True)
+    assert config.is_remote_access_enabled() is True
+    assert not env_file.exists(), "运行态门控不应创建或改写 .env"
+
+    config.set_runtime_remote_access_enabled(False)
+    assert config.is_remote_access_enabled() is False
+    assert not env_file.exists()
+
+
+def test_manual_remote_access_setting_is_effective_override(monkeypatch: pytest.MonkeyPatch) -> None:
+    """手工配置 REMOTE_ACCESS_ENABLED=True 时即使隧道未启动也放行远程访问。"""
+    settings = config.get_settings()
+    monkeypatch.setattr(settings, "remote_access_enabled", False)
+    monkeypatch.setattr(config, "_runtime_remote_access_enabled", False)
+    assert config.is_remote_access_enabled() is False
+
+    monkeypatch.setattr(settings, "remote_access_enabled", True)
+    assert config.is_remote_access_enabled() is True
 
 
 def test_write_failure_does_not_raise(env_file: Path, tmp_path: Path,

@@ -17,7 +17,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from xianyu_hunter.config import get_settings
+from xianyu_hunter.config import is_remote_access_enabled
 from xianyu_hunter.infra import yaml_io
 from xianyu_hunter.infra.yaml_config import get_config, reload_config
 from xianyu_hunter.paths import get_config_dir
@@ -170,13 +170,17 @@ def _purge_legacy_cpolar_token() -> None:
 
 # ---------- 状态控制端点（免认证） ----------
 
-def _tunnel_status_payload(svc) -> dict[str, Any]:
-    """统一的状态响应：附带远程门控开关，便于前端/排障确认公网访问是否放行。"""
+def _tunnel_status_payload(svc, public_url_override: str | None = None) -> dict[str, Any]:
+    """统一的状态响应：附带有效门控状态与同步结果，便于前端/排障确认公网访问是否放行。"""
+    sync_ok = getattr(svc, "remote_access_sync_ok", True)
+    if not isinstance(sync_ok, bool):
+        sync_ok = True
     return {
         "status": svc.status,
-        "public_url": svc.public_url,
+        "public_url": public_url_override or svc.public_url,
         "provider": svc.provider_name or get_config().tunnel.provider,
-        "remote_access_enabled": bool(getattr(get_settings(), "remote_access_enabled", False)),
+        "remote_access_enabled": bool(is_remote_access_enabled()),
+        "remote_access_sync_ok": sync_ok,
     }
 
 
@@ -193,8 +197,11 @@ def tunnel_start() -> JSONResponse:
     _purge_legacy_cpolar_token()
     svc = get_tunnel_service()
     try:
-        svc.start()
-        return JSONResponse(_tunnel_status_payload(svc))
+        url = svc.start()
+        payload = _tunnel_status_payload(svc, public_url_override=url)
+        if payload["remote_access_sync_ok"] is False:
+            payload["warning"] = "隧道已启动，但远程访问开关同步失败，请检查服务日志"
+        return JSONResponse(payload)
     except BinaryDownloadError as e:
         # 下载失败：返回手动放置指引，前端渲染下载链接和路径
         return JSONResponse(
@@ -229,7 +236,10 @@ def tunnel_stop() -> JSONResponse:
     """停止隧道"""
     svc = get_tunnel_service()
     svc.stop()
-    return JSONResponse(_tunnel_status_payload(svc))
+    payload = _tunnel_status_payload(svc)
+    if payload["remote_access_sync_ok"] is False:
+        payload["warning"] = "隧道已停止，但远程访问开关同步失败，请检查服务日志"
+    return JSONResponse(payload)
 
 
 # ---------- 配置端点（需认证，不在白名单中） ----------

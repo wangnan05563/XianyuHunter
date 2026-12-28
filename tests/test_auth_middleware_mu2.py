@@ -235,6 +235,16 @@ def test_write_endpoints_require_auth_behind_tunnel_xff():
     assert resp2.status_code != 401
 
 
+def test_write_endpoints_require_auth_behind_all_proxy_headers():
+    """X-Real-IP / CF-Connecting-IP 与 XFF 同口径：携带远程来源必须认证。"""
+    c = _client_with_peer("127.0.0.1")
+    for header in ("X-Real-IP", "CF-Connecting-IP"):
+        resp = c.post("/api/tunnel/start", headers={header: "203.0.113.9"})
+        assert resp.status_code == 401, header
+    resp = c.post("/api/tunnel/start", headers={"X-Real-IP": "127.0.0.1"})
+    assert resp.status_code != 401
+
+
 def test_write_endpoints_remote_with_web_token_ok():
     """远程来源携带有效 WEB_TOKEN 正常直通"""
     from xianyu_hunter.config import get_settings

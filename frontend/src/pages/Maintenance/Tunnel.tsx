@@ -941,6 +941,16 @@ function TunnelStatusCard({
           </Space>
         </Col>
       </Row>
+      {isRunning && (status?.remote_access_sync_ok === false || status?.remote_access_enabled === false) && (
+        <Alert
+          style={{ marginTop: 12 }}
+          type="warning"
+          showIcon
+          icon={<ExclamationCircleOutlined />}
+          message={status?.remote_access_sync_ok === false ? '远程访问开关同步失败' : '远程访问门控未开启'}
+          description="隧道正在运行，但远程访问门控未生效，公网访问可能返回 403；请重新启动隧道或检查服务日志。"
+        />
+      )}
     </Card>
   )
 }

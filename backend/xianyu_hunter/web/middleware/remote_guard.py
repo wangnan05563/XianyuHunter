@@ -6,6 +6,7 @@
 """
 from __future__ import annotations
 
+import logging
 import re
 import threading
 import time
@@ -16,6 +17,14 @@ from typing import Deque
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
+
+from xianyu_hunter.web.middleware.request_origin import (
+    forwarded_ip as _forwarded_ip,
+    is_remote_request as _is_remote_request,
+    normalize_path as _normalize_path,
+)
+
+logger = logging.getLogger(__name__)
 
 # 即使关闭远程访问，也必须放行的入口：隧道引导/健康检查/登录页，否则用户无法自助开启。
 # 另外豁免 Vite 构建产物与 PWA 静态文件：远程限流只约束 API/业务请求，
@@ -48,7 +57,6 @@ _REMOTE_GATE_EXEMPT_EXACT = frozenset({
     "/apple-touch-icon-precomposed.png",
     "/icon.svg",
 })
-_LOCAL_HOSTS = frozenset({"127.0.0.1", "::1", "localhost", "testclient"})
 
 _SENSITIVE_PATTERNS = (
     re.compile(r"(?i)(authorization\s*[:=]\s*)(bearer\s+)?[^\s,;]+"),
@@ -94,45 +102,6 @@ class _RemoteRateLimiter:
             return True, 0
 
 
-def _peer_host(request: Request) -> str:
-    return request.client.host if request.client else ""
-
-
-def _forwarded_ip(request: Request) -> str:
-    """只信任本机反代写入的来源头；直连公网/LAN 一律用 TCP peer，防伪造绕过限流。
-
-    多级 XFF 取最左（客户端）值；Cloudflare Tunnel 的 cloudflared 在本机，
-    因此仍能读取 CF/XFF 头拿到真实客户端 IP。
-    """
-    peer = _peer_host(request)
-    if peer not in _LOCAL_HOSTS:
-        return peer
-    for header in ("cf-connecting-ip", "x-real-ip", "x-forwarded-for"):
-        value = request.headers.get(header, "")
-        if value:
-            return value.split(",")[0].strip()
-    return peer
-
-
-def _is_remote_request(request: Request) -> bool:
-    peer = _peer_host(request)
-    if peer not in _LOCAL_HOSTS:
-        return True
-    return any(
-        request.headers.get(header)
-        for header in ("cf-connecting-ip", "x-real-ip", "x-forwarded-for")
-    )
-
-
-def _normalize_path(path: str) -> str:
-    """域名模式归一化：/xianyu/api/X -> /api/X，/xianyu -> /。与鉴权中间件同口径。"""
-    if path == "/xianyu":
-        return "/"
-    if path.startswith("/xianyu/"):
-        return path[len("/xianyu"):]
-    return path
-
-
 def _is_exempt(path: str) -> bool:
     norm_path = _normalize_path(path)
     if norm_path in _REMOTE_GATE_EXEMPT_EXACT:
@@ -152,16 +121,23 @@ class RemoteGuardMiddleware(BaseHTTPMiddleware):
         limit_per_minute: int,
     ) -> None:
         super().__init__(app)
-        # 支持传入布尔值（测试/固定开关）或 getter（生产环境实时读取 Settings 单例）
+        # 支持传入布尔值（测试/固定开关）或 getter（生产环境实时读取有效门控状态）
         self._enabled = enabled
         self._limiter = _RemoteRateLimiter(limit_per_minute)
+        self._enabled_error_logged = False
 
     def _is_enabled(self) -> bool:
         if callable(self._enabled):
             try:
-                return bool(self._enabled())
-            except Exception:
-                # 读取开关异常时按关闭处理（fail-closed），避免误放开远程访问
+                enabled = bool(self._enabled())
+                self._enabled_error_logged = False
+                return enabled
+            except Exception as exc:
+                # 读取开关异常时按关闭处理（fail-closed），避免误放开远程访问；
+                # 同一持续错误只告警一次，避免每个请求刷屏。
+                if not self._enabled_error_logged:
+                    logger.warning("读取远程访问开关失败，按关闭处理: %s", exc)
+                    self._enabled_error_logged = True
                 return False
         return bool(self._enabled)
 
@@ -193,14 +169,14 @@ def setup_remote_guard_middleware(app: FastAPI) -> None:
     """注册远程门控；并把 loguru 输出统一过一遍脱敏。"""
     from loguru import logger
 
-    from xianyu_hunter.config import get_settings
+    from xianyu_hunter.config import get_settings, is_remote_access_enabled
 
     settings = get_settings()
     limit = int(getattr(settings, "remote_rate_limit_per_minute", 600) or 600)
 
     def _remote_access_enabled() -> bool:
-        # 每次请求实时读取单例：隧道启动/停止热更新开关后无需重启服务
-        return bool(getattr(get_settings(), "remote_access_enabled", False))
+        # 每次请求实时读取有效门控（手工配置 OR 当前进程隧道运行态）
+        return bool(is_remote_access_enabled())
 
     # patcher 在每条日志格式化前生效，覆盖异常栈之外的 message/extra。
     def _patcher(record) -> None:

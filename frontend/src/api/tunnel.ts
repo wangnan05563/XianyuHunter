@@ -7,6 +7,7 @@ export interface TunnelStatus {
   public_url: string | null
   provider: string
   remote_access_enabled?: boolean
+  remote_access_sync_ok?: boolean
 }
 
 export interface TunnelConfig {
